@@ -19,11 +19,12 @@ public final class Static276 {
         Static285.aLocOccluderArray1 = new LocOccluder[2000]; // 78legacy GRAFISCH 16-11: was 1000
         Static469.activeOccluderCount = 0;
         Static560.aLocOccluderArray3 = new LocOccluder[2000]; // 78legacy GRAFISCH 16-11: was 500 (CoX overflow)
-        if (Static665.aToolkit_15 instanceof oa) {
-            Static18.occlude = false;
-        } else {
-            Static18.occlude = true;
-        }
+        // CAMERA-ZWART-FLIKKER (owner 28-11, Stronghold of Security floor 1-2 zoomed out + camera turned): the 2011 software
+        // occlusion buffer culled ground/walls/scenery that are in view since the render distance was doubled
+        // (RENDER_DISTANCE_MULTIPLIER) and the wheel zoom widens the projection (CameraZoomController) - culled pieces showed
+        // the black background and flickered while turning. A/B in the test client: debug console 'occlude' off = every
+        // hole gone, 50 fps either way. OSRS has no such occlusion; it stays off for every toolkit ('occlude' still toggles).
+        Static18.occlude = false;
     }
 
     @OriginalMember(owner = "client!ila", name = "b", descriptor = "(I)V")
