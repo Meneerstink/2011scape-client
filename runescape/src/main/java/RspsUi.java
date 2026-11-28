@@ -144,6 +144,8 @@ public final class RspsUi {
                         }
                     }
                 }
+            } else if (line.startsWith("wmhere|")) {
+                RspsWorldMapAlias.setServerHere(line.substring(7));
             } else if (line.startsWith("op|")) {
                 for (String part : line.substring(3).split(";")) {
                     int comma = part.indexOf(',');

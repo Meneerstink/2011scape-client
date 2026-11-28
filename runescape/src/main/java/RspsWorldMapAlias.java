@@ -9,6 +9,26 @@ public final class RspsWorldMapAlias {
     static final int PYRAMID_X = 3357;
     static final int PYRAMID_Z = 2711;
 
+    /**
+     * POH-WERELDKAART (28-11): the server's 'you are here' for the dynamic area the player is in ({level, x, z}), as OSRS's server
+     * fills %worldmap_youarehere (clientscript worldmap_transmitdata) - in a player-owned house the house portal outside. Set by
+     * RspsUi 'wmhere|level,x,z' ('wmhere|' clears it) and cleared by every static map load (Static434.rebuildNormal).
+     */
+    public static int[] serverHere;
+
+    public static void setServerHere(String value) {
+        String[] v = value.split(",");
+        if (v.length != 3) {
+            serverHere = null;
+            return;
+        }
+        try {
+            serverHere = new int[] {Integer.parseInt(v[0].trim()), Integer.parseInt(v[1].trim()), Integer.parseInt(v[2].trim())};
+        } catch (NumberFormatException e) {
+            serverHere = null;
+        }
+    }
+
     private RspsWorldMapAlias() {
     }
 
@@ -41,6 +61,9 @@ public final class RspsWorldMapAlias {
         }
         if (Static117.areaMode == com.jagex.core.constants.AreaMode.STATIC_AREA || Static623.zonePointers == null) {
             return null;
+        }
+        if (serverHere != null) {
+            return serverHere;
         }
         int zx = (PlayerEntity.self.x >> 9) >> 3;
         int zz = (PlayerEntity.self.z >> 9) >> 3;

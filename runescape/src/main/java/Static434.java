@@ -10,6 +10,8 @@ public final class Static434 {
     @OriginalMember(owner = "client!nla", name = "g", descriptor = "(I)V")
     public static void rebuildNormal() {
         Static117.areaMode = AreaMode.STATIC_AREA;
+        RspsWorldMapAlias.serverHere = null; // POH-WERELDKAART: the server's 'you are here' belongs to the dynamic area just left
+
         @Pc(8) BitPacket bitPacket = ServerConnection.GAME.bitPacket;
         @Pc(12) int local12 = bitPacket.g1_alt2();
         @Pc(24) boolean local24 = bitPacket.g1() == 1;
