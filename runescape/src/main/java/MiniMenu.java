@@ -571,7 +571,8 @@ public final class MiniMenu {
                                 @Pc(1763) String[] local1763 = local1661.ops;
                                 if (local1763 != null) {
                                     for (local295 = local1763.length - 1; local295 >= 0; local295--) {
-                                        if (local1763[local295] != null) {
+                                        // POH-REMOVE-BUITEN-BOUWMODUS: furniture Remove only in building mode (OSRS)
+                                        if (local1763[local295] != null && !RspsPohMenu.hidden(local1763[local295])) {
                                             @Pc(1780) short local1780 = 0;
                                             local317 = Cursor.interaction;
                                             if (local295 == 0) {
