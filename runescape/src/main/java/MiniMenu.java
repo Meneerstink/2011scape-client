@@ -902,6 +902,14 @@ public final class MiniMenu {
                 if (type.cursor2Op == op) {
                     cursor = type.cursor2;
                 }
+                // CONTROLS-SETTINGS: NPC 'Attack' options (the 667 rule for this npc kind = always left-click = "Depends").
+                if (ops[op].equalsIgnoreCase(LocalisedText.ATTACK.localise(Client.language))) {
+                    int attackOffset = RspsAttackOptions.npc(0);
+                    if (attackOffset == RspsAttackOptions.HIDE) {
+                        continue;
+                    }
+                    action += attackOffset;
+                }
 
                 addEntryInner(false, -1, npc.slot, 0, 0, ops[op], RspsToaExtended.menuAction(action, op, -1, type.id, ops[op], npcName), true, ops[op].equalsIgnoreCase(LocalisedText.ATTACK.localise(Client.language)) ? type.attackCursor : cursor, RspsHudOpponent.menuTarget(npc, ops[op], "<col=ffff00>" + npcName) + RspsDev.tag(type.id), npc.slot, false);
             }
@@ -913,6 +921,14 @@ public final class MiniMenu {
                     @Pc(372) short offset = 0;
                     if (npc.combatLevel > PlayerEntity.self.combatLevel) {
                         offset = 2000;
+                    }
+                    // CONTROLS-SETTINGS: NPC 'Attack' options ("Depends on combat levels" = the line above).
+                    if (ops[op].equalsIgnoreCase(LocalisedText.ATTACK.localise(Client.language))) {
+                        int attackOffset = RspsAttackOptions.npc(offset);
+                        if (attackOffset == RspsAttackOptions.HIDE) {
+                            continue;
+                        }
+                        offset = (short) attackOffset;
                     }
 
                     @Pc(385) short action = 0;
@@ -1279,6 +1295,12 @@ public final class MiniMenu {
                             } else {
                                 offset = 0;
                             }
+                            // CONTROLS-SETTINGS: Player 'Attack' options ("Depends on combat levels" = the rules above).
+                            int attackOffset = RspsAttackOptions.player(offset);
+                            if (attackOffset == RspsAttackOptions.HIDE) {
+                                continue;
+                            }
+                            offset = (short) attackOffset;
                         } else if (playerOpsReducedPriority[op]) {
                             offset = 2000;
                         }
