@@ -208,8 +208,8 @@ public final class TestHook {
                 // usage lowest) unless an item is about what players see; "mid" = the 78 default profile every player starts on.
                 final String level = rest.trim().toLowerCase();
                 if (!level.equals("min") && !level.equals("mid") && !level.equals("gl") && !level.equals("java")
-                    && !level.equals("dx") && !level.equals("sse")) {
-                    return "err detail min|mid|gl|java|dx|sse";
+                    && !level.equals("dx") && !level.equals("sse") && !level.equals("deco")) {
+                    return "err detail min|mid|gl|java|dx|sse|deco";
                 }
                 final CompletableFuture<String> done = new CompletableFuture<>();
                 detailWanted = level;

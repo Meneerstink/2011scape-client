@@ -42,6 +42,11 @@ final class RspsTestDetail {
                 }
                 // Session only: the saved renderer (toolkitDefault) stays as it was - saving Java there made every later start
                 // show "Available graphics options have changed" (2026-11-06).
+            } else if ("deco".equals(level)) {
+                // VLOER-FLIKKER 29-11: the 78 default profile hides ground decoration (groundDecor 0); a player whose auto-setup
+                // picked HIGH sees it. 'detail deco' = Ground decoration on (session only, not saved) to see what he sees.
+                ClientOptions.instance.update(1, ClientOptions.instance.groundDecor);
+                MainLogicManager.mapBuild();
             } else if ("min".equals(level)) {
                 Static468.method7643();
                 ClientOptions.instance.update(0, ClientOptions.instance.cpuUsage);
