@@ -2470,6 +2470,11 @@ public final class InterfaceManager {
 
     @OriginalMember(owner = "client!nw", name = "a", descriptor = "(Lclient!hda;II)Ljava/lang/String;")
     public static String getOp(@OriginalArg(0) Component component, @OriginalArg(1) int op) {
+        // EQUIPBONUS-OPTIE-BROKEN: the Equipment Bonuses inventory (cc_create children of 670:0: layer = parent id, id = child index)
+        // shows 'Equip' only on wearable items, like OSRS (CS2 2739 sets it on every item).
+        if (op == 0 && component.invObject != -1 && component.layer == (670 << 16) && !RspsEquipOps.wearable(component.invObject)) {
+            return null;
+        }
         if (serverActiveProperties(component).isOpEnabled(op) || component.onOp != null) {
             if (component.ops != null && op < component.ops.length && component.ops[op] != null && component.ops[op].trim().length() != 0) {
                 return component.ops[op];
