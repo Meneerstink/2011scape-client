@@ -21,7 +21,7 @@ public final class CameraZoomController {
     static final int OSRS_MAX = 896;
     static final int INNER_ZOOM_LIMIT = 1004; // RuneLite ZoomPlugin/CameraConfig INNER_ZOOM_LIMIT (ZOOM-PLUGIN 29-11: was 1400 = te ver inzoomen)
     static final int OUTER_LIMIT_MIN = -400;
-    static final int OUTER_LIMIT_MAX = 400;
+    static final int OUTER_LIMIT_MAX = 340; // ZOOM-OUTER 29-11 eigenaar: 15% minder ver uitzoomen dan RuneLite (400) - de kaartrand bleef zichtbaar
     static final int DEFAULT_ZOOM_INCREMENT = 25;
     /** Furthest out any setting allows: 128 - 400. */
     static final int ABSOLUTE_MIN = OSRS_MIN - OUTER_LIMIT_MAX;

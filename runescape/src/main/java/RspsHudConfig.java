@@ -233,7 +233,7 @@ final class RspsHudConfig {
         // RuneLite CameraConfig (group "zoom"), every item in RuneLite's order (owner 2026-10-11: the whole plugin).
         String z = "zoom";
         bool(z, "inner", "Expand inner zoom limit", "Configures whether or not the inner zoom limit is reduced.", false, null);
-        integer(z, "outerLimit", "Expand outer zoom limit", "Configures how much the outer zoom limit is adjusted.", 0, -400, 400, null);
+        integer(z, "outerLimit", "Expand outer zoom limit", "Configures how much the outer zoom limit is adjusted.", 0, -400, 340, null);
         bool(z, "relaxCameraPitch", "Expand pitch limit", "Relax the camera's upper and lower pitch limits. Allows vertical and horizontal camera movement.", false, null);
         choice(z, "controlFunction", "Control function", "Configures the zoom function when control is pressed.", "NONE",
             new String[]{"NONE", "CONTROL_TO_ZOOM", "CONTROL_TO_RESET"}, new String[]{"None", "Hold to zoom", "Reset zoom"}, null);

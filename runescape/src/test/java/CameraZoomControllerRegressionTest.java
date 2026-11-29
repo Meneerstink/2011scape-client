@@ -15,10 +15,10 @@ public final class CameraZoomControllerRegressionTest {
         // Plugin on: RuneLite CameraConfig items.
         RspsHudConfig.put("zoom.enabled", "true");
         RspsHudConfig.put("zoom.inner", "true");
-        RspsHudConfig.put("zoom.outerLimit", "400");
+        RspsHudConfig.put("zoom.outerLimit", "340");
         RspsHudConfig.put("zoom.zoomIncrement", "50");
         check(CameraZoomController.maxZoom() == 1004, "Expand inner zoom limit: 1004 (RuneLite)");
-        check(CameraZoomController.minZoom() == -272, "Expand outer zoom limit 400: 128 - 400");
+        check(CameraZoomController.minZoom() == -212, "Expand outer zoom limit 340 (ZOOM-OUTER, 15% under RuneLite 400): 128 - 340");
         check(CameraZoomController.adjustedZoom(512, -1) == 562, "Zoom speed 50");
         RspsHudConfig.put("zoom.outerLimit", "-400");
         check(CameraZoomController.minZoom() == 528, "Negative outer limit narrows the range");
