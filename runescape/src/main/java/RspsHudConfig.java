@@ -237,7 +237,7 @@ final class RspsHudConfig {
         bool(z, "relaxCameraPitch", "Expand pitch limit", "Relax the camera's upper and lower pitch limits. Allows vertical and horizontal camera movement.", false, null);
         choice(z, "controlFunction", "Control function", "Configures the zoom function when control is pressed.", "NONE",
             new String[]{"NONE", "CONTROL_TO_ZOOM", "CONTROL_TO_RESET"}, new String[]{"None", "Hold to zoom", "Reset zoom"}, null);
-        integer(z, "ctrlZoomValue", "Reset zoom position", "Position of zoom when it is reset.", 512, -400, 1400, null);
+        integer(z, "ctrlZoomValue", "Reset zoom position", "Position of zoom when it is reset.", 512, -400, 1004, null);
         integer(z, "zoomIncrement", "Zoom speed", "Speed of zoom.", 25, 0, Integer.MAX_VALUE, null);
         decimal(z, "cameraSpeed", "Camera speed", "Speed which the camera moves from input.", 1.0, null);
         bool(z, "disableCameraShake", "Disable camera shake", "Disables camera shake.", false, null);

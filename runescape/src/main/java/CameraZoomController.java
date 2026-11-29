@@ -6,7 +6,7 @@
  * position, the standard limits are {@link #OSRS_MIN} 128 .. {@link #OSRS_MAX} 896 - and every step follows OSRS's own
  * scroll-wheel script (cs2 39 ScrollWheelZoomHandler: {@code zoom -= rotation * increment}, increment 25, then script 42
  * clamps to the limits). RuneLite's settings then act exactly where they act on OSRS:
- *  - "Expand inner zoom limit" raises the upper limit to {@link #INNER_ZOOM_LIMIT} 1400 (CameraPlugin.applyConfigs);
+ *  - "Expand inner zoom limit" raises the upper limit to {@link #INNER_ZOOM_LIMIT} 1004 (CameraPlugin.applyConfigs);
  *  - "Expand outer zoom limit" lowers the lower limit by -400..400 (CAMERA_ZOOM_*_MIN - outerLimitAdj);
  *  - "Zoom speed" replaces the 25 of "scrollWheelZoomIncrement";
  *  - "Control function": Hold to zoom (the wheel only zooms while Ctrl is down, "scrollWheelZoom") / Reset zoom (releasing
@@ -19,7 +19,7 @@ public final class CameraZoomController {
     static final int DEFAULT_ZOOM = 512;
     static final int OSRS_MIN = 128;
     static final int OSRS_MAX = 896;
-    static final int INNER_ZOOM_LIMIT = 1400;
+    static final int INNER_ZOOM_LIMIT = 1004; // RuneLite ZoomPlugin/CameraConfig INNER_ZOOM_LIMIT (ZOOM-PLUGIN 29-11: was 1400 = te ver inzoomen)
     static final int OUTER_LIMIT_MIN = -400;
     static final int OUTER_LIMIT_MAX = 400;
     static final int DEFAULT_ZOOM_INCREMENT = 25;
@@ -137,7 +137,7 @@ public final class CameraZoomController {
 
     /**
      * Once per client cycle (game thread) with the Ctrl key state: RuneLite CameraPlugin.keyPressed / keyReleased. Releasing
-     * Ctrl with "Reset zoom" zooms to "Reset zoom position" (clamped to -400..1400, then to the limits by script 42). Without
+     * Ctrl with "Reset zoom" zooms to "Reset zoom position" (clamped to -400..1004, then to the limits by script 42). Without
      * window focus Ctrl simply counts as up and nothing resets (RuneLite CameraPlugin.onFocusChanged).
      */
     static void tickControl(boolean ctrl, boolean focused) {

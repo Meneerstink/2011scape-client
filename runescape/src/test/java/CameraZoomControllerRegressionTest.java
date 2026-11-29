@@ -17,7 +17,7 @@ public final class CameraZoomControllerRegressionTest {
         RspsHudConfig.put("zoom.inner", "true");
         RspsHudConfig.put("zoom.outerLimit", "400");
         RspsHudConfig.put("zoom.zoomIncrement", "50");
-        check(CameraZoomController.maxZoom() == 1400, "Expand inner zoom limit: 1400");
+        check(CameraZoomController.maxZoom() == 1004, "Expand inner zoom limit: 1004 (RuneLite)");
         check(CameraZoomController.minZoom() == -272, "Expand outer zoom limit 400: 128 - 400");
         check(CameraZoomController.adjustedZoom(512, -1) == 562, "Zoom speed 50");
         RspsHudConfig.put("zoom.outerLimit", "-400");
@@ -26,11 +26,11 @@ public final class CameraZoomControllerRegressionTest {
         check(CameraZoomController.getZoom() == 528, "New limits move the zoom inside them");
         // Login push in parts: the plugin switch arrives before the limits - an expanded zoom must survive that.
         RspsHudConfig.put("zoom.outerLimit", "0");
-        CameraZoomController.restoreZoom(1200);
+        CameraZoomController.restoreZoom(1000);
         RspsHudConfig.put("zoom.inner", "false");
         check(CameraZoomController.getZoom() == 896, "Defaults in effect while the limits are not known yet");
         RspsHudConfig.put("zoom.inner", "true");
-        check(CameraZoomController.getZoom() == 1200, "The saved expanded zoom is back once the account's limits arrive");
+        check(CameraZoomController.getZoom() == 1000, "The saved expanded zoom is back once the account's limits arrive");
         RspsHudConfig.put("zoom.outerLimit", "-400");
         RspsHudConfig.put("zoom.outerLimit", "0");
         RspsHudConfig.put("zoom.controlFunction", "CONTROL_TO_ZOOM");
