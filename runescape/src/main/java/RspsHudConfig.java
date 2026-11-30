@@ -691,6 +691,16 @@ final class RspsHudConfig {
     private static final long PENDING_MS = 3000;
 
     /** False while a newer local change of [key] waits for the server to confirm it. */
+    /**
+     * CLIENT-HUD-TEST-ROOD (30-11): Reset hands the whole plugin back to the server, so its own pending changes no longer count -
+     * a box ticked a second before Reset otherwise refused the server's reset value and stayed ticked.
+     */
+    static synchronized void dropPending(String pluginId) {
+        String prefix = pluginId + ".";
+        pending.keySet().removeIf(k -> k.startsWith(prefix));
+        pendingAt.keySet().removeIf(k -> k.startsWith(prefix));
+    }
+
     private static boolean acceptPush(String key, String value) {
         String mine = pending.get(key);
         if (mine == null) {

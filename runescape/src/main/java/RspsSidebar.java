@@ -835,6 +835,7 @@ final class RspsSidebar extends JPanel {
                 "Are you sure you want to reset this plugin's configuration?", "Are you sure?", JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE, null, new String[]{"Yes", "No"}, "No");
             if (answer == JOptionPane.YES_OPTION) {
+                RspsHudConfig.dropPending(pluginId);
                 RspsHud.command("hud reset " + pluginId);
             }
         });

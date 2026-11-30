@@ -165,7 +165,8 @@ public final class RspsHudRegressionTest {
         check(joined(l).contains("Dragon bones") && joined(l).contains("#ff808080 hidden"), "hidden (*bones) is kept as a hidden label in the hidden colour (drawn only with the hotkey): " + l);
 
         RspsHud.handle("hl|add|shark");
-        check(labels().contains("0,3200,3200 1 Shark x3 (2.4K gp) #ffaa00ff"), "highlighted colour");
+        // CLIENT-HUD-TEST-ROOD (30-11): the merged-stack label is "Name (qty)" since the RuneLite parity (d2c87280), as asserted above.
+        check(labels().contains("0,3200,3200 1 Shark (3) (2.4K gp) #ffaa00ff"), "highlighted colour: " + labels());
         RspsHud.handle("hl|clear");
 
         // Partial pickup of the group: one shark leaves (OBJ_DEL), the label becomes x2.
@@ -176,10 +177,10 @@ public final class RspsHudRegressionTest {
             }
         }
         RspsHudGroundItems.markTile(0, 3200, 3200);
-        check(labels().contains("0,3200,3200 2 Shark x2 (1.6K gp) #ffffffff"), "partial pickup: x2, now below the 2K bones: " + labels());
+        check(labels().contains("0,3200,3200 2 Shark (2) (1.6K gp) #ffffffff"), "partial pickup: (2), now below the 2K bones: " + labels());
         ((ObjStackEntry) b.objs.first()).count = 40;
         RspsHudGroundItems.markTile(0, 3201, 3200);
-        check(labels().contains("0,3201,3200 0 Coins x40 #ffffffff"), "quantity change");
+        check(labels().contains("0,3201,3200 0 Coins (40) #ffffffff"), "quantity change: " + labels());
         b.unlink();
         RspsHud.handle("gi|0,3201,3200,995,-2,0,0,0");
         check(!joined(labels()).contains("Coins") && !RspsHudGroundItems.hasServerEntry(0, 3201, 3200, 995), "no ghost label or entry after a full pickup");
@@ -238,13 +239,15 @@ public final class RspsHudRegressionTest {
         stack(0, 3303, 3300, new int[][]{{385, 1}});
         RspsHud.handle("gi|0,3303,3300,385,200,800,120,18");
         labels();
-        check("You received a highlighted drop: Shark (800 gp)".equals(RspsHud.lastNotification), "highlighted own drop notified: " + RspsHud.lastNotification);
+        // CLIENT-HUD-TEST-ROOD (30-11): RuneLite GroundItemsPlugin.notifyHighlightedItem names the item (and quantity), no price.
+        check("You received a highlighted drop: Shark".equals(RspsHud.lastNotification), "highlighted own drop notified: " + RspsHud.lastNotification);
         RspsHud.lastNotification = null;
         stack(0, 3304, 3300, new int[][]{{4151, 1}});
         RspsHud.handle("cfg|grounditems.notifyTier=HIGH");
         RspsHud.handle("gi|0,3304,3300,4151,200,2400000,72000,22");
         labels();
-        check("You received a high value drop: Abyssal whip (2.4M gp)".equals(RspsHud.lastNotification), "tier drop notified: " + RspsHud.lastNotification);
+        // CLIENT-HUD-TEST-ROOD (30-11): RuneLite says "valuable drop" for a tier drop, again without a price.
+        check("You received a valuable drop: Abyssal whip".equals(RspsHud.lastNotification), "tier drop notified: " + RspsHud.lastNotification);
         RspsHud.lastNotification = null;
         stack(0, 3305, 3300, new int[][]{{4151, 1}});
         RspsHud.handle("gi|0,3305,3300,4151,200,2400000,72000,20");
@@ -315,7 +318,8 @@ public final class RspsHudRegressionTest {
         cur[14] = 99;
         check(RspsHudBoosts.nextBuffSeconds() == -1, "BOOSTED: nothing boosted, nothing shown");
         RspsHud.handle("cfg|boosts.displayNextBuffChange=ALWAYS");
-        check(RspsHudBoosts.nextBuffSeconds() == 42, "ALWAYS: shown with nothing boosted");
+        // CLIENT-HUD-TEST-ROOD (30-11): truncated like the other cycle seconds (d2c87280): 42 -> 41 once a cycle has passed.
+        check(RspsHudBoosts.nextBuffSeconds() == 41, "ALWAYS: shown with nothing boosted: " + RspsHudBoosts.nextBuffSeconds());
         RspsHud.handle("cfg|boosts.displayBoosts=COMBAT;boosts.displayInfoboxes=true;boosts.displayNextDebuffChange=BOOSTED");
         RspsInfoBoxes.clear();
         RspsHudBoosts.addInfoboxes();
