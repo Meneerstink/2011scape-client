@@ -54,6 +54,44 @@ public final class RspsCamera {
         return 0;
     }
 
+    /**
+     * CAMERA-ACHTER-MUUR (owner 2026-12-03 'Nu automatisch hoger'): in Chambers of Xeric and Tombs of Amascut a low camera hangs
+     * behind the rooms' tall rock walls (Kephri's south wall, the Guardians, the CoX start room) and the game view goes black
+     * except the hp bars. Both raids are instances, so their tiles move with every raid; the zone under the camera carries its
+     * source zone (REBUILD_REGION zone pointer: x in bits 14..23, z in bits 3..13, in zones of 8 tiles), and the server copies
+     * these raids only from their own cache squares (CoxMap / ToaMap.CACHE_REGIONS). There the minimum pitch is raised to
+     * {@link #RAID_MIN_PITCH}, like {@link #areaMinPitch} - only a minimum while drawing, the player's own pitch is kept.
+     */
+    static final int RAID_MIN_PITCH = 2560;
+
+    static int raidMinPitch(int localX, int localZ) {
+        if (Static117.areaMode == com.jagex.core.constants.AreaMode.STATIC_AREA || Static623.zonePointers == null) {
+            return 0;
+        }
+        int[][][] zones = Static623.zonePointers;
+        int level = Camera.renderingLevel & 0x3;
+        int zx = localX >> 3;
+        int zz = localZ >> 3;
+        if (zx < 0 || zz < 0 || zx >= zones[level].length || zz >= zones[level][zx].length) {
+            return 0;
+        }
+        int pointer = zones[level][zx][zz];
+        if (pointer == -1) {
+            return 0;
+        }
+        return raidSquare(((pointer >> 14) & 0x3FF) >> 3, ((pointer >> 3) & 0x7FF) >> 3) ? RAID_MIN_PITCH << 8 : 0;
+    }
+
+    /**
+     * The cache map squares the raids are copied from (server CoxMap.CACHE_REGIONS: OSRS x 50-52, y 80-85 + 89 moved 24 squares
+     * north; ToaMap.CACHE_REGIONS: OSRS x 55-61, y 80-84 moved 9 east and 24 north).
+     */
+    static boolean raidSquare(int squareX, int squareZ) {
+        boolean cox = squareX >= 50 && squareX <= 52 && (squareZ >= 104 && squareZ <= 109 || squareZ == 113);
+        boolean toa = squareX >= 64 && squareX <= 70 && squareZ >= 104 && squareZ <= 108;
+        return cox || toa;
+    }
+
     /** "Disable camera shake" (setCameraShakeDisabled): whether a shake (CAM_SHAKE) in [direction] moves the camera. */
     static boolean shake(int direction) {
         return Shake.enabled[direction] && !setting("disableCameraShake");

@@ -18,6 +18,13 @@ public final class RspsCameraRegressionTest {
         check(CameraMouse.press(CameraMouse.RIGHT) == CameraMouse.RIGHT, "Off: right stays right");
         check(CameraMouse.release(CameraMouse.RIGHT) == CameraMouse.RIGHT, "Off: right release stays right");
 
+        // CAMERA-ACHTER-MUUR: CoX and ToA instances (source cache squares) keep the camera up; the rest of the world not.
+        check(RspsCamera.raidSquare(51, 105) && RspsCamera.raidSquare(50, 113), "CoX rooms + Olm squares (CoxMap.CACHE_REGIONS)");
+        check(RspsCamera.raidSquare(64, 104) && RspsCamera.raidSquare(70, 108), "ToA squares (ToaMap.CACHE_REGIONS)");
+        check(!RspsCamera.raidSquare(51, 80) && !RspsCamera.raidSquare(52, 142) && !RspsCamera.raidSquare(50, 50),
+            "Not raid: OSRS source squares, ToA lobby, Lumbridge");
+        check(RspsCamera.raidMinPitch(10, 10) == 0, "Static area: no raid minimum");
+
         // OSRS mouse camera (Client.java): speed = 2 x distance to a reference point that moves half way each cycle.
         Camera.angleAxisX = 0;
         Camera.angleAxisY = 0;

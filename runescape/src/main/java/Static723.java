@@ -62,7 +62,8 @@ public final class Static723 {
             local109 = 262144;
         }
         // N522: areas whose walls are taller than the camera (the Escape Caves) keep the camera up.
-        int areaMin = RspsCamera.areaMinPitch(local59 + WorldMap.areaBaseX, local63 + WorldMap.areaBaseZ);
+        int areaMin = Math.max(RspsCamera.areaMinPitch(local59 + WorldMap.areaBaseX, local63 + WorldMap.areaBaseZ),
+            RspsCamera.raidMinPitch(local59, local63));
         if (local109 < areaMin) {
             local109 = areaMin;
         }
