@@ -125,6 +125,7 @@ public final class RspsCinematic {
         player.windowHeight = live.windowHeight;
         player.cameraZoom = live.cameraZoom;
         player.windowMaximised = live.windowMaximised;
+        player.animatedLoginApplied = live.animatedLoginApplied;
         return player;
     }
 

@@ -40,6 +40,10 @@ public final class ClientScriptList {
         }
 
         script.id = id;
+        // LOGINSCHERM-PRE-EOC 01: the login screen keeps the saved animated-background choice (RspsAnimatedLogin).
+        if (id == RspsAnimatedLogin.SCRIPT) {
+            RspsAnimatedLogin.patch(script);
+        }
         cache.put(script, id);
         return script;
     }

@@ -546,6 +546,7 @@ public final class Loading {
             }
             Static218.readVarcs();
             RspsGraphicsProfile.firstStartVarcs();
+            RspsAnimatedLogin.migrateOnce();
             js5.MAPS.clearNames(false, true);
             js5.MIDI_SONGS.clearNames(true, true);
             js5.SPRITES.clearNames(true, true);
