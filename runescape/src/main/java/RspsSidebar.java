@@ -147,6 +147,9 @@ final class RspsSidebar extends JPanel {
     private JButton xpNav;
     /** The XP Tracker tab is the open view (RUNELITE-PLUGINS-12/04). */
     private volatile boolean xpView;
+    private JButton pvpNav;
+    /** The PvP Performance Tracker tab is the open view (RUNELITE-PLUGINS-12/10). */
+    private volatile boolean pvpView;
 
     /** Controls of the open view, to refresh their values from a server push. */
     private final Map<String, Runnable> refreshers = new HashMap<String, Runnable>();
@@ -191,7 +194,7 @@ final class RspsSidebar extends JPanel {
         nav.setAlignmentX(Component.CENTER_ALIGNMENT);
         nav.setMaximumSize(new Dimension(NAV_WIDTH, 30));
         nav.addActionListener(e -> {
-            if (expanded && !lootView && !questView && !xpView) {
+            if (expanded && !lootView && !questView && !xpView && !pvpView) {
                 setExpanded(false);
             } else {
                 setExpanded(true);
@@ -244,6 +247,21 @@ final class RspsSidebar extends JPanel {
         });
         xpNav.setVisible(RspsHudConfig.enabled("xptracker"));
         navigation.add(xpNav);
+        // RUNELITE-PLUGINS-12/10: PvP Performance Tracker side panel (skull_red.png), shown while on and Show Fight History Panel.
+        pvpNav = iconButton(RspsPvpPerformance.PANEL_ICON, "PvP Performance Tracker");
+        pvpNav.setName("navigation.pvpperformancetracker");
+        pvpNav.setAlignmentX(Component.CENTER_ALIGNMENT);
+        pvpNav.setMaximumSize(new Dimension(NAV_WIDTH, 30));
+        pvpNav.addActionListener(e -> {
+            if (expanded && pvpView) {
+                setExpanded(false);
+            } else {
+                setExpanded(true);
+                showPvp();
+            }
+        });
+        pvpNav.setVisible(pvpNavOn());
+        navigation.add(pvpNav);
         navigation.add(Box.createVerticalGlue());
         add(content, BorderLayout.CENTER);
         add(navigation, BorderLayout.EAST);
@@ -262,6 +280,8 @@ final class RspsSidebar extends JPanel {
             // RUNELITE-PLUGINS-12: 'hud open xp|loot|quest' opens the panel itself (like the RuneLite nav buttons)
             if ("xp".equals(pluginId)) {
                 instance.showXp();
+            } else if ("pvp".equals(pluginId)) {
+                instance.showPvp();
             } else if ("loot".equals(pluginId)) {
                 instance.showLoot();
             } else if ("quest".equals(pluginId)) {
@@ -510,7 +530,7 @@ final class RspsSidebar extends JPanel {
 
     void showXp() {
         leaveBots();
-        xpView = true;
+        xpView = true; pvpView = false;
         lootView = false;
         questView = false;
         plugin = null;
@@ -574,7 +594,7 @@ final class RspsSidebar extends JPanel {
         if (!RspsBotPanel.isStaff()) { showList(); return; }
         lootView = false;
         questView = false;
-        xpView = false;
+        xpView = false; pvpView = false;
         plugin = "botpanel";
         shownAccent = null;
         refreshers.clear();
@@ -593,7 +613,7 @@ final class RspsSidebar extends JPanel {
         leaveBots();
         questView = true;
         lootView = false;
-        xpView = false;
+        xpView = false; pvpView = false;
         plugin = null;
         refreshers.clear();
         listRefreshers.clear();
@@ -614,13 +634,57 @@ final class RspsSidebar extends JPanel {
         SwingUtilities.invokeLater(() -> scroll.getVerticalScrollBar().setValue(y));
     }
 
+    // ---- PvP Performance Tracker (RUNELITE-PLUGINS-12/10) --------------------------------------------------------------
+
+    private static boolean pvpNavOn() {
+        return RspsHudConfig.enabled(RspsPvpPerformance.PLUGIN) && RspsHudConfig.bool(RspsPvpPerformance.PLUGIN + ".showFightHistoryPanel");
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean pvpRefreshQueued = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** A fight update from the server: rebuild the open PvP panel (once per burst). */
+    static void pvpRefreshLater() {
+        if (instance == null || !instance.pvpView || pvpRefreshQueued.getAndSet(true)) {
+            return;
+        }
+        SwingUtilities.invokeLater(() -> {
+            pvpRefreshQueued.set(false);
+            if (instance.pvpView) {
+                instance.showPvp();
+            }
+        });
+    }
+
+    void showPvp() {
+        leaveBots();
+        pvpView = true;
+        xpView = false;
+        lootView = false;
+        questView = false;
+        plugin = null;
+        refreshers.clear();
+        listRefreshers.clear();
+        JScrollPane old = (JScrollPane) find("pvpScroll");
+        int scrollY = old != null ? old.getVerticalScrollBar().getValue() : 0;
+        content.removeAll();
+        JPanel panel = RspsPvpPerformance.build(this::showPvp);
+        panel.setName("pvpPerformance");
+        JScrollPane scroll = (JScrollPane) scroll(panel);
+        scroll.setName("pvpScroll");
+        content.add(scroll, BorderLayout.CENTER);
+        content.revalidate();
+        content.repaint();
+        final int y = scrollY;
+        SwingUtilities.invokeLater(() -> scroll.getVerticalScrollBar().setValue(y));
+    }
+
     // ---- Loot Tracker (RuneLite LootTrackerPanel) ---------------------------------------------------------------------
 
     void showLoot() {
         leaveBots();
         lootView = true;
         questView = false;
-        xpView = false;
+        xpView = false; pvpView = false;
         plugin = null;
         refreshers.clear();
         listRefreshers.clear();
@@ -647,7 +711,7 @@ final class RspsSidebar extends JPanel {
         leaveBots();
         lootView = false;
         questView = false;
-        xpView = false;
+        xpView = false; pvpView = false;
         plugin = null;
         refreshers.clear();
         listRefreshers.clear();
@@ -849,7 +913,7 @@ final class RspsSidebar extends JPanel {
         leaveBots();
         lootView = false;
         questView = false;
-        xpView = false;
+        xpView = false; pvpView = false;
         plugin = pluginId;
         shownAccent = "pkhotkeys".equals(pluginId) ? accent() : null;
         refreshers.clear();
@@ -1551,7 +1615,7 @@ final class RspsSidebar extends JPanel {
         if (botStaffVisible != botStaff || photoStudioVisible != RspsHud.photoStudioAvailable()) {
             botStaffVisible = botStaff;
             photoStudioVisible = RspsHud.photoStudioAvailable();
-            if (plugin == null && !lootView && !questView && !xpView) { showList(); return; }
+            if (plugin == null && !lootView && !questView && !xpView && !pvpView) { showList(); return; }
         }
         if ("botpanel".equals(plugin)) {
             if (!botStaff || botPanel == null || !botPanel.currentSession()) showList();
@@ -1559,7 +1623,7 @@ final class RspsSidebar extends JPanel {
             return;
         }
         // v4: a new accent colour (Main Config, a preset load or the server) rebuilds the page so every title follows it.
-        if ("pkhotkeys".equals(plugin) && !lootView && !questView && !xpView && shownAccent != null && !shownAccent.equals(accent())) {
+        if ("pkhotkeys".equals(plugin) && !lootView && !questView && !xpView && !pvpView && shownAccent != null && !shownAccent.equals(accent())) {
             showConfig("pkhotkeys");
             return;
         }
@@ -1578,6 +1642,18 @@ final class RspsSidebar extends JPanel {
             if (!xpOn && xpView) {
                 showList();
             }
+        }
+        boolean pvpOn = pvpNavOn();
+        if (pvpNav != null && pvpNav.isVisible() != pvpOn) {
+            pvpNav.setVisible(pvpOn);
+            navigation.revalidate();
+            if (!pvpOn && pvpView) {
+                showList();
+            }
+        }
+        if (pvpView) {
+            showPvp();
+            return;
         }
         if (xpView) {
             showXp();

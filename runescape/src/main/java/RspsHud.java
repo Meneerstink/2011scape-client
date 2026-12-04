@@ -112,6 +112,8 @@ final class RspsHud {
                 RspsHudGroundItems.update(rest);
             } else if (kind.equals("gdelay")) {
                 RspsHudGroundItems.setDespawnTicks(Integer.parseInt(rest));
+            } else if (kind.equals("pvpf") || kind.equals("pvpclear")) {
+                RspsPvpPerformance.handle(kind, rest); // RUNELITE-PLUGINS-12/10: PvP Performance Tracker (server PvpPerformance)
             } else if (kind.equals("loot") || kind.equals("lootr") || kind.equals("lootclear")) {
                 RspsLootTracker.handle(kind, rest);
             } else if (kind.equals("cine")) {
@@ -167,6 +169,7 @@ final class RspsHud {
         ChestWorldMapMarker.reset();
         NpcWorldMapIcons.reset();
         RspsLootTracker.reset(LoginManager.username);
+        RspsPvpPerformance.reset(); // the server pushes the saved fights at login
         RspsQuestHelper.reset();
         RspsQuestHelperHints.reset();
         RspsCinematic.reset();
@@ -287,6 +290,16 @@ final class RspsHud {
                 panel(RspsInfoBoxes.ID, RspsInfoBoxes.width(), RspsInfoBoxes.height(), x, y, width, height, stackY);
             }
             RspsInfoBoxes.drawTooltip(x, y, width, height);
+        }
+        // RUNELITE-PLUGINS-12/10: PvP Performance Tracker fight overlay, OverlayPosition.BOTTOM_RIGHT (Alt-drag moves it).
+        if (RspsPvpPerformance.showing()) {
+            int pw = RspsPvpPerformance.width();
+            int ph = RspsPvpPerformance.height();
+            if (ph > 0) {
+                int[] at = RspsOverlayLayout.place(RspsPvpPerformance.ID, x + width - pw - PANEL_GAP, y + height - ph - PANEL_GAP, pw, ph, x, y, width, height);
+                RspsPvpPerformance.draw(at[0], at[1]);
+                RspsOverlayLayout.decorate(RspsPvpPerformance.ID);
+            }
         }
         // N207: OSRS XP drops at the right of the game view, under the XP counter.
         RspsXpDrops.draw(x, y, width, height);

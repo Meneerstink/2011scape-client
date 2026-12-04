@@ -102,6 +102,8 @@ final class RspsHudConfig {
         {"menuentryswapper", "Menu Entry Swapper", "Change the default option that is displayed when hovering over objects"},
         {"groundmarkers", "Ground Markers", "Enable marking of tiles using the Shift key"},
         {"statusbars", "Status Bars", "Draws status bars next to players inventory showing current HP & Prayer and healing amounts"},
+        // RUNELITE-PLUGINS-12/10: Matsyir's plugin-hub PvP Performance Tracker (no description in its @PluginDescriptor).
+        {"pvpperformancetracker", "PvP Performance Tracker", "Tracks your PvP fights: off-pray hits, expected damage, damage dealt and more"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();
@@ -622,6 +624,28 @@ final class RspsHudConfig {
         choice(xp, "progressBarLabel", "Progress bar label", "Configures the info box progress bar to show time to goal or percentage complete.", "PERCENTAGE", RspsXpTracker.BAR_LABELS, RspsXpTracker.BAR_LABEL_NAMES, null);
         choice(xp, "progressBarTooltipLabel", "Tooltip label", "Configures the info box progress bar tooltip to show time to goal or percentage complete.", "TIME_TO_LEVEL", RspsXpTracker.BAR_LABELS, RspsXpTracker.BAR_LABEL_NAMES, null);
         bool(xp, "prioritizeRecentXpSkills", "Move recently trained skills to top", "Configures whether skills should be organized by most recently gained XP.", false, null);
+
+        // RUNELITE-PLUGINS-12/10: PvpPerformanceTrackerConfig (Matsyir). Not here: PvP-Hub upload, Gear & Ammo and Levels (the
+        // server measures every attack, nothing is guessed), colour presets, robe hits / KO chances / ghost barrages.
+        String pv = "pvpperformancetracker";
+        bool(pv, "showFightHistoryPanel", "Show Fight History Panel", "Enables the side-panel which displays your most recent fight and their tracked statistics.", true, "Visual Styling");
+        integer(pv, "fightHistoryLimit", "Max Saved Fights", "Maximum number of previous fights to be saved, included in total/avg stats.", 100, 1, 200, "Visual Styling");
+        bool(pv, "statisticLineEnabled_OFF_PRAY", "Enable Off-Pray", "The Off-Pray statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
+        bool(pv, "statisticLineEnabled_EXPECTED_DMG", "Enable Expected Dmg", "The Expected Dmg statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
+        bool(pv, "statisticLineEnabled_DMG_DEALT", "Enable Dmg Dealt", "The Dmg Dealt statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
+        bool(pv, "statisticLineEnabled_MAGIC_HITS", "Enable Magic Hits", "The Magic Hits statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
+        bool(pv, "statisticLineEnabled_OFFENSIVE_PRAY", "Enable Offensive Pray", "The Offensive Pray statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
+        bool(pv, "statisticLineEnabled_HP_HEALED", "Enable HP Healed", "The HP Healed statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
+        bool(pv, "showFightOverlay", "Show Fight Overlay", "Display an overlay of statistics while fighting.", true, "Overlay (5 lines max)");
+        bool(pv, "showOverlayTitle", "Overlay: Show Title", "The overlay will have a title to display that it is PvP Performance.", false, "Overlay (5 lines max)");
+        bool(pv, "showOverlayNames", "Overlay: Show Names", "The overlay will display names.", true, "Overlay (5 lines max)");
+        bool(pv, "showOverlayOffPray", "Overlay: Show Off-Pray", "The overlay will display off-pray stats as a fraction & percentage.", true, "Overlay (5 lines max)");
+        bool(pv, "showOverlayDeservedDmg", "Overlay: Show Expected Dmg", "The overlay will display expected damage & difference.", true, "Overlay (5 lines max)");
+        bool(pv, "showOverlayDmgDealt", "Overlay: Show Dmg Dealt", "The overlay will display damage dealt.", false, "Overlay (5 lines max)");
+        bool(pv, "showOverlayMagicHits", "Overlay: Show Magic Hits", "The overlay will display successful magic hits & expected magic hits.", false, "Overlay (5 lines max)");
+        bool(pv, "showOverlayOffensivePray", "Overlay: Show Offensive Pray", "The overlay will display offensive pray stats.", false, "Overlay (5 lines max)");
+        bool(pv, "showOverlayHpHealed", "Overlay: Show HP Healed", "The overlay will display hitpoints healed.", false, "Overlay (5 lines max)");
+        bool(pv, "fightLogInChat", "Fight Log In Chat", "Display a basic fight log in the chat when a fight ends.", false, "Visibility toggles");
 
         // RUNELITE-PLUGINS-12/03: RuneLite MenuEntrySwapperConfig (generated; only the swaps RspsMenuEntrySwapper does).
         String e = "menuentryswapper";
