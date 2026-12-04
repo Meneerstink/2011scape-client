@@ -438,13 +438,16 @@ final class DeadmanSkullHud {
         }
         lastTier = tier;
         boolean guarded = label.equalsIgnoreCase("Guarded");
+        // DMM-HUD-OSRS (owner 04-12, OSRS video B0aty 1cCnKkMGLPc): a new player's protection outside a guarded area is the plain
+        // skull, orange "Protection" and the white minutes left ("56min") on the second line - no "!" and no combat icon.
+        boolean protection = label.equalsIgnoreCase("Protection");
 
         Sprite icon = stateIcon(guarded);
         // Reference screenshots: the exclamation mark belongs to the dangerous states only.
-        Sprite exclamation = guarded ? null : DeadmanIcons.exclamation();
+        Sprite exclamation = guarded || protection ? null : DeadmanIcons.exclamation();
         // Owner 2026-09-18: the multi / single combat icon sits ON TOP of the HUD block, only in a
         // dangerous zone, and never changes the HUD's own layout ("this is perfect").
-        Sprite swords = guarded ? null : (multi(zoneText) ? DeadmanIcons.multi() : DeadmanIcons.single());
+        Sprite swords = guarded || protection ? null : (multi(zoneText) ? DeadmanIcons.multi() : DeadmanIcons.single());
         Sprite skull = time.length() == 0 ? null : ownSkull();
 
         int iconWidth = icon == null ? 0 : icon.getWidth();
@@ -524,7 +527,7 @@ final class DeadmanSkullHud {
         int baseline = y + LABEL_BASELINE;
         font.renderCentre(label, cx, baseline, TEXT_ORANGE, TEXT_SHADOW);
         if (bracket.length() > 0) {
-            font.renderCentre(bracket, cx, baseline + LINE_HEIGHT, TEXT_ORANGE, TEXT_SHADOW);
+            font.renderCentre(bracket, cx, baseline + LINE_HEIGHT, protection ? TEXT_WHITE : TEXT_ORANGE, TEXT_SHADOW);
         }
 
         // Multi (crossed swords) or single (crossed swords under the "no" circle) combat icon,
