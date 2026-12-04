@@ -1278,7 +1278,14 @@ public final class MiniMenu {
                 if (RspsScriptMenu.setTargetOption()) {
                     addEntryInner(false, -1, player.slot, 0, 0, "Set target", RspsScriptMenu.ACTION_SET_TARGET + 2000, true, -1, "<col=ffffff>" + name, player.slot, false);
                 }
+                boolean photoActor = RspsHud.isPhotoActor(player.slot);
                 for (@Pc(318) int op = 7; op >= 0; op--) {
+                    if (op == 1 && photoActor) {
+                        addEntryInner(false, -1, player.slot, 0, 0, LocalisedText.ATTACK.localise(Client.language),
+                            MiniMenuAction.OPPLAYER2 + 2000, true, Cursor.interaction, "<col=ffffff>" + name, player.slot, false);
+                        continue;
+                    }
+                    if (op == 7 && "Photo bot".equals(playerOps[op]) && !photoActor) continue;
                     if (playerOps[op] != null) {
                         @Pc(325) short offset = 0;
                         if (Client.modeGame == ModeGame.RUNESCAPE && playerOps[op].equalsIgnoreCase(LocalisedText.ATTACK.localise(Client.language))) {

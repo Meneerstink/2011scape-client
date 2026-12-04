@@ -43,8 +43,28 @@ final class RspsHud {
 
     /** Commands from the sidebar (Swing thread), sent on the game thread by {@link #tickInput}. */
     private static final ConcurrentLinkedQueue<String> commands = new ConcurrentLinkedQueue<String>();
+    private static volatile boolean photoStudioAvailable;
+    private static volatile int[] photoActors = new int[0];
 
     private RspsHud() {
+    }
+
+    static boolean photoStudioAvailable() {
+        return photoStudioAvailable;
+    }
+
+    static boolean isPhotoActor(int playerSlot) {
+        if (!photoStudioAvailable) return false;
+        for (int slot : photoActors) {
+            if (slot == playerSlot) return true;
+        }
+        return false;
+    }
+
+    static void resetPhotoStudio() {
+        photoStudioAvailable = false;
+        photoActors = new int[0];
+        RspsSidebar.refreshLater();
     }
 
     static void handle(String payload) {
@@ -70,6 +90,22 @@ final class RspsHud {
                 RspsPkHud.handle(kind, rest); // v5 Bruine Bonen PK HUD (server PkHudSync)
             } else if (kind.equals("botsstaff") || kind.equals("bots")) {
                 RspsBotPanel.handle(kind, rest); // Staff permission and bot-panel state.
+            } else if (kind.equals("photo")) {
+                photoStudioAvailable = rest.equals("1");
+                RspsSidebar.refreshLater();
+            } else if (kind.equals("photoactors") && photoStudioAvailable) {
+                if (rest.isEmpty()) {
+                    photoActors = new int[0];
+                } else {
+                    String[] slots = rest.split(",");
+                    if (slots.length > 7) return;
+                    int[] parsed = new int[slots.length];
+                    for (int i = 0; i < slots.length; i++) {
+                        parsed[i] = Integer.parseInt(slots[i]);
+                        if (parsed[i] <= 0 || parsed[i] >= 2048) return;
+                    }
+                    photoActors = parsed;
+                }
             } else if (kind.equals("tmr")) {
                 RspsHudTimers.update(rest);
             } else if (kind.equals("gi")) {
@@ -123,6 +159,7 @@ final class RspsHud {
         RspsHudBossBar.reset();
         RspsPkHud.reset();
         if (resetBots) RspsBotPanel.reset(); // General resets still revoke permission and pending staff commands.
+        if (resetBots) resetPhotoStudio();
         RspsHudTimers.reset();
         RspsHudGroundItems.reset();
         DeadmanSkullHud.reset();

@@ -110,6 +110,7 @@ final class RspsSidebar extends JPanel {
     private String plugin;
     private RspsBotPanel botPanel;
     private boolean botStaffVisible;
+    private boolean photoStudioVisible;
     private String search = "";
     private final Set<String> collapsedSections = new LinkedHashSet<String>();
 
@@ -679,6 +680,17 @@ final class RspsSidebar extends JPanel {
         boolean staffVisible = RspsBotPanel.isStaff();
         botStaffVisible = staffVisible;
         String query = search.trim().toLowerCase();
+        photoStudioVisible = RspsHud.photoStudioAvailable();
+        if (photoStudioVisible && "photo studio fotobots".contains(query)) {
+            JButton photoStudio = RspsScriptTools.button("Photo Studio");
+            photoStudio.setName("photo-studio");
+            photoStudio.setToolTipText("Open the photo studio in the game");
+            photoStudio.addActionListener(event -> {
+                if (RspsHud.photoStudioAvailable()) RspsHud.command("hud photo");
+            });
+            list.add(photoStudio);
+            list.add(Box.createVerticalStrut(5));
+        }
         List<String[]> order = new ArrayList<String[]>();
         // RuneLite: pinned plugins first, then by name.
         for (String[] p : RspsHudConfig.PLUGINS) {
@@ -1464,8 +1476,9 @@ final class RspsSidebar extends JPanel {
 
     void refresh() {
         boolean botStaff = RspsBotPanel.isStaff();
-        if (botStaffVisible != botStaff) {
+        if (botStaffVisible != botStaff || photoStudioVisible != RspsHud.photoStudioAvailable()) {
             botStaffVisible = botStaff;
+            photoStudioVisible = RspsHud.photoStudioAvailable();
             if (plugin == null && !lootView && !questView) { showList(); return; }
         }
         if ("botpanel".equals(plugin)) {

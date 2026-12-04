@@ -870,7 +870,10 @@ public final class LoginManager {
             return;
         }
 
-        if (type == TYPE_GAME) RspsBotPanel.reset(); // Clear the old session before the new handshake/pushes.
+        if (type == TYPE_GAME) {
+            RspsBotPanel.reset();
+            RspsHud.resetPhotoStudio();
+        }
 
         ServerConnection.active.errored = false;
         if (type != TYPE_LOBBY) {
