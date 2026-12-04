@@ -202,7 +202,7 @@ public final class TestHook {
                 // N620 (15-11): where the client is, so a script waits for 'step=11 GAME_SCREEN' instead of guessing (after a cache
                 // change the client loads ~6 min while the hook port is already open; login1 typing too early made a NEW account).
                 return "ok state " + step() + " fps " + com.jagex.game.runetek6.client.GameShell.currentFps
-                    + " canvas " + canvas.getWidth() + "x" + canvas.getHeight();
+                    + " canvas " + canvas.getWidth() + "x" + canvas.getHeight() + animState();
             case "detail": {
                 // Owner 2026-10-14 ("trage laptop"): the test client plays on Min (the Graphics Options "Min" button, CPU
                 // usage lowest) unless an item is about what players see; "mid" = the 78 default profile every player starts on.
@@ -330,6 +330,20 @@ public final class TestHook {
             return KeyEvent.class.getField("VK_" + k.toUpperCase()).getInt(null);
         } catch (NoSuchFieldException | IllegalAccessException e) {
             throw new IllegalArgumentException("unknown key " + k + " (number or KeyEvent name: LEFT, F1, ENTER ...)");
+        }
+    }
+
+    /** LOGINSCHERM-PRE-EOC 01: ' anim <animateBackgroundDefault>/<animateBackground>' (ClientOptions, default package). */
+    private static String animState() {
+        try {
+            final Object o = Class.forName("ClientOptions").getField("instance").get(null);
+            if (o == null) return " anim -";
+            final Object d = o.getClass().getField("animateBackgroundDefault").get(o);
+            final Object a = o.getClass().getField("animateBackground").get(o);
+            final java.lang.reflect.Method v = d.getClass().getMethod("getValue");
+            return " anim " + v.invoke(d) + "/" + v.invoke(a);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return " anim ?";
         }
     }
 
