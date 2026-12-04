@@ -259,7 +259,14 @@ final class RspsSidebar extends JPanel {
         }
         SwingUtilities.invokeLater(() -> {
             instance.setExpanded(true);
-            if (pluginId != null && pluginName(pluginId) != null) {
+            // RUNELITE-PLUGINS-12: 'hud open xp|loot|quest' opens the panel itself (like the RuneLite nav buttons)
+            if ("xp".equals(pluginId)) {
+                instance.showXp();
+            } else if ("loot".equals(pluginId)) {
+                instance.showLoot();
+            } else if ("quest".equals(pluginId)) {
+                instance.showQuest();
+            } else if (pluginId != null && pluginName(pluginId) != null) {
                 instance.showConfig(pluginId);
             } else {
                 instance.showList();
