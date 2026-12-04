@@ -74,6 +74,7 @@ final class RspsXpDrops {
 
     /** UPDATE_STAT (network thread): [xp] is the skill's new total experience. */
     static void stat(int skill, int xp) {
+        RspsXpTracker.stat(skill, xp); // RUNELITE-PLUGINS-12/04: RuneLite XP Tracker
         stat(skill, xp, System.currentTimeMillis());
     }
 

@@ -1538,6 +1538,7 @@ public final class InterfaceManager {
 
         RspsPkHud.drawInterfaceOverlay(); // 78Legacy v5 PK HUD: outline of the protect prayer against your target's weapon
         RspsToaExtended.drawPrayerWidget(); // N610 ToA Extended PrayerWidgetOverlay (OverlayLayer.ABOVE_WIDGETS)
+        RspsStatusBars.draw(); // RUNELITE-PLUGINS-12/08: RuneLite Status Bars (OverlayLayer.ABOVE_WIDGETS)
 
         if (dragChildren != null) {
             draw(dragChildren, ROOT, dragOffsetX, dragOffsetY, x1, y1, x1 + GameShell.canvasWid, y1 + GameShell.canvasHei, dragLayer.rectangle, true);

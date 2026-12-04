@@ -422,4 +422,15 @@ val bugShotRegression by tasks.registering(JavaExec::class) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
 
+// RUNELITE-PLUGINS-12 (owner 04-12): defaults + logic of the added RuneLite plugins (MES, Status Bars, Anti Drag, Ground Markers).
+val runelitePluginsRegression by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "RUNELITE-PLUGINS-12: RuneLite defaults and the display-free logic of the added RuneLite plugins."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("RuneLitePluginsRegressionTest")
+    jvmArgs("-Djava.awt.headless=true")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
+}
+
 tasks.check { dependsOn(bugShotRegression) }

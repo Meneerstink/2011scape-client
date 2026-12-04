@@ -171,6 +171,7 @@ final class RspsHud {
         RspsQuestHelperHints.reset();
         RspsCinematic.reset();
         RspsXpDrops.reset();
+        RspsXpTracker.session(LoginManager.username); // RUNELITE-PLUGINS-12/04
         commands.clear();
         RspsRenderTest.cull = true;
         RspsRenderTest.alphaDepth = false;
@@ -240,6 +241,8 @@ final class RspsHud {
         if (RspsHudConfig.enabled("grounditems")) {
             RspsHudGroundItems.render(x, y);
         }
+        RspsGroundMarkers.render(x, y); // RUNELITE-PLUGINS-12/02: RuneLite Ground Markers
+        RspsTileIndicators.render(x, y); // RUNELITE-PLUGINS-12/01: RuneLite Tile Indicators
         RspsQuestHelperHints.drawNpcHighlight(x, y);
         RspsToaExtended.render(x, y, width, height); // N610: RuneLite ToA Extended scene overlays
         RspsScriptOverlay.drawTarget(x, y); // v4 Bruine Bonen Technologia: box + name on your target
@@ -287,6 +290,7 @@ final class RspsHud {
         }
         // N207: OSRS XP drops at the right of the game view, under the XP counter.
         RspsXpDrops.draw(x, y, width, height);
+        RspsXpTracker.tick(System.currentTimeMillis(), true); // RUNELITE-PLUGINS-12/04: trained time (only counts while in game)
         // Developer place mode (owner 2026-10-06): the selected decoration's values and keys.
         if (RspsDev.placing) {
             RspsDev.drawOverlay(x, y, width, height);

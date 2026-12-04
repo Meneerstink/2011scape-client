@@ -34,6 +34,11 @@ final class RspsHudTimers {
     private RspsHudTimers() {
     }
 
+    /** 0 none, 1 poison, 2 venom (RUNELITE-PLUGINS-12 Status Bars: the Hitpoints bar colour). */
+    static int dotState() {
+        return dot;
+    }
+
     static void update(String rest) {
         String[] parts = rest.split("\\|");
         vengeanceActive = parts[0].equals("1");

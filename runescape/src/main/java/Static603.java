@@ -36,7 +36,7 @@ public final class Static603 {
             @Pc(127) int local127 = InterfaceManager.dragLayer.scrollY + local52 - InterfaceManager.dragParentY;
             @Pc(197) HookRequest local197;
             if (MouseMonitor.instance.isDown()) {
-                if (InterfaceManager.dragSource.dragDeadTime < InterfaceManager.dragTicks) {
+                if (RspsAntiDrag.deadTime(InterfaceManager.dragSource) < InterfaceManager.dragTicks) { // RUNELITE-PLUGINS-12: Anti Drag
                     @Pc(141) int local141 = local46 - InterfaceManager.dragLastX;
                     @Pc(146) int local146 = local52 - InterfaceManager.dragLastY;
                     if (InterfaceManager.dragSource.dragDeadZone < local141 || -InterfaceManager.dragSource.dragDeadZone > local141 || InterfaceManager.dragSource.dragDeadZone < local146 || local146 < -InterfaceManager.dragSource.dragDeadZone) {

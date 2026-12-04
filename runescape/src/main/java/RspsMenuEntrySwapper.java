@@ -1,0 +1,313 @@
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import rs2.client.event.keyboard.KeyboardMonitor;
+
+/**
+ * RUNELITE-PLUGINS-12/03: RuneLite's Menu Entry Swapper (net.runelite.client.plugins.menuentryswapper, enabledByDefault = false):
+ * "Change the default option that is displayed when hovering over objects". MenuEntrySwapperPlugin.setupSwaps builds a table of
+ * built-in swaps (option -> target -> swapped option, behind a config switch) and onPostMenuSort walks the sorted menu from the
+ * bottom up: when an entry's option has a swap that is switched on, the swapped option with the same target lower in the menu
+ * trades places with it (so a "Talk-to Banker" left-click becomes "Bank Banker"). Strict swaps need the exact option, swapContains
+ * swaps an option that contains the text. The table below is generated from RuneLite's setupSwaps (same order, same keys).
+ * <p>
+ * Here: MiniMenu.update after its own sort (the client rebuilds the menu every frame while it is closed, like RuneLite's
+ * PostMenuSort). Not yet (points of RUNELITE-PLUGINS-12): customizable left/shift-click per item/npc/object, bank shift-click
+ * withdraw/deposit, shift-click Walk here, remove dead NPC menus.
+ */
+public final class RspsMenuEntrySwapper {
+
+    static final String PLUGIN = "menuentryswapper";
+
+    private static final int KEY_SHIFT = 81;
+
+    /** {option, target (null = any), swapped option, condition, S = strict / C = contains}. Condition: config key, key=VALUE, '+' = only with Shift. */
+    static final String[][] SWAPS = {
+        {"talk-to", "mage of zamorak", "teleport", "swapAbyssTeleport", "S"},
+        {"talk-to", null, "bank", "swapBanker", "S"},
+        {"talk-to", null, "exchange", "swapExchange", "S"},
+        {"talk-to", null, "help", "swapHelp", "S"},
+        {"talk-to", null, "assignment", "swapAssignment", "S"},
+        {"talk-to", null, "pay", "swapPay", "S"},
+        {"talk-to", null, "pay (", "swapPay", "C"},
+        {"talk-to", null, "trade", "swapTrade", "S"},
+        {"talk-to", null, "trade-with", "swapTrade", "S"},
+        {"talk-to", null, "shop", "swapTrade", "S"},
+        {"talk-to", null, "travel", "swapTravel", "S"},
+        {"talk-to", null, "pay-fare", "swapTravel", "S"},
+        {"talk-to", null, "charter", "swapTravel", "S"},
+        {"talk-to", null, "take-boat", "swapTravel", "S"},
+        {"talk-to", null, "fly", "swapTravel", "S"},
+        {"talk-to", null, "jatizso", "swapTravel", "S"},
+        {"talk-to", null, "neitiznot", "swapTravel", "S"},
+        {"talk-to", null, "rellekka", "swapTravel", "S"},
+        {"talk-to", null, "ungael", "swapTravel", "S"},
+        {"talk-to", null, "pirate's cove", "swapTravel", "S"},
+        {"talk-to", null, "waterbirth island", "swapTravel", "S"},
+        {"talk-to", null, "island of stone", "swapTravel", "S"},
+        {"talk-to", null, "miscellania", "swapTravel", "S"},
+        {"talk-to", null, "follow", "swapTravel", "S"},
+        {"talk-to", null, "transport", "swapTravel", "S"},
+        {"talk-to", null, "quick-travel", "swapQuick", "S"},
+        {"talk-to", null, "deposit-items", "swapDepositItems", "S"},
+        {"pass", "energy barrier", "pay-toll(2-ecto)", "swapTravel", "S"},
+        {"open", "gate", "pay-toll(10gp)", "swapTravel", "S"},
+        {"inspect", "trapdoor", "travel", "swapTravel", "S"},
+        {"board", "travel cart", "pay-fare", "swapTravel", "S"},
+        {"board", "sacrificial boat", "quick-board", "swapQuick", "S"},
+        {"cage", null, "harpoon", "swapHarpoon", "S"},
+        {"big net", null, "harpoon", "swapHarpoon", "S"},
+        {"net", null, "harpoon", "swapHarpoon", "S"},
+        {"lure", null, "bait", "swapBait", "S"},
+        {"net", null, "bait", "swapBait", "S"},
+        {"small net", null, "bait", "swapBait", "S"},
+        {"enter", "portal", "home", "swapHomePortal=HOME", "S"},
+        {"enter", "portal", "build mode", "swapHomePortal=BUILD_MODE", "S"},
+        {"enter", "portal", "friend's house", "swapHomePortal=FRIENDS_HOUSE", "S"},
+        {"check", null, "reset", "swapBoxTrap", "S"},
+        {"dismantle", null, "reset", "swapBoxTrap", "S"},
+        {"take", null, "lay", "swapBoxTrap", "S"},
+        {"pick-up", null, "chase", "swapChase", "S"},
+        {"enter", null, "quick-enter", "swapQuick", "S"},
+        {"enter-crypt", null, "quick-enter", "swapQuick", "S"},
+        {"ring", null, "quick-start", "swapQuick", "S"},
+        {"pass", null, "quick-pass", "swapQuick", "S"},
+        {"pass", null, "quick pass", "swapQuick", "S"},
+        {"open", null, "quick-open", "swapQuick", "S"},
+        {"climb-down", null, "quick-start", "swapQuick", "S"},
+        {"climb-down", null, "pay", "swapQuick", "S"},
+        {"admire", null, "teleport", "swapAdmire", "S"},
+        {"admire", null, "spellbook", "swapAdmire", "S"},
+        {"admire", null, "perks", "swapAdmire", "S"},
+        {"teleport menu", null, "emir's arena", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "castle wars", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "ferox enclave", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "fortis colosseum", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "burthorpe", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "barbarian outpost", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "corporeal beast", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "tears of guthix", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "wintertodt camp", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "warriors' guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "champions' guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "monastery", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "ranging guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "fishing guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "mining guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "crafting guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "cooking guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "woodcutting guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "farming guild", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "miscellania", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "grand exchange", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "falador park", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "dondakan's rock", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "edgeville", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "karamja", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "draynor village", "swapJewelleryBox", "S"},
+        {"teleport menu", null, "al kharid", "swapJewelleryBox", "S"},
+        {"shared", null, "private", "swapPrivate", "S"},
+        {"pick", null, "pick-lots", "swapPick", "S"},
+        {"view offer", null, "abort offer", "+swapGEAbort", "S"},
+        {"value", null, "buy 1", "+shopBuy=BUY_1", "S"},
+        {"value", null, "buy 5", "+shopBuy=BUY_5", "S"},
+        {"value", null, "buy 10", "+shopBuy=BUY_10", "S"},
+        {"value", null, "buy 50", "+shopBuy=BUY_50", "S"},
+        {"value", null, "sell 1", "+shopSell=SELL_1", "S"},
+        {"value", null, "sell 5", "+shopSell=SELL_5", "S"},
+        {"value", null, "sell 10", "+shopSell=SELL_10", "S"},
+        {"value", null, "sell 50", "+shopSell=SELL_50", "S"},
+        {"wear", null, "tele to poh", "swapTeleToPoh", "S"},
+        {"wear", null, "rub", "swapTeleportItem", "S"},
+        {"wear", null, "teleport", "swapTeleportItem", "S"},
+        {"wield", null, "teleport", "swapTeleportItem", "S"},
+        {"wield", null, "invoke", "swapTeleportItem", "S"},
+        {"wear", null, "teleports", "swapTeleportItem", "S"},
+        {"wear", null, "farm teleport", "swapArdougneCloak=FARM", "S"},
+        {"wear", null, "monastery teleport", "swapArdougneCloak=MONASTERY", "S"},
+        {"wear", null, "gem mine", "swapKaramjaGloves=GEM_MINE", "S"},
+        {"wear", null, "slayer master", "swapKaramjaGloves=SLAYER_MASTER", "S"},
+        {"equip", null, "kourend woodland", "swapRadasBlessing=KOUREND_WOODLAND", "S"},
+        {"equip", null, "mount karuulm", "swapRadasBlessing=MOUNT_KARUULM", "S"},
+        {"wear", null, "ecto teleport", "swapMorytaniaLegs=ECTOFUNTUS", "S"},
+        {"wear", null, "burgh teleport", "swapMorytaniaLegs=BURGH_DE_ROTT", "S"},
+        {"wear", null, "nardah", "swapDesertAmulet=NARDAH", "S"},
+        {"wear", null, "kalphite cave", "swapDesertAmulet=KALPHITE_CAVE", "S"},
+        {"bury", null, "use", "swapBones", "S"},
+        {"clean", null, "use", "swapHerbs", "S"},
+        {"collect-note", null, "collect-item", "swapGEItemCollect=ITEMS", "S"},
+        {"collect-notes", null, "collect-items", "swapGEItemCollect=ITEMS", "S"},
+        {"collect-item", null, "collect-note", "swapGEItemCollect=NOTES", "S"},
+        {"collect-items", null, "collect-notes", "swapGEItemCollect=NOTES", "S"},
+        {"collect to inventory", null, "collect to bank", "swapGEItemCollect=BANK", "S"},
+        {"collect", null, "bank", "swapGEItemCollect=BANK", "S"},
+        {"collect-note", null, "bank", "swapGEItemCollect=BANK", "S"},
+        {"collect-notes", null, "bank", "swapGEItemCollect=BANK", "S"},
+        {"collect-item", null, "bank", "swapGEItemCollect=BANK", "S"},
+        {"collect-items", null, "bank", "swapGEItemCollect=BANK", "S"},
+        {"tan 1", null, "tan all", "swapTan", "S"},
+        // setupSwaps lines with a lambda (hand-copied): essence mine npcs, fairy rings, birdhouses, stairs.
+        {"talk-to", "aubury", "teleport", "swapEssenceMineTeleport", "S"},
+        {"talk-to", "archmage sedridor", "teleport", "swapEssenceMineTeleport", "S"},
+        {"talk-to", "wizard distentor", "teleport", "swapEssenceMineTeleport", "S"},
+        {"talk-to", "wizard cromperty", "teleport", "swapEssenceMineTeleport", "S"},
+        {"talk-to", "brimstail", "teleport", "swapEssenceMineTeleport", "S"},
+        {"zanaris", null, "last-destination", "swapFairyRing=LAST_DESTINATION", "C"},
+        {"zanaris", null, "configure", "swapFairyRing=CONFIGURE", "C"},
+        {"tree", null, "last-destination", "swapFairyRing=LAST_DESTINATION", "C"},
+        {"tree", null, "configure", "swapFairyRing=CONFIGURE", "C"},
+        {"configure", null, "last-destination", "swapFairyRing=LAST_DESTINATION", "C"},
+        {"configure", null, "last-destination", "swapFairyRing=ZANARIS", "C"},
+        {"tree", null, "zanaris", "swapFairyRing=ZANARIS", "C"},
+        {"interact", "*birdhouse", "empty", "swapBirdhouseEmpty", "S"},
+        {"climb", null, "climb-up", "STAIRS=CLIMB_UP", "S"},
+        {"climb", null, "climb-down", "STAIRS=CLIMB_DOWN", "S"},
+    };
+
+    static final String[] FAIRY_RING = {"ZANARIS", "LAST_DESTINATION", "CONFIGURE", "OFF"};
+    static final String[] FAIRY_RING_NAMES = {"Zanaris", "Last-Destination", "Configure", "Off"};
+    static final String[] HOUSE = {"ENTER", "HOME", "BUILD_MODE", "FRIENDS_HOUSE"};
+    static final String[] HOUSE_NAMES = {"Enter", "Home", "Build mode", "Friend's House"};
+    static final String[] GE_COLLECT = {"DEFAULT", "ITEMS", "NOTES", "BANK"};
+    static final String[] GE_COLLECT_NAMES = {"Default", "Collect-items", "Collect-notes", "Bank"};
+    static final String[] BUY = {"OFF", "BUY_1", "BUY_5", "BUY_10", "BUY_50"};
+    static final String[] SELL = {"OFF", "SELL_1", "SELL_5", "SELL_10", "SELL_50"};
+    static final String[] STAIRS = {"CLIMB", "CLIMB_UP", "CLIMB_DOWN"};
+    static final String[] ARDOUGNE = {"WEAR", "MONASTERY", "FARM"};
+    static final String[] KARAMJA = {"WEAR", "GEM_MINE", "SLAYER_MASTER"};
+    static final String[] MORYTANIA = {"WEAR", "ECTOFUNTUS", "BURGH_DE_ROTT"};
+    static final String[] MORYTANIA_NAMES = {"WEAR", "ECTOFUNTUS", "Burgh de Rott"};
+    static final String[] RADAS = {"EQUIP", "KOUREND_WOODLAND", "MOUNT_KARUULM"};
+    static final String[] DESERT = {"WEAR", "NARDAH", "KALPHITE_CAVE"};
+
+    /** option -> rows, as RuneLite's ArrayListMultimap. */
+    private static final Map<String, List<String[]>> BY_OPTION = new HashMap<String, List<String[]>>();
+
+    static {
+        for (String[] row : SWAPS) {
+            List<String[]> list = BY_OPTION.get(row[0]);
+            if (list == null) {
+                list = new ArrayList<String[]>();
+                BY_OPTION.put(row[0], list);
+            }
+            list.add(row);
+        }
+    }
+
+    private RspsMenuEntrySwapper() {
+    }
+
+    /** MiniMenu.update, right after its own sort, only while the menu is closed. */
+    static void swap() {
+        if (MiniMenu.open || !RspsHudConfig.enabled(PLUGIN) || MiniMenu.innerEntryCount < 2) {
+            return;
+        }
+        List<MiniMenuEntryInner> entries = new ArrayList<MiniMenuEntryInner>(MiniMenu.innerEntryCount);
+        for (MiniMenuEntryInner e = (MiniMenuEntryInner) MiniMenu.innerEntryQueue.first(); e != null; e = (MiniMenuEntryInner) MiniMenu.innerEntryQueue.next()) {
+            entries.add(e);
+        }
+        if (!apply(entries, shift())) {
+            return;
+        }
+        for (MiniMenuEntryInner e : entries) {
+            e.unlink();
+        }
+        for (MiniMenuEntryInner e : entries) {
+            MiniMenu.innerEntryQueue.addLast(e);
+        }
+    }
+
+    /** onPostMenuSort / swapMenuEntry for every entry, bottom (index 0) to top. True when anything moved. */
+    static boolean apply(List<MiniMenuEntryInner> entries, boolean shift) {
+        boolean moved = false;
+        for (int index = 0; index < entries.size(); index++) {
+            MiniMenuEntryInner entry = entries.get(index);
+            String option = clean(entry.op);
+            String target = clean(entry.opBase);
+            List<String[]> rows = BY_OPTION.get(option);
+            if (rows == null) {
+                continue;
+            }
+            for (String[] row : rows) {
+                if (!targetMatches(row[1], target) || !enabled(row[3], shift)) {
+                    continue;
+                }
+                int other = findIndex(entries, index, row[2], target, "S".equals(row[4]));
+                if (other >= 0) {
+                    entries.set(index, entries.get(other));
+                    entries.set(other, entry);
+                    moved = true;
+                    break;
+                }
+            }
+        }
+        return moved;
+    }
+
+    /** MenuEntrySwapperPlugin.findIndex: the top-most entry below [limit] with that option (or containing it) and the same target. */
+    private static int findIndex(List<MiniMenuEntryInner> entries, int limit, String option, String target, boolean strict) {
+        for (int i = limit - 1; i >= 0; i--) {
+            MiniMenuEntryInner e = entries.get(i);
+            String o = clean(e.op);
+            if ((strict ? o.equals(option) : o.contains(option)) && clean(e.opBase).equals(target)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean targetMatches(String want, String target) {
+        if (want == null) {
+            return true;
+        }
+        if (want.startsWith("*")) {
+            return target.endsWith(want.substring(1));
+        }
+        return target.equals(want);
+    }
+
+    static boolean enabled(String condition, boolean shift) {
+        if (condition.startsWith("+")) {
+            if (!shift) {
+                return false;
+            }
+            condition = condition.substring(1);
+        }
+        int eq = condition.indexOf('=');
+        if (eq < 0) {
+            return RspsHudConfig.bool(PLUGIN + "." + condition);
+        }
+        String key = condition.substring(0, eq);
+        String value = condition.substring(eq + 1);
+        if ("STAIRS".equals(key)) {
+            key = shift ? "swapStairsShiftClick" : "swapStairsLeftClick";
+        }
+        return value.equals(RspsHudConfig.get(PLUGIN + "." + key));
+    }
+
+    /** Text.removeTags + toLowerCase. */
+    static String clean(String text) {
+        if (text == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(text.length());
+        boolean tag = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '<') {
+                tag = true;
+            } else if (c == '>' && tag) {
+                tag = false;
+            } else if (!tag) {
+                out.append(c);
+            }
+        }
+        return out.toString().replace(' ', ' ').trim().toLowerCase();
+    }
+
+    private static boolean shift() {
+        KeyboardMonitor keys = KeyboardMonitor.instance;
+        return keys != null && keys.isPressed(KEY_SHIFT);
+    }
+}

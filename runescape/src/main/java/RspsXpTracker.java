@@ -1,0 +1,729 @@
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
+import rsps.runelite.ColorScheme;
+import rsps.runelite.FontManager;
+import rsps.runelite.ImageUtil;
+
+/**
+ * RUNELITE-PLUGINS-12/04: RuneLite's XP Tracker (net.runelite.client.plugins.xptracker, enabled by default): "Enable the XP Tracker
+ * panel". Its own navigation button (skill_icons/overall.png) opens XpPanel: an overall box (Gained / Per hour, only once XP was
+ * gained, before that "Exp trackers - You have not gained experience yet."), then one XpInfoBox per trained skill: the 35 px skill
+ * icon, four labels (config xpPanelLabel1-4: XP Gained, XP Left, XP/hr, Actions) and a progress bar in the skill's SkillColor from
+ * the current level to the next ("Lvl. n" left and right, the progressBarLabel in the middle, tooltip actions done / actions per
+ * hour / time to level). Right-click: Reset, Reset others, Reset/hr, Pause; left-click folds a box to its compact view.
+ * XpStateSingle: xp/hr = gained since the last rate reset / the time the skill was trained (at least 60 s); actions left = the
+ * XP left divided by the average of the last 10 XP drops; time to level = XP left * seconds / gained.
+ * <p>
+ * Here the XP comes from the client's own UPDATE_STAT (RspsXpDrops.stat). Not here (BEWUST, no service): the Wise Old Man
+ * option; not yet (point of RUNELITE-PLUGINS-12): the on-screen "Add to canvas" tracker and "Save between sessions".
+ */
+public final class RspsXpTracker {
+
+    static final String PLUGIN = "xptracker";
+
+    static final int SKILLS = 25;
+    /** RuneLite Skill order = the 667 stat order for the first 23; Summoning and Dungeoneering have no RuneLite icon. */
+    static final String[] SKILL_FILES = {"attack", "defence", "strength", "hitpoints", "ranged", "prayer", "magic", "cooking",
+        "woodcutting", "fletching", "fishing", "firemaking", "crafting", "smithing", "mining", "herblore", "agility", "thieving",
+        "slayer", "farming", "runecraft", "hunter", "construction", null, null};
+    static final String[] SKILL_NAMES = {"Attack", "Defence", "Strength", "Hitpoints", "Ranged", "Prayer", "Magic", "Cooking",
+        "Woodcutting", "Fletching", "Fishing", "Firemaking", "Crafting", "Smithing", "Mining", "Herblore", "Agility", "Thieving",
+        "Slayer", "Farming", "Runecraft", "Hunter", "Construction", "Summoning", "Dungeoneering"};
+    /** net.runelite.client.ui.SkillColor (Summoning/Dungeoneering: the skill-guide colours of the 667 client's own stat icons). */
+    private static final int[] SKILL_COLORS = {0x9B2007, 0x6277BE, 0x04955A, 0x837E7E, 0x6D9017, 0x9F9323, 0x3250C1, 0x702386,
+        0x348C25, 0x038D7D, 0x6A84A4, 0xBD7819, 0x976E4D, 0x6C6B52, 0x5D8FA7, 0x078509, 0x3A3C89, 0x6C3457, 0x646464, 0x65983F,
+        0xAA8D1A, 0x5C5941, 0x82745F, 0x4D7B9C, 0x7A4A2A};
+    /** Combat skills: no action labels (XpInfoBox.isCombatSkill). */
+    private static final boolean[] COMBAT = new boolean[SKILLS];
+
+    static final String[] PANEL_LABELS = {"TIME_TO_LEVEL", "XP_GAINED", "XP_HOUR", "XP_LEFT", "ACTIONS_LEFT", "ACTIONS_HOUR", "ACTIONS_DONE"};
+    static final String[] PANEL_LABEL_NAMES = {"TTL", "XP Gained", "XP/hr", "XP Left", "Actions", "Actions/hr", "Actions Done"};
+    static final String[] BAR_LABELS = {"PERCENTAGE", "TIME_TO_LEVEL", "HOURS_TO_LEVEL"};
+    static final String[] BAR_LABEL_NAMES = {"Percentage", "Time to level", "Hours to level"};
+
+    private static final int MAX_SKILL_XP = 200_000_000;
+    private static final int MAX_VIRT_LEVEL = 126;
+    private static final int ACTION_HISTORY = 10;
+
+    static final ImageIcon PANEL_ICON;
+    private static final DecimalFormat DECIMAL = new DecimalFormat("#,###.#", DecimalFormatSymbols.getInstance(Locale.ENGLISH));
+    private static final DecimalFormat PRECISE = new DecimalFormat("#,###.###", DecimalFormatSymbols.getInstance(Locale.ENGLISH));
+    private static final DecimalFormat TWO_DECIMAL = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.ENGLISH));
+
+    static {
+        COMBAT[0] = COMBAT[1] = COMBAT[2] = COMBAT[3] = COMBAT[4] = COMBAT[6] = true;
+        TWO_DECIMAL.setRoundingMode(RoundingMode.DOWN);
+        BufferedImage overall = ImageUtil.load("skill_icons/overall.png");
+        PANEL_ICON = overall == null ? null : new ImageIcon(overall);
+    }
+
+    /** XpStateSingle. */
+    static final class Skill {
+        long startXp = -1;
+        int xpGainedSinceReset;
+        int xpGainedBeforeReset;
+        int actions;
+        int actionsSinceReset;
+        final int[] actionExps = new int[ACTION_HISTORY];
+        int actionExpIndex;
+        boolean actionsHistoryInitialized;
+        long skillTime;
+        long lastChangeMillis;
+        boolean paused;
+        boolean compact;
+        /** Order of the last gain (prioritizeRecentXpSkills). */
+        long lastUpdateOrder;
+
+        long currentXp() {
+            return startXp + totalGained();
+        }
+
+        int totalGained() {
+            return xpGainedBeforeReset + xpGainedSinceReset;
+        }
+
+        boolean update(long xp, long now) {
+            long original = totalGained() + startXp;
+            int actionExp = (int) (xp - original);
+            if (actionExp == 0) {
+                return false;
+            }
+            if (actionsHistoryInitialized) {
+                actionExps[actionExpIndex] = actionExp;
+            } else {
+                Arrays.fill(actionExps, actionExp);
+                actionsHistoryInitialized = true;
+            }
+            actionExpIndex = (actionExpIndex + 1) % actionExps.length;
+            actions++;
+            actionsSinceReset++;
+            xpGainedSinceReset = (int) (xp - (startXp + xpGainedBeforeReset));
+            lastChangeMillis = now;
+            return true;
+        }
+
+        void resetPerHour() {
+            actionsSinceReset = 0;
+            xpGainedBeforeReset += xpGainedSinceReset;
+            xpGainedSinceReset = 0;
+            skillTime = 0;
+        }
+
+        long seconds() {
+            return Math.max(60, skillTime / 1000);
+        }
+
+        int toHourly(int value) {
+            return (int) ((1.0 / (seconds() / 3600.0)) * value);
+        }
+
+        int xpHr() {
+            return toHourly(xpGainedSinceReset);
+        }
+
+        int actionsHr() {
+            return toHourly(actionsSinceReset);
+        }
+
+        int startLevelExp() {
+            return xpForLevel(levelForXp((int) currentXp()));
+        }
+
+        int endLevelExp() {
+            int level = levelForXp((int) currentXp());
+            return level + 1 <= MAX_VIRT_LEVEL ? xpForLevel(level + 1) : MAX_SKILL_XP;
+        }
+
+        int xpRemaining() {
+            return endLevelExp() - (int) currentXp();
+        }
+
+        int actionsRemaining() {
+            if (!actionsHistoryInitialized) {
+                return Integer.MAX_VALUE;
+            }
+            long xpRemaining = (long) xpRemaining() * actionExps.length;
+            long total = 0;
+            for (int a : actionExps) {
+                total += a;
+            }
+            if (total <= 0) {
+                return Integer.MAX_VALUE;
+            }
+            long quotient = xpRemaining / total;
+            return (int) (quotient + (xpRemaining % total > 0 ? 1 : 0));
+        }
+
+        double progress() {
+            double gained = currentXp() - startLevelExp();
+            double goal = endLevelExp() - startLevelExp();
+            return goal <= 0 ? 100 : gained / goal * 100;
+        }
+
+        long secondsTillLevel() {
+            long seconds = seconds();
+            if (seconds <= 0 || xpGainedSinceReset <= 0) {
+                return -1;
+            }
+            return (long) xpRemaining() * seconds / xpGainedSinceReset;
+        }
+    }
+
+    private static final Skill[] skills = new Skill[SKILLS];
+    private static final Skill overall = new Skill();
+    private static long order;
+    private static long lastTick;
+    private static long lastRefresh;
+
+    static {
+        for (int i = 0; i < SKILLS; i++) {
+            skills[i] = new Skill();
+        }
+        overall.startXp = 0;
+    }
+
+    private RspsXpTracker() {
+    }
+
+    // ---- model (network thread + game thread; synchronized) ----------------------------------------------------------
+
+    /** RspsXpDrops.stat: a skill's new total XP (UPDATE_STAT). */
+    static void stat(int skill, int xp) {
+        stat(skill, xp, System.currentTimeMillis());
+    }
+
+    static synchronized void stat(int skill, int xp, long now) {
+        if (skill < 0 || skill >= SKILLS) {
+            return;
+        }
+        Skill s = skills[skill];
+        if (s.startXp < 0) {
+            // XpTrackerPlugin.onStatChanged: the first value after login only initialises the skill.
+            s.startXp = xp;
+            return;
+        }
+        if (xp <= s.currentXp()) {
+            return;
+        }
+        if (s.paused) {
+            // A paused skill keeps its numbers; the XP gained meanwhile is not counted (XpState: startXp moves on).
+            s.startXp = xp - s.totalGained();
+            return;
+        }
+        int gained = (int) (xp - s.currentXp());
+        if (s.update(xp, now)) {
+            s.lastUpdateOrder = ++order;
+            overall.update(overall.currentXp() + gained, now);
+            RspsSidebar.refreshXpLater();
+        }
+    }
+
+    /** Every frame (RspsHud.render): trained time, auto pause / auto reset (XpTrackerPlugin.onGameTick). */
+    static synchronized void tick(long now, boolean loggedIn) {
+        long delta = lastTick == 0 ? 0 : Math.min(now - lastTick, 1000);
+        lastTick = now;
+        if (!RspsHudConfig.enabled(PLUGIN)) {
+            return;
+        }
+        boolean pauseOnLogout = RspsHudConfig.bool(PLUGIN + ".logoutPausing");
+        int pauseAfter = RspsHudConfig.integer(PLUGIN + ".pauseSkillAfter");
+        int resetAfter = RspsHudConfig.integer(PLUGIN + ".resetSkillRateAfter");
+        boolean any = false;
+        for (Skill s : skills) {
+            if (s.xpGainedSinceReset <= 0) {
+                continue;
+            }
+            if (resetAfter > 0 && now - s.lastChangeMillis >= resetAfter * 60_000L) {
+                s.resetPerHour();
+                any = true;
+                continue;
+            }
+            if (pauseAfter > 0 && !s.paused && now - s.lastChangeMillis >= pauseAfter * 60_000L) {
+                s.paused = true;
+                any = true;
+            }
+            if (!s.paused && (loggedIn || !pauseOnLogout)) {
+                s.skillTime += delta;
+                any = true;
+            }
+        }
+        if (overall.xpGainedSinceReset > 0 && (loggedIn || !pauseOnLogout) && anyRunning()) {
+            overall.skillTime += delta;
+        }
+        if (any && now - lastRefresh >= 1000) {
+            lastRefresh = now;
+            RspsSidebar.refreshXpLater();
+        }
+    }
+
+    private static boolean anyRunning() {
+        for (Skill s : skills) {
+            if (s.xpGainedSinceReset > 0 && !s.paused) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String account;
+
+    /** RspsHud.reset (login / logout): another account starts a new session (XpTrackerPlugin: the tracker is per account). */
+    static synchronized void session(String username) {
+        String name = username == null ? "" : username.trim().toLowerCase();
+        if (name.equals(account)) {
+            return; // the same account again: the session goes on (RuneLite keeps it over a relog)
+        }
+        account = name;
+        clearForTest();
+        RspsSidebar.refreshXpLater();
+    }
+
+    static synchronized void reset(int skill) {
+        long start = skills[skill].currentXp();
+        int gained = skills[skill].totalGained();
+        skills[skill] = new Skill();
+        skills[skill].startXp = start;
+        subtractOverall(gained);
+        RspsSidebar.refreshXpLater();
+    }
+
+    static synchronized void resetOthers(int skill) {
+        for (int i = 0; i < SKILLS; i++) {
+            if (i != skill) {
+                reset(i);
+            }
+        }
+    }
+
+    static synchronized void resetPerHour(int skill) {
+        skills[skill].resetPerHour();
+        RspsSidebar.refreshXpLater();
+    }
+
+    static synchronized void resetAllPerHour() {
+        for (Skill s : skills) {
+            s.resetPerHour();
+        }
+        overall.resetPerHour();
+        RspsSidebar.refreshXpLater();
+    }
+
+    static synchronized void pause(int skill, boolean pause) {
+        skills[skill].paused = pause;
+        RspsSidebar.refreshXpLater();
+    }
+
+    static synchronized void pauseAll(boolean pause) {
+        for (Skill s : skills) {
+            s.paused = pause;
+        }
+        RspsSidebar.refreshXpLater();
+    }
+
+    private static void subtractOverall(int gained) {
+        if (gained <= 0) {
+            return;
+        }
+        long start = overall.currentXp() - Math.max(0, overall.totalGained() - gained);
+        int keep = Math.max(0, overall.totalGained() - gained);
+        Skill fresh = new Skill();
+        fresh.startXp = start;
+        fresh.xpGainedSinceReset = keep;
+        fresh.skillTime = keep > 0 ? overall.skillTime : 0;
+        copy(fresh, overall);
+    }
+
+    private static void copy(Skill from, Skill to) {
+        to.startXp = from.startXp;
+        to.xpGainedSinceReset = from.xpGainedSinceReset;
+        to.xpGainedBeforeReset = from.xpGainedBeforeReset;
+        to.actions = from.actions;
+        to.actionsSinceReset = from.actionsSinceReset;
+        to.skillTime = from.skillTime;
+        to.paused = from.paused;
+    }
+
+    static synchronized Skill skill(int i) {
+        return skills[i];
+    }
+
+    static synchronized Skill overall() {
+        return overall;
+    }
+
+    /** Tests: a clean model. */
+    static synchronized void clearForTest() {
+        for (int i = 0; i < SKILLS; i++) {
+            skills[i] = new Skill();
+        }
+        Skill fresh = new Skill();
+        fresh.startXp = 0;
+        copy(fresh, overall);
+        order = 0;
+    }
+
+    // ---- values (XpPanelLabel / XpProgressBarLabel) ------------------------------------------------------------------
+
+    static String label(String label, Skill s) {
+        if ("TIME_TO_LEVEL".equals(label)) {
+            return timeTillLevel(s, "SHORT");
+        }
+        if ("XP_GAINED".equals(label)) {
+            return format(s.totalGained());
+        }
+        if ("XP_HOUR".equals(label)) {
+            return format(s.xpHr());
+        }
+        if ("XP_LEFT".equals(label)) {
+            return format(s.xpRemaining());
+        }
+        if ("ACTIONS_LEFT".equals(label)) {
+            return format(s.actionsRemaining());
+        }
+        if ("ACTIONS_HOUR".equals(label)) {
+            return format(s.actionsHr());
+        }
+        if ("ACTIONS_DONE".equals(label)) {
+            return format(s.actions);
+        }
+        return "";
+    }
+
+    static String labelName(String label) {
+        for (int i = 0; i < PANEL_LABELS.length; i++) {
+            if (PANEL_LABELS[i].equals(label)) {
+                return PANEL_LABEL_NAMES[i];
+            }
+        }
+        return label;
+    }
+
+    static String barLabel(String label, Skill s) {
+        if ("TIME_TO_LEVEL".equals(label)) {
+            return timeTillLevel(s, "DAYS");
+        }
+        if ("HOURS_TO_LEVEL".equals(label)) {
+            return timeTillLevel(s, "HOURS");
+        }
+        return TWO_DECIMAL.format(s.progress()) + "%";
+    }
+
+    /** XpStateSingle.getTimeTillLevel. */
+    static String timeTillLevel(Skill s, String type) {
+        long remaining = s.secondsTillLevel();
+        if (remaining < 0) {
+            return "∞";
+        }
+        long days = remaining / (24 * 60 * 60);
+        long hours = (remaining % (24 * 60 * 60)) / (60 * 60);
+        long hoursTotal = remaining / (60 * 60);
+        long minutes = (remaining % (60 * 60)) / 60;
+        long seconds = remaining % 60;
+        if ("DAYS".equals(type)) {
+            if (days > 1) {
+                return String.format("%d days %02d:%02d:%02d", days, hours, minutes, seconds);
+            } else if (days == 1) {
+                return String.format("1 day %02d:%02d:%02d", hours, minutes, seconds);
+            }
+        }
+        if ("DAYS".equals(type) || "HOURS".equals(type)) {
+            if (hoursTotal > 1) {
+                return String.format("%d hours %02d:%02d", hoursTotal, minutes, seconds);
+            } else if (hoursTotal == 1) {
+                return String.format("1 hour %02d:%02d", minutes, seconds);
+            }
+        }
+        if (hoursTotal > 0) {
+            return String.format("%d:%02d:%02d", hoursTotal, minutes, seconds);
+        }
+        return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    /** XpPanelLabel.format = QuantityFormatter.quantityToRSDecimalStack(val, true), N/A for "no action history". */
+    static synchronized String format(int quantity) {
+        if (quantity == Integer.MAX_VALUE) {
+            return "N/A";
+        }
+        String s = String.valueOf(quantity);
+        if (s.length() <= 4) {
+            return s;
+        }
+        int power = (int) Math.log10(quantity);
+        DecimalFormat f = power >= 6 ? PRECISE : DECIMAL;
+        return f.format(quantity / Math.pow(10, (power / 3) * 3)) + new String[]{"", "K", "M", "B"}[power / 3];
+    }
+
+    static int levelForXp(int xp) {
+        int level = 1;
+        for (int i = 0; i < Static293.XP_TABLE.length && level < MAX_VIRT_LEVEL; i++) {
+            if (Static293.XP_TABLE[i] <= xp) {
+                level = i + 2;
+            } else {
+                break;
+            }
+        }
+        return level;
+    }
+
+    static int xpForLevel(int level) {
+        if (level <= 1) {
+            return 0;
+        }
+        int i = level - 2;
+        return i < Static293.XP_TABLE.length ? Static293.XP_TABLE[i] : MAX_SKILL_XP;
+    }
+
+    // ---- panel (Swing, built on the event thread by RspsSidebar) -----------------------------------------------------
+
+    /** XpPanel: the overall box and one XpInfoBox per trained skill, newest first when "Move recently trained skills to top". */
+    static JPanel build(final Runnable rebuild) {
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(ColorScheme.DARK_GRAY_COLOR);
+        root.setBorder(new EmptyBorder(6, 6, 6, 6));
+        JPanel layout = new JPanel();
+        layout.setLayout(new BoxLayout(layout, BoxLayout.Y_AXIS));
+        layout.setBackground(ColorScheme.DARK_GRAY_COLOR);
+        root.add(layout, BorderLayout.NORTH);
+
+        Skill total;
+        List<Integer> shown = new ArrayList<Integer>();
+        Skill[] snapshot = new Skill[SKILLS];
+        synchronized (RspsXpTracker.class) {
+            total = copyOf(overall);
+            for (int i = 0; i < SKILLS; i++) {
+                snapshot[i] = copyOf(skills[i]);
+                if (skills[i].totalGained() > 0 && !(RspsHudConfig.bool(PLUGIN + ".hideMaxed") && skills[i].currentXp() >= xpForLevel(99))) {
+                    shown.add(i);
+                }
+            }
+        }
+        if (total.totalGained() <= 0 || shown.isEmpty()) {
+            JPanel error = new JPanel(new GridLayout(2, 1));
+            error.setBackground(ColorScheme.DARK_GRAY_COLOR);
+            error.setBorder(new EmptyBorder(50, 10, 0, 10));
+            JLabel title = new JLabel("Exp trackers", SwingConstants.CENTER);
+            title.setForeground(Color.WHITE);
+            title.setFont(FontManager.getRunescapeBoldFont());
+            JLabel text = new JLabel("<html><div style='text-align:center'>You have not gained experience yet.</div></html>", SwingConstants.CENTER);
+            text.setForeground(Color.GRAY);
+            text.setFont(FontManager.getRunescapeSmallFont());
+            error.add(title);
+            error.add(text);
+            layout.add(error);
+            return root;
+        }
+        if (RspsHudConfig.bool(PLUGIN + ".prioritizeRecentXpSkills")) {
+            shown.sort((a, b) -> Long.compare(snapshot[b].lastUpdateOrder, snapshot[a].lastUpdateOrder));
+        }
+
+        JPanel overallPanel = new JPanel(new BorderLayout());
+        overallPanel.setName("xpOverall");
+        overallPanel.setBorder(new EmptyBorder(10, 10, 10, 10));
+        overallPanel.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        JLabel overallIcon = new JLabel(PANEL_ICON);
+        JPanel overallInfo = new JPanel(new GridLayout(2, 1));
+        overallInfo.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        overallInfo.setBorder(new EmptyBorder(0, 10, 0, 0));
+        overallInfo.add(small(htmlLabel("Gained: ", format(total.totalGained()))));
+        overallInfo.add(small(htmlLabel("Per hour: ", format(total.xpHr()))));
+        overallPanel.add(overallIcon, BorderLayout.WEST);
+        overallPanel.add(overallInfo, BorderLayout.CENTER);
+        JPopupMenu overallMenu = new JPopupMenu();
+        overallMenu.setBorder(new EmptyBorder(5, 5, 5, 5));
+        overallMenu.add(item("Reset All", () -> {
+            for (int i = 0; i < SKILLS; i++) {
+                reset(i);
+            }
+        }));
+        overallMenu.add(item("Reset All/hr", RspsXpTracker::resetAllPerHour));
+        overallMenu.add(item("Pause All", () -> pauseAll(true)));
+        overallMenu.add(item("Unpause All", () -> pauseAll(false)));
+        overallPanel.setComponentPopupMenu(overallMenu);
+        layout.add(overallPanel);
+
+        for (int skill : shown) {
+            layout.add(infoBox(skill, snapshot[skill], rebuild));
+        }
+        return root;
+    }
+
+    private static Skill copyOf(Skill s) {
+        Skill c = new Skill();
+        c.startXp = s.startXp;
+        c.xpGainedSinceReset = s.xpGainedSinceReset;
+        c.xpGainedBeforeReset = s.xpGainedBeforeReset;
+        c.actions = s.actions;
+        c.actionsSinceReset = s.actionsSinceReset;
+        System.arraycopy(s.actionExps, 0, c.actionExps, 0, ACTION_HISTORY);
+        c.actionsHistoryInitialized = s.actionsHistoryInitialized;
+        c.skillTime = s.skillTime;
+        c.lastChangeMillis = s.lastChangeMillis;
+        c.paused = s.paused;
+        c.compact = s.compact;
+        c.lastUpdateOrder = s.lastUpdateOrder;
+        return c;
+    }
+
+    /** XpInfoBox. */
+    private static JPanel infoBox(final int skill, Skill s, final Runnable rebuild) {
+        JPanel box = new JPanel(new BorderLayout());
+        box.setName("xpBox." + SKILL_NAMES[skill]);
+        box.setBorder(new EmptyBorder(5, 0, 0, 0));
+        box.setBackground(ColorScheme.DARK_GRAY_COLOR);
+        JPanel container = new JPanel(new BorderLayout());
+        container.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        JPanel stats = new JPanel(new GridLayout(2, 2));
+        stats.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        stats.setBorder(new EmptyBorder(9, 2, 9, 2));
+        for (int i = 1; i <= 4; i++) {
+            String label = RspsHudConfig.get(PLUGIN + ".xpPanelLabel" + i);
+            boolean actions = label != null && label.startsWith("ACTIONS");
+            stats.add(small(actions && COMBAT[skill] ? "" : htmlLabel(labelName(label) + ": ", label(label, s))));
+        }
+        header.add(icon(skill, false, 35, 35), BorderLayout.WEST);
+        header.add(stats, BorderLayout.CENTER);
+
+        JPanel progressWrapper = new JPanel(new BorderLayout());
+        progressWrapper.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        progressWrapper.setBorder(s.compact ? new EmptyBorder(5, 1, 5, 5) : new EmptyBorder(0, 7, 7, 7));
+        int level = levelForXp((int) s.currentXp());
+        int end = s.endLevelExp();
+        ProgressBar bar = new ProgressBar((int) s.progress(), new Color(SKILL_COLORS[skill]));
+        bar.left.setText("Lvl. " + level);
+        bar.right.setText(end == MAX_SKILL_XP ? "200M" : "Lvl. " + (level + 1));
+        bar.center.setText(s.paused ? "Paused" : barLabel(RspsHudConfig.get(PLUGIN + ".progressBarLabel"), s));
+        if (s.paused) {
+            bar.left.setForeground(Color.GRAY);
+            bar.right.setForeground(Color.GRAY);
+        }
+        String tooltipLabel = RspsHudConfig.get(PLUGIN + ".progressBarTooltipLabel");
+        String tip = barLabel(tooltipLabel, s) + " " + ("PERCENTAGE".equals(tooltipLabel) ? "of goal" : "till goal lvl");
+        bar.setToolTipText(COMBAT[skill] ? "<html>" + tip + "</html>"
+            : "<html>" + s.actions + " Actions done<br/>" + s.actionsHr() + " Actions/hr<br/>" + tip + "</html>");
+        JLabel compactIcon = icon(skill, true, 25, 16);
+        compactIcon.setVisible(s.compact);
+        header.setVisible(!s.compact);
+        progressWrapper.add(compactIcon, BorderLayout.WEST);
+        progressWrapper.add(bar, BorderLayout.CENTER);
+        container.add(header, BorderLayout.NORTH);
+        container.add(progressWrapper, BorderLayout.SOUTH);
+
+        JPopupMenu menu = new JPopupMenu();
+        menu.setBorder(new EmptyBorder(5, 5, 5, 5));
+        menu.add(item("Reset", () -> reset(skill)));
+        menu.add(item("Reset others", () -> resetOthers(skill)));
+        menu.add(item("Reset/hr", () -> resetPerHour(skill)));
+        final boolean paused = s.paused;
+        menu.add(item(paused ? "Unpause" : "Pause", () -> pause(skill, !paused)));
+        container.setComponentPopupMenu(menu);
+        bar.setComponentPopupMenu(menu);
+        MouseAdapter toggle = new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getButton() == MouseEvent.BUTTON1) {
+                    synchronized (RspsXpTracker.class) {
+                        skills[skill].compact = !skills[skill].compact;
+                    }
+                    rebuild.run();
+                }
+            }
+        };
+        container.addMouseListener(toggle);
+        bar.addMouseListener(toggle);
+        box.add(container, BorderLayout.NORTH);
+        return box;
+    }
+
+    private static JLabel icon(int skill, boolean small, int width, int height) {
+        String file = SKILL_FILES[skill];
+        BufferedImage image = ImageUtil.load((small ? "skill_icons_small/" : "skill_icons/") + (file == null ? "overall" : file) + ".png");
+        JLabel label = new JLabel(image == null ? null : new ImageIcon(image));
+        label.setPreferredSize(new Dimension(width, height));
+        label.setHorizontalAlignment(SwingConstants.CENTER);
+        label.setVerticalAlignment(SwingConstants.CENTER);
+        label.setToolTipText(SKILL_NAMES[skill]);
+        return label;
+    }
+
+    private static JLabel small(String html) {
+        JLabel label = new JLabel(html);
+        label.setFont(FontManager.getRunescapeSmallFont());
+        return label;
+    }
+
+    private static JMenuItem item(String text, Runnable action) {
+        JMenuItem item = new JMenuItem(text);
+        item.addActionListener(e -> action.run());
+        return item;
+    }
+
+    /** XpInfoBox.htmlLabel: the key in ColorScheme.LIGHT_GRAY_COLOR, the value white. */
+    static String htmlLabel(String key, String value) {
+        Color c = ColorScheme.LIGHT_GRAY_COLOR;
+        return String.format("<html><body style='color:#%02x%02x%02x'>%s<span style='color:white'>%s</span></body></html>",
+            c.getRed(), c.getGreen(), c.getBlue(), key, value);
+    }
+
+    /** net.runelite.client.ui.components.ProgressBar: background (61,56,49), the fill in the skill colour, three labels. */
+    static final class ProgressBar extends JPanel {
+        final JLabel left = new JLabel();
+        final JLabel center = new JLabel();
+        final JLabel right = new JLabel();
+        private final int percentage;
+
+        ProgressBar(int percentage, Color fill) {
+            super(new GridLayout(1, 3));
+            this.percentage = Math.max(0, Math.min(100, percentage));
+            setBackground(new Color(61, 56, 49));
+            setForeground(fill);
+            setPreferredSize(new Dimension(100, 16));
+            left.setFont(FontManager.getRunescapeSmallFont());
+            left.setForeground(Color.WHITE);
+            left.setBorder(new EmptyBorder(2, 5, 0, 0));
+            right.setFont(FontManager.getRunescapeSmallFont());
+            right.setForeground(Color.WHITE);
+            right.setHorizontalAlignment(SwingConstants.RIGHT);
+            right.setBorder(new EmptyBorder(2, 0, 0, 5));
+            center.setFont(FontManager.getRunescapeSmallFont());
+            center.setForeground(Color.WHITE);
+            center.setHorizontalAlignment(SwingConstants.CENTER);
+            center.setBorder(new EmptyBorder(2, 0, 0, 0));
+            add(left);
+            add(center);
+            add(right);
+        }
+
+        @Override
+        public void paint(Graphics g) {
+            int top = (int) (getSize().width * (percentage / 100f));
+            super.paint(g);
+            g.setColor(getForeground());
+            g.fillRect(0, 0, top, 16);
+            super.paintComponents(g);
+        }
+    }
+}

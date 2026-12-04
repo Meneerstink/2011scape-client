@@ -144,6 +144,9 @@ final class RspsSidebar extends JPanel {
     private JButton questNav;
     /** The Quest Helper tab is the open view. */
     private volatile boolean questView;
+    private JButton xpNav;
+    /** The XP Tracker tab is the open view (RUNELITE-PLUGINS-12/04). */
+    private volatile boolean xpView;
 
     /** Controls of the open view, to refresh their values from a server push. */
     private final Map<String, Runnable> refreshers = new HashMap<String, Runnable>();
@@ -188,7 +191,7 @@ final class RspsSidebar extends JPanel {
         nav.setAlignmentX(Component.CENTER_ALIGNMENT);
         nav.setMaximumSize(new Dimension(NAV_WIDTH, 30));
         nav.addActionListener(e -> {
-            if (expanded && !lootView && !questView) {
+            if (expanded && !lootView && !questView && !xpView) {
                 setExpanded(false);
             } else {
                 setExpanded(true);
@@ -226,6 +229,21 @@ final class RspsSidebar extends JPanel {
         });
         questNav.setVisible(RspsHudConfig.enabled("questhelper"));
         navigation.add(questNav);
+        // RUNELITE-PLUGINS-12/04: RuneLite XP Tracker, its own navigation button (skill_icons/overall.png), shown while on.
+        xpNav = iconButton(RspsXpTracker.PANEL_ICON, "XP Tracker");
+        xpNav.setName("navigation.xptracker");
+        xpNav.setAlignmentX(Component.CENTER_ALIGNMENT);
+        xpNav.setMaximumSize(new Dimension(NAV_WIDTH, 30));
+        xpNav.addActionListener(e -> {
+            if (expanded && xpView) {
+                setExpanded(false);
+            } else {
+                setExpanded(true);
+                showXp();
+            }
+        });
+        xpNav.setVisible(RspsHudConfig.enabled("xptracker"));
+        navigation.add(xpNav);
         navigation.add(Box.createVerticalGlue());
         add(content, BorderLayout.CENTER);
         add(navigation, BorderLayout.EAST);
@@ -463,6 +481,48 @@ final class RspsSidebar extends JPanel {
 
     private static final java.util.concurrent.atomic.AtomicBoolean lootRefreshQueued = new java.util.concurrent.atomic.AtomicBoolean();
 
+    // ---- XP Tracker (RuneLite XpPanel, RUNELITE-PLUGINS-12/04) ------------------------------------------------------
+
+    /** New XP or a second passed: the open XP Tracker view shows it (any thread). */
+    static void refreshXpLater() {
+        if (instance == null || !instance.xpView) {
+            return;
+        }
+        if (xpRefreshQueued.getAndSet(true)) {
+            return;
+        }
+        SwingUtilities.invokeLater(() -> {
+            xpRefreshQueued.set(false);
+            if (instance.xpView) {
+                instance.showXp();
+            }
+        });
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean xpRefreshQueued = new java.util.concurrent.atomic.AtomicBoolean();
+
+    void showXp() {
+        leaveBots();
+        xpView = true;
+        lootView = false;
+        questView = false;
+        plugin = null;
+        refreshers.clear();
+        listRefreshers.clear();
+        JScrollPane old = (JScrollPane) find("xpScroll");
+        int scrollY = old != null ? old.getVerticalScrollBar().getValue() : 0;
+        content.removeAll();
+        JPanel panel = RspsXpTracker.build(this::showXp);
+        panel.setName("xpTracker");
+        JScrollPane scroll = (JScrollPane) scroll(panel);
+        scroll.setName("xpScroll");
+        content.add(scroll, BorderLayout.CENTER);
+        content.revalidate();
+        content.repaint();
+        final int y = scrollY;
+        SwingUtilities.invokeLater(() -> scroll.getVerticalScrollBar().setValue(y));
+    }
+
     // ---- Quest Helper (RuneLite QuestHelperPanel) ---------------------------------------------------------------------
 
     /** New quest data from the server: the open Quest Helper view shows it. */
@@ -507,6 +567,7 @@ final class RspsSidebar extends JPanel {
         if (!RspsBotPanel.isStaff()) { showList(); return; }
         lootView = false;
         questView = false;
+        xpView = false;
         plugin = "botpanel";
         shownAccent = null;
         refreshers.clear();
@@ -525,6 +586,7 @@ final class RspsSidebar extends JPanel {
         leaveBots();
         questView = true;
         lootView = false;
+        xpView = false;
         plugin = null;
         refreshers.clear();
         listRefreshers.clear();
@@ -551,6 +613,7 @@ final class RspsSidebar extends JPanel {
         leaveBots();
         lootView = true;
         questView = false;
+        xpView = false;
         plugin = null;
         refreshers.clear();
         listRefreshers.clear();
@@ -577,6 +640,7 @@ final class RspsSidebar extends JPanel {
         leaveBots();
         lootView = false;
         questView = false;
+        xpView = false;
         plugin = null;
         refreshers.clear();
         listRefreshers.clear();
@@ -778,6 +842,7 @@ final class RspsSidebar extends JPanel {
         leaveBots();
         lootView = false;
         questView = false;
+        xpView = false;
         plugin = pluginId;
         shownAccent = "pkhotkeys".equals(pluginId) ? accent() : null;
         refreshers.clear();
@@ -1479,7 +1544,7 @@ final class RspsSidebar extends JPanel {
         if (botStaffVisible != botStaff || photoStudioVisible != RspsHud.photoStudioAvailable()) {
             botStaffVisible = botStaff;
             photoStudioVisible = RspsHud.photoStudioAvailable();
-            if (plugin == null && !lootView && !questView) { showList(); return; }
+            if (plugin == null && !lootView && !questView && !xpView) { showList(); return; }
         }
         if ("botpanel".equals(plugin)) {
             if (!botStaff || botPanel == null || !botPanel.currentSession()) showList();
@@ -1487,7 +1552,7 @@ final class RspsSidebar extends JPanel {
             return;
         }
         // v4: a new accent colour (Main Config, a preset load or the server) rebuilds the page so every title follows it.
-        if ("pkhotkeys".equals(plugin) && !lootView && !questView && shownAccent != null && !shownAccent.equals(accent())) {
+        if ("pkhotkeys".equals(plugin) && !lootView && !questView && !xpView && shownAccent != null && !shownAccent.equals(accent())) {
             showConfig("pkhotkeys");
             return;
         }
@@ -1498,6 +1563,18 @@ final class RspsSidebar extends JPanel {
             if (!lootOn && lootView) {
                 showList();
             }
+        }
+        boolean xpOn = RspsHudConfig.enabled("xptracker");
+        if (xpNav != null && xpNav.isVisible() != xpOn) {
+            xpNav.setVisible(xpOn);
+            navigation.revalidate();
+            if (!xpOn && xpView) {
+                showList();
+            }
+        }
+        if (xpView) {
+            showXp();
+            return;
         }
         boolean questOn = RspsHudConfig.enabled("questhelper");
         if (questNav != null && questNav.isVisible() != questOn) {

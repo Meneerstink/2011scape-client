@@ -1,0 +1,151 @@
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * RUNELITE-PLUGINS-12 (owner 04-12): the RuneLite plugins added to the 78 Plugins list - their defaults are RuneLite's
+ * (enabledByDefault), and the logic that needs no display: Menu Entry Swapper's swap table, Status Bars' bar height and values,
+ * Anti Drag's dead time, Ground Markers' packed tiles.
+ */
+public final class RuneLitePluginsRegressionTest {
+
+    public static void main(String[] args) throws Exception {
+        // Ground Markers saves its file: never in the real ~/.rsps78 of whoever runs the test.
+        System.setProperty("rsps.preferencesDir", java.nio.file.Files.createTempDirectory("rl-plugins-test").toString());
+        RspsHudConfig.resetToDefaults();
+
+        // Defaults as RuneLite's @PluginDescriptor(enabledByDefault).
+        require(!RspsHudConfig.enabled("antidrag"), "Anti Drag off by default");
+        require(!RspsHudConfig.enabled("tileindicators"), "Tile Indicators off by default");
+        require(!RspsHudConfig.enabled("statusbars"), "Status Bars off by default");
+        require(!RspsHudConfig.enabled("menuentryswapper"), "Menu Entry Swapper off by default");
+        require(RspsHudConfig.enabled("groundmarkers"), "Ground Markers on by default");
+        require(RspsHudConfig.bool("tileindicators.highlightDestinationTile") && !RspsHudConfig.bool("tileindicators.highlightCurrentTile"),
+            "Tile Indicators: destination on, true tile off");
+        require(RspsHudConfig.integer("antidrag.dragDelay") == 30 && RspsHudConfig.bool("antidrag.onShiftOnly"), "Anti Drag: 30 ticks, shift only");
+        require("HITPOINTS".equals(RspsHudConfig.get("statusbars.leftBarMode")) && "PRAYER".equals(RspsHudConfig.get("statusbars.rightBarMode")),
+            "Status Bars: Hitpoints left, Prayer right");
+        require(RspsHudConfig.colour("groundmarkers.markerColor") == 0xFFFFFF00, "Ground Markers: yellow tiles");
+        require(RspsHudConfig.integer("groundmarkers.fillOpacity") == 50, "Ground Markers: fill opacity 50");
+        require(RspsHudConfig.bool("menuentryswapper.swapBanker") && !RspsHudConfig.bool("menuentryswapper.swapBones"),
+            "Menu Entry Swapper: Bank on, Bury off");
+
+        // Menu Entry Swapper: the menu bottom (index 0) to top; the top entry is the left-click.
+        RspsHudConfig.put("menuentryswapper.enabled", "true");
+        List<MiniMenuEntryInner> banker = menu("Examine", "<col=ffff00>Banker", "Collect", "<col=ffff00>Banker",
+            "Bank", "<col=ffff00>Banker", "Talk-to", "<col=ffff00>Banker");
+        require(RspsMenuEntrySwapper.apply(banker, false), "Talk-to Banker swapped");
+        require("Bank".equals(top(banker).op), "left-click Bank on a banker (" + top(banker).op + ")");
+        RspsHudConfig.put("menuentryswapper.swapBanker", "false");
+        List<MiniMenuEntryInner> off = menu("Bank", "Banker", "Talk-to", "Banker");
+        require(!RspsMenuEntrySwapper.apply(off, false) && "Talk-to".equals(top(off).op), "Bank swap off: Talk-to stays");
+        RspsHudConfig.put("menuentryswapper.swapBanker", "true");
+
+        List<MiniMenuEntryInner> other = menu("Bank", "Banker", "Talk-to", "Man");
+        require(!RspsMenuEntrySwapper.apply(other, false), "only an option on the SAME target is swapped");
+
+        List<MiniMenuEntryInner> bones = menu("Use", "Bones", "Bury", "Bones");
+        require(!RspsMenuEntrySwapper.apply(bones, false), "Bury stays (swapBones off by default)");
+        RspsHudConfig.put("menuentryswapper.swapBones", "true");
+        bones = menu("Use", "Bones", "Bury", "Bones");
+        require(RspsMenuEntrySwapper.apply(bones, false) && "Use".equals(top(bones).op), "swapBones: Use on bones");
+
+        List<MiniMenuEntryInner> shop = menu("Buy 10", "Rune", "Buy 1", "Rune", "Value", "Rune");
+        RspsHudConfig.put("menuentryswapper.shopBuy", "BUY_10");
+        require(!RspsMenuEntrySwapper.apply(shop, false), "shop buy swap only with Shift");
+        require(RspsMenuEntrySwapper.apply(shop, true) && "Buy 10".equals(top(shop).op), "Shift: Buy 10 instead of Value");
+
+        List<MiniMenuEntryInner> stairs = menu("Climb-down", "Staircase", "Climb-up", "Staircase", "Climb", "Staircase");
+        require(!RspsMenuEntrySwapper.apply(stairs, false), "stairs: Climb by default");
+        RspsHudConfig.put("menuentryswapper.swapStairsLeftClick", "CLIMB_DOWN");
+        require(RspsMenuEntrySwapper.apply(stairs, false) && "Climb-down".equals(top(stairs).op), "stairs left-click Climb-down");
+
+        RspsHudConfig.put("menuentryswapper.enabled", "false");
+        require(RspsMenuEntrySwapper.clean("<col=ffff00>Banker</col>").equals("banker"), "tags removed, lower case");
+
+        // Status Bars: BarRenderer.getBarHeight.
+        require(RspsStatusBars.barHeight(99, 99, 252) == 252, "full bar");
+        require(RspsStatusBars.barHeight(99, 120, 252) == 252, "boosted: still the full bar");
+        require(RspsStatusBars.barHeight(99, 0, 252) == 0, "empty bar");
+        require(RspsStatusBars.barHeight(100, 50, 252) == 126, "half bar");
+        require(RspsStatusBars.values("DISABLED") == null && RspsStatusBars.values("WARMTH") == null, "Disabled/Warmth draw nothing");
+
+        // Anti Drag: only on the inventory and bank, only while on (and with Shift when "on Shift only").
+        Component slot = new Component();
+        slot.id = 679 << 16;
+        slot.dragDeadTime = 5;
+        require(RspsAntiDrag.deadTime(slot) == 5, "Anti Drag off: the component's own dead time");
+        RspsHudConfig.put("antidrag.enabled", "true");
+        require(RspsAntiDrag.deadTime(slot) == 5, "on Shift only: no Shift, own dead time");
+        RspsHudConfig.put("antidrag.onShiftOnly", "false");
+        require(RspsAntiDrag.deadTime(slot) == 30, "always on: 30 ticks on the inventory");
+        Component prayer = new Component();
+        prayer.id = 271 << 16;
+        prayer.dragDeadTime = 5;
+        require(RspsAntiDrag.deadTime(prayer) == 5, "not on other interfaces");
+        RspsHudConfig.resetToDefaults();
+
+        // Ground Markers: packed world tiles keep level, x and z.
+        long p = RspsGroundMarkers.pack(2, 3222, 3218);
+        require((int) (p >>> 32) == 2 && ((int) (p >>> 16) & 0xFFFF) == 3222 && ((int) p & 0xFFFF) == 3218, "packed tile round-trips");
+        RspsGroundMarkers.clearForTest();
+        require(RspsGroundMarkers.handle(RspsGroundMarkers.ACTION_MARK, p) && RspsGroundMarkers.isMarked(2, 3222, 3218), "Mark Tile");
+        require(!RspsGroundMarkers.isMarked(0, 3222, 3218), "other level not marked");
+        require(RspsGroundMarkers.handle(RspsGroundMarkers.ACTION_UNMARK, p) && !RspsGroundMarkers.isMarked(2, 3222, 3218), "Unmark Tile");
+        require(!RspsGroundMarkers.handle(58, p), "Walk here is not ours");
+
+        // XP Tracker (enabled by default, as RuneLite): first stat only initialises, gains count, rates as XpStateSingle.
+        require(RspsHudConfig.enabled("xptracker"), "XP Tracker on by default");
+        RspsXpTracker.clearForTest();
+        RspsXpTracker.stat(8, 13_034_431, 0); // woodcutting 99 at login
+        require(RspsXpTracker.skill(8).totalGained() == 0, "the login value is not a gain");
+        RspsXpTracker.stat(8, 13_034_431 + 100, 1_000);
+        RspsXpTracker.stat(8, 13_034_431 + 200, 2_000);
+        RspsXpTracker.Skill wc = RspsXpTracker.skill(8);
+        require(wc.totalGained() == 200 && wc.actions == 2, "two logs: 200 xp, 2 actions");
+        require(wc.xpHr() == 12_000, "under a minute counts as a minute: 200 xp -> 12,000 xp/hr (" + wc.xpHr() + ")");
+        wc.skillTime = 120_000;
+        require(wc.xpHr() == 6_000, "2 minutes trained: 6,000 xp/hr");
+        require(wc.actionsRemaining() == (wc.xpRemaining() + 99) / 100, "actions left = xp left / average drop, rounded up");
+        require(RspsXpTracker.overall().totalGained() == 200, "overall gained follows");
+        RspsXpTracker.stat(8, 13_034_431 + 150, 3_000);
+        require(wc.totalGained() == 200, "less xp than known (another account / rollback) is no gain");
+        RspsXpTracker.reset(8);
+        require(RspsXpTracker.skill(8).totalGained() == 0 && RspsXpTracker.overall().totalGained() == 0, "Reset clears the skill and the overall");
+        require("9999".equals(RspsXpTracker.format(9_999)) && "12.3K".equals(RspsXpTracker.format(12_345))
+            && "1.235M".equals(RspsXpTracker.format(1_234_567)) && "N/A".equals(RspsXpTracker.format(Integer.MAX_VALUE)),
+            "QuantityFormatter.quantityToRSDecimalStack(precise)");
+        require(RspsXpTracker.levelForXp(0) == 1 && RspsXpTracker.levelForXp(83) == 2 && RspsXpTracker.levelForXp(13_034_431) == 99,
+            "level for xp");
+        RspsXpTracker.Skill fresh = new RspsXpTracker.Skill();
+        fresh.startXp = 0;
+        require("∞".equals(RspsXpTracker.timeTillLevel(fresh, "SHORT")), "no xp gained: infinite time to level");
+        RspsXpTracker.session("someone");
+        RspsXpTracker.stat(0, 500, 0);
+        RspsXpTracker.session("someone");
+        RspsXpTracker.stat(0, 600, 1_000);
+        require(RspsXpTracker.skill(0).totalGained() == 100, "relog of the same account keeps the session");
+        RspsXpTracker.session("other");
+        RspsXpTracker.stat(0, 50_000, 2_000);
+        require(RspsXpTracker.skill(0).totalGained() == 0, "another account starts a new session (its xp is no gain)");
+
+        System.out.println("RuneLitePluginsRegressionTest OK");
+    }
+
+    private static List<MiniMenuEntryInner> menu(String... opTarget) {
+        List<MiniMenuEntryInner> list = new ArrayList<MiniMenuEntryInner>();
+        for (int i = 0; i < opTarget.length; i += 2) {
+            list.add(new MiniMenuEntryInner(opTarget[i], opTarget[i + 1], -1, 9, -1, i, 0, 0, true, false, i, true));
+        }
+        return list;
+    }
+
+    private static MiniMenuEntryInner top(List<MiniMenuEntryInner> menu) {
+        return menu.get(menu.size() - 1);
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}

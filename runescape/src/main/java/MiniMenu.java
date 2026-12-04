@@ -350,6 +350,7 @@ public final class MiniMenu {
                         addEntryInner(false, -1, 0L, local140, local142, LocalisedText.FACEHERE.localise(Client.language), 11, true, -1, "", local142 | local140 << 0, true);
                     }
                     addEntryInner(false, -1, 0L, local140, local142, Static331.moveText, 58, true, Static331.moveCursor, "", local142 | local140 << 0, true);
+                    RspsGroundMarkers.addMenuEntries(local140, local142); // RUNELITE-PLUGINS-12/02: Shift + right-click Mark / Unmark Tile
                     if (RspsDev.enabled) {
                         String here = "<col=ffffff>" + (WorldMap.areaBaseX + local140) + "," + (WorldMap.areaBaseZ + local142) + "," + PlayerEntity.self.level;
                         if (RspsDev.pickKind == RspsDev.PICK_TELE) {
@@ -1357,6 +1358,10 @@ public final class MiniMenu {
         if (RspsSpellFilters.handle(action, v1Long)) {
             return;
         }
+        // RUNELITE-PLUGINS-12/02: Ground Markers Mark / Unmark Tile (client only).
+        if (RspsGroundMarkers.handle(action, v1Long)) {
+            return;
+        }
         // N482: OSRS prayer filters (tab-stone op, Filters button, filter menu, Hide / Unhide).
         if (RspsPrayerFilters.handle(action, v1Long)) {
             return;
@@ -2087,6 +2092,7 @@ public final class MiniMenu {
 
         otherInnerEntries.appendTo(innerEntryQueue);
         targetInnerEntries.appendTo(innerEntryQueue);
+        RspsMenuEntrySwapper.swap(); // RUNELITE-PLUGINS-12/03: RuneLite Menu Entry Swapper (onPostMenuSort)
 
         if (innerEntryCount <= 1) {
             activeEntry = null;

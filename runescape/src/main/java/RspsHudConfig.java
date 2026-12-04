@@ -95,6 +95,13 @@ final class RspsHudConfig {
         {"pkhotkeys", "Bruine Bonen Technologia", "Gear switches, prayers, spells and attacks as scripts on any key; presets, target overlay"},
         // N610: RuneLite ToA Extended (@PluginDescriptor name "Toa Extended", enabledByDefault = false).
         {"toaextended", "Toa Extended", "Extended plugin for Tombs of Amascut."},
+        // RUNELITE-PLUGINS-12 (owner 2026-12-04): RuneLite plugins, names and descriptions from their @PluginDescriptor.
+        {"antidrag", "Anti Drag", "Prevent dragging an item for a specified delay"},
+        {"tileindicators", "Tile Indicators", "Highlight the tile you are currently moving to"},
+        {"xptracker", "XP Tracker", "Enable the XP Tracker panel"},
+        {"menuentryswapper", "Menu Entry Swapper", "Change the default option that is displayed when hovering over objects"},
+        {"groundmarkers", "Ground Markers", "Enable marking of tiles using the Shift key"},
+        {"statusbars", "Status Bars", "Draws status bars next to players inventory showing current HP & Prayer and healing amounts"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();
@@ -566,6 +573,109 @@ final class RspsHudConfig {
     }
 
     static {
+        // RUNELITE-PLUGINS-12/05: RuneLite AntiDragConfig (dragDelay has no @Range; one game tick = 30 client ticks).
+        String a = "antidrag";
+        integer(a, "dragDelay", "Drag delay", "Configures the inventory drag delay in client ticks (20ms).", 30, 600, null);
+        bool(a, "onShiftOnly", "On shift only", "Configures whether to only adjust the delay while holding shift.", true, null);
+        bool(a, "disableOnCtrl", "Disable on control pressed", "Configures whether to ignore the delay while holding control.", false, null);
+
+        // RUNELITE-PLUGINS-12/01: RuneLite TileIndicatorsConfig, its three sections in position order.
+        String t = "tileindicators";
+        String dest = "Destination tile";
+        String hover = "Hovered tile";
+        String current = "Current tile";
+        SECTION_DESCRIPTIONS.put(dest, "Destination tile configuration.");
+        SECTION_DESCRIPTIONS.put(hover, "Hovered tile configuration.");
+        SECTION_DESCRIPTIONS.put(current, "Current tile configuration.");
+        bool(t, "highlightDestinationTile", "Highlight destination tile", "Highlights tile player is walking to.", true, dest);
+        colour(t, "highlightDestinationColor", "Highlight color", "Configures the highlight color of current destination.", "ff808080", dest);
+        colour(t, "destinationTileFillColor", "Fill color", "Configures the fill color of destination tile.", "32000000", dest);
+        decimal(t, "destinationTileBorderWidth", "Border width", "Width of the destination tile marker border.", 2.0, dest);
+        bool(t, "highlightHoveredTile", "Highlight hovered tile", "Highlights tile player is hovering with mouse.", false, hover);
+        colour(t, "highlightHoveredColor", "Highlight color", "Configures the highlight color of hovered tile.", "00000000", hover);
+        colour(t, "hoveredTileFillColor", "Fill color", "Configures the fill color of hovered tile.", "32000000", hover);
+        decimal(t, "hoveredTileBorderWidth", "Border width", "Width of the hovered tile marker border.", 2.0, hover);
+        bool(t, "highlightCurrentTile", "Highlight true tile", "Highlights true tile player is on as seen by server.", false, current);
+        colour(t, "highlightCurrentColor", "Highlight color", "Configures the highlight color of current true tile.", "ff00ffff", current);
+        colour(t, "currentTileFillColor", "Fill color", "Configures the fill color of current true tile.", "32000000", current);
+        decimal(t, "currentTileBorderWidth", "Border width", "Width of the true tile marker border.", 2.0, current);
+
+        // RUNELITE-PLUGINS-12/02: RuneLite GroundMarkerConfig (markerColor @Alpha yellow; enabled by default). Not yet: minimap,
+        // import/export/clear on the world map orb, Label and Color per tile.
+        String m = "groundmarkers";
+        colour(m, "markerColor", "Tile color", "The default color for marked tiles.", "ffffff00", null);
+        bool(m, "drawOnMinimap", "Draw tiles on minimap", "Configures whether marked tiles should be drawn on minimap.", false, null);
+        bool(m, "showImportExport", "Show import/export/clear options", "Show the Import, Export, and Clear options on the world map orb right-click menu.", true, null);
+        decimal(m, "borderWidth", "Border width", "Width of the marked tile border.", 2.0, null);
+        integer(m, "fillOpacity", "Fill opacity", "Opacity of the tile fill color.", 50, 255, null);
+
+        // RUNELITE-PLUGINS-12/04: RuneLite XpTrackerConfig (XP Tracker enabled by default). Not here: saveState, the canvas
+        // overlay options, Wise Old Man, intermediate level markers (no goals) and "Pause on logout" (time only runs in game).
+        String xp = "xptracker";
+        bool(xp, "hideMaxed", "Hide maxed skills", "XP tracker will no longer track level 99 skills.", false, null);
+        integer(xp, "pauseSkillAfter", "Auto pause after", "Configures how many minutes passes before pausing a skill while in game and there's no XP, 0 means disabled.", 0, Integer.MAX_VALUE, null);
+        integer(xp, "resetSkillRateAfter", "Auto reset after", "Configures how many minutes passes before resetting a skill's per hour rates while in game and there's no XP, 0 means disabled.", 0, Integer.MAX_VALUE, null);
+        choice(xp, "xpPanelLabel1", "Top-left XP info label", "Configures the information displayed in the top-left of XP info box.", "XP_GAINED", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, null);
+        choice(xp, "xpPanelLabel2", "Top-right XP info label", "Configures the information displayed in the top-right of XP info box.", "XP_LEFT", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, null);
+        choice(xp, "xpPanelLabel3", "Bottom-left XP info label", "Configures the information displayed in the bottom-left of XP info box.", "XP_HOUR", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, null);
+        choice(xp, "xpPanelLabel4", "Bottom-right XP info label", "Configures the information displayed in the bottom-right of XP info box.", "ACTIONS_LEFT", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, null);
+        choice(xp, "progressBarLabel", "Progress bar label", "Configures the info box progress bar to show time to goal or percentage complete.", "PERCENTAGE", RspsXpTracker.BAR_LABELS, RspsXpTracker.BAR_LABEL_NAMES, null);
+        choice(xp, "progressBarTooltipLabel", "Tooltip label", "Configures the info box progress bar tooltip to show time to goal or percentage complete.", "TIME_TO_LEVEL", RspsXpTracker.BAR_LABELS, RspsXpTracker.BAR_LABEL_NAMES, null);
+        bool(xp, "prioritizeRecentXpSkills", "Move recently trained skills to top", "Configures whether skills should be organized by most recently gained XP.", false, null);
+
+        // RUNELITE-PLUGINS-12/03: RuneLite MenuEntrySwapperConfig (generated; only the swaps RspsMenuEntrySwapper does).
+        String e = "menuentryswapper";
+        bool(e, "swapAdmire", "Admire", "Swap Admire with Teleport, Spellbook and Perks (max cape) for mounted skill capes.", true, "Object swaps");
+        bool(e, "swapAssignment", "Assignment", "Swap Talk-to with Assignment for slayer masters. This will take priority over swapping Trade.", true, "NPC swaps");
+        bool(e, "swapBanker", "Bank", "Swap Talk-to with Bank.", true, "NPC swaps");
+        bool(e, "swapBirdhouseEmpty", "Birdhouse", "Swap Interact with Empty for birdhouses on Fossil Island.", true, "Object swaps");
+        bool(e, "swapBones", "Bury", "Swap Bury with Use on bones.", false, "Item swaps");
+        bool(e, "swapHerbs", "Clean", "Swap Clean with Use on herbs.", false, "Item swaps");
+        bool(e, "swapChase", "Chase", "Allows to left-click your cat to Chase.", true, "NPC swaps");
+        bool(e, "swapExchange", "Exchange", "Swap Talk-to with Exchange.", true, "NPC swaps");
+        choice(e, "swapFairyRing", "Fairy ring", "Swap Zanaris with Last-destination or Configure on fairy rings.", "LAST_DESTINATION", RspsMenuEntrySwapper.FAIRY_RING, RspsMenuEntrySwapper.FAIRY_RING_NAMES, "Object swaps");
+        bool(e, "swapHarpoon", "Harpoon", "Swap Cage and N with Harpoon on fishing spots.", false, "Object swaps");
+        bool(e, "swapBait", "Bait", "Swap Lure and Net with Bait on fishing spots.", false, "Object swaps");
+        bool(e, "swapHelp", "Help", "Swap Talk-to with Help on Arceuus library customers.", true, "NPC swaps");
+        choice(e, "swapHomePortal", "Home", "Swap enter with home or build or friend's house on portal.", "HOME", RspsMenuEntrySwapper.HOUSE, RspsMenuEntrySwapper.HOUSE_NAMES, "Object swaps");
+        bool(e, "swapPay", "Pay", "Swap Talk-to with Pay.", true, "NPC swaps");
+        bool(e, "swapJewelleryBox", "Jewellery box", "Swap Teleport with Previous destination on jewellery box.", false, "Object swaps");
+        bool(e, "swapPrivate", "Private", "Swap Shared with Private on the Chambers of Xeric storage units.", false, "Object swaps");
+        bool(e, "swapPick", "Pick", "Swap Pick with Pick-lots of the Gourd tree in the Chambers of Xeric.", false, "Object swaps");
+        bool(e, "swapQuick", "Quick pass/open/start/travel", "Swap Pass with Quick-pass, Open with Quick-open, Ring with Quick-start and Talk-to with Quick-travel.", true, "Object swaps");
+        bool(e, "swapBoxTrap", "Reset", "Swap Check with Reset on box trap.", true, "Object swaps");
+        bool(e, "swapTeleportItem", "Teleport item", "Swap Wear and Wield with Rub, Teleport, and Invoke.", false, "Item swaps");
+        bool(e, "swapTeleToPoh", "Tele to POH", "Swap Wear with Tele to POH on the construction cape.", false, "Item swaps");
+        choice(e, "swapKaramjaGloves", "Karamja gloves", "Swap Wear with the Gem Mine or the Slayer master teleport on the Karamja gloves 3 and 4.", "WEAR", RspsMenuEntrySwapper.KARAMJA, RspsMenuEntrySwapper.KARAMJA, "Item swaps");
+        choice(e, "swapArdougneCloak", "Ardougne cloak", "Swap Wear with Monastery teleport or Farm teleport on the Ardougne cloak.", "WEAR", RspsMenuEntrySwapper.ARDOUGNE, RspsMenuEntrySwapper.ARDOUGNE, "Item swaps");
+        choice(e, "swapRadasBlessing", "Rada's blessing", "Swap Equip with the Woodland or Mount Karuulm teleport on Rada's blessing.", "EQUIP", RspsMenuEntrySwapper.RADAS, RspsMenuEntrySwapper.RADAS, "Item swaps");
+        choice(e, "swapMorytaniaLegs", "Morytania legs", "Swap Wear with the Ectofuntus or Burgh de Rott teleport on the Morytania legs.", "WEAR", RspsMenuEntrySwapper.MORYTANIA, RspsMenuEntrySwapper.MORYTANIA_NAMES, "Item swaps");
+        choice(e, "swapDesertAmulet", "Desert amulet", "Swap Wear with the Nardah or Kalphite cave teleport on Desert amulet 4.", "WEAR", RspsMenuEntrySwapper.DESERT, RspsMenuEntrySwapper.DESERT, "Item swaps");
+        bool(e, "swapAbyssTeleport", "Teleport to abyss", "Swap Talk-to with Teleport for the Mage of Zamorak.", true, "NPC swaps");
+        bool(e, "swapTrade", "Trade", "Swap Talk-to with Trade.", true, "NPC swaps");
+        bool(e, "swapTravel", "Travel", "Swap Talk-to with Travel, Take-boat, Pay-fare, Charter, etc.", true, "NPC swaps");
+        choice(e, "swapGEItemCollect", "GE item collect", "Swap Collect-notes, Collect-items, or Bank options from GE offer.", "DEFAULT", RspsMenuEntrySwapper.GE_COLLECT, RspsMenuEntrySwapper.GE_COLLECT_NAMES, "UI swaps");
+        bool(e, "swapGEAbort", "GE abort", "Swap Abort offer on Grand Exchange offers when shift-clicking.", false, "UI swaps");
+        choice(e, "shopBuy", "Shop buy shift-click", "Swaps the Buy options with Value on items in shops when shift is held.", "OFF", RspsMenuEntrySwapper.BUY, RspsMenuEntrySwapper.BUY, "UI swaps");
+        choice(e, "shopSell", "Shop sell shift-click", "Swaps the Sell options with Value on items in your inventory when selling to shops when shift is held.", "OFF", RspsMenuEntrySwapper.SELL, RspsMenuEntrySwapper.SELL, "UI swaps");
+        bool(e, "swapEssenceMineTeleport", "Essence mine teleport", "Swaps Talk-to with Teleport for NPCs which teleport you to the essence mine.", false, "NPC swaps");
+        bool(e, "swapTan", "Tan", "Swap Tan 1 with Tan All.", false, "UI swaps");
+        bool(e, "swapDepositItems", "Deposit items", "Swap Talk-to with Deposit-items.", false, "NPC swaps");
+        choice(e, "swapStairsLeftClick", "Stairs left-click", "Swap this option when left-clicking stairs. Also works on ladders.", "CLIMB", RspsMenuEntrySwapper.STAIRS, RspsMenuEntrySwapper.STAIRS, "Object swaps");
+        choice(e, "swapStairsShiftClick", "Stairs shift-click", "Swap this option when shift-clicking stairs. Also works on ladders.", "CLIMB", RspsMenuEntrySwapper.STAIRS, RspsMenuEntrySwapper.STAIRS, "Object swaps");
+
+        // RUNELITE-PLUGINS-12/08: RuneLite StatusBarsConfig (barWidth @Range 3-40, only for the resizable bottom layout).
+        String s = "statusbars";
+        bool(s, "enableCounter", "Show counters", "Shows current value of the status on the bar.", false, null);
+        bool(s, "enableSkillIcon", "Show icons", "Adds skill icons at the top of the bars.", true, null);
+        bool(s, "enableRestorationBars", "Show restores", "Visually shows how much will be restored to your status bar.", true, null);
+        choice(s, "leftBarMode", "Left bar", "Configures the left status bar.", "HITPOINTS", RspsStatusBars.MODES, RspsStatusBars.MODE_NAMES, null);
+        choice(s, "rightBarMode", "Right bar", "Configures the right status bar.", "PRAYER", RspsStatusBars.MODES, RspsStatusBars.MODE_NAMES, null);
+        integer(s, "hideAfterCombatDelay", "Hide after combat delay", "Amount of ticks before hiding status bars after no longer in combat. 0 = always show status bars.", 0, Integer.MAX_VALUE, null);
+        integer(s, "barWidth", "Bar width", "The width of the status bars in the modern resizeable layout.", 20, 3, 40, null);
+    }
+
+    static {
         resetToDefaults();
     }
 
@@ -593,6 +703,12 @@ final class RspsHudConfig {
         values.put("stretchedmode.enabled", "false");
         // N610: ToaExtendedPlugin enabledByDefault = false.
         values.put("toaextended.enabled", "false");
+        // RUNELITE-PLUGINS-12: AntiDragPlugin and TileIndicatorsPlugin enabledByDefault = false.
+        values.put("antidrag.enabled", "false");
+        values.put("tileindicators.enabled", "false");
+        values.put("statusbars.enabled", "false");
+        values.put("menuentryswapper.enabled", "false");
+        values.put("xptracker.enabled", "true");
         highlighted.clear();
         hidden.clear();
         highlightedNames.clear();
