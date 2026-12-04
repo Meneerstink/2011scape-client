@@ -56,6 +56,9 @@ public final class TestHook {
 
     private static volatile String detailWanted;
 
+    /** Set by the hook command 'answer': the answer of the next client-side dialog (null = open the real window). */
+    public static volatile String dialogAnswer;
+
     private static int frameWidth;
 
     private static int frameHeight;
@@ -140,6 +143,12 @@ public final class TestHook {
                     return "err view on [minutes] | off";
                 }
                 return "ok view " + (viewOnly ? "on (" + viewMinutes + " min)" : "off");
+            }
+            case "answer": {
+                // RUNELITE-PLUGINS-12/16: the next client-side dialog (Ground Markers Label / Color / Import / Clear) takes this
+                // answer instead of opening a window the hook cannot type in ('answer -' = cancel, 'answer off' = windows again).
+                dialogAnswer = rest.equalsIgnoreCase("off") ? null : rest;
+                return "ok answer " + (dialogAnswer == null ? "off" : "'" + dialogAnswer + "'");
             }
             case "ping": {
                 final Point o = canvasOffset(canvas);

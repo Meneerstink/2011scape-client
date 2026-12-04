@@ -276,6 +276,8 @@ public final class Minimap {
 
         // Quest Helper: quest icon on the target, or the direction arrow on the edge (RspsQuestHelperHints).
         RspsQuestHelperHints.drawMinimap(component, clippingMask, screenX, screenY, selfX, selfZ);
+        // RUNELITE-PLUGINS-12/16: Ground Markers "Draw tiles on minimap" (GroundMarkerMinimapOverlay).
+        RspsGroundMarkers.drawMinimap(toolkit, component, clippingMask, screenX, screenY, selfX, selfZ);
 
         if (Camera.mode != CameraMode.MODE_FOLLOWCOORD) {
             if (flagX != 0) {

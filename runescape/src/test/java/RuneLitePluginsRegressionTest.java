@@ -93,6 +93,29 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsGroundMarkers.handle(RspsGroundMarkers.ACTION_UNMARK, p) && !RspsGroundMarkers.isMarked(2, 3222, 3218), "Unmark Tile");
         require(!RspsGroundMarkers.handle(58, p), "Walk here is not ours");
 
+        // RUNELITE-PLUGINS-12/16: a mark keeps the Tile color of that moment; Label and Color per tile (answers via the test hook).
+        RspsGroundMarkers.handle(RspsGroundMarkers.ACTION_MARK, p);
+        require(RspsGroundMarkers.marker(2, 3222, 3218).colour == 0xFFFFFF00 && RspsGroundMarkers.marker(2, 3222, 3218).label == null, "new mark: yellow, no label");
+        com.jagex.TestHook.dialogAnswer = "Safe spot";
+        require(RspsGroundMarkers.handle(RspsGroundMarkers.ACTION_LABEL, p) && "Safe spot".equals(RspsGroundMarkers.marker(2, 3222, 3218).label), "Label Tile");
+        com.jagex.TestHook.dialogAnswer = "#FF00FF00";
+        require(RspsGroundMarkers.handle(RspsGroundMarkers.ACTION_COLOR, p) && RspsGroundMarkers.marker(2, 3222, 3218).colour == 0xFF00FF00, "Color Tile");
+        require("Safe spot".equals(RspsGroundMarkers.marker(2, 3222, 3218).label), "colour keeps the label");
+        com.jagex.TestHook.dialogAnswer = "-";
+        RspsGroundMarkers.handle(RspsGroundMarkers.ACTION_LABEL, p);
+        require("Safe spot".equals(RspsGroundMarkers.marker(2, 3222, 3218).label) && com.jagex.TestHook.dialogAnswer == null, "cancelled label keeps the old one");
+        // Donor JSON (GroundMarkerPoint): region 3222>>6=50, 3218>>6=50 -> 50<<8|50 = 12850, regionX 3222&63=22, regionY 3218&63=18.
+        String json = RspsGroundMarkers.toJson(java.util.Collections.singletonList(p));
+        require(json.equals("[{\"regionId\":12850,\"regionX\":22,\"regionY\":18,\"z\":2,\"color\":\"#FF00FF00\",\"label\":\"Safe spot\"}]"), "export JSON " + json);
+        java.util.Map<Long, RspsGroundMarkers.Marker> back = RspsGroundMarkers.fromJson(json);
+        require(back != null && back.size() == 1 && back.get(p).colour == 0xFF00FF00 && "Safe spot".equals(back.get(p).label), "JSON round-trips");
+        java.util.Map<Long, RspsGroundMarkers.Marker> runelite = RspsGroundMarkers.fromJson(
+            "[{\"regionId\":12850,\"regionX\":22,\"regionY\":18,\"z\":0}, {\"regionId\":12850,\"regionX\":23,\"regionY\":18,\"z\":0,\"color\":\"#FFFF0000\",\"label\":\"say \\\"hi\\\"\"}]");
+        require(runelite != null && runelite.size() == 2 && runelite.get(RspsGroundMarkers.pack(0, 3222, 3218)).colour == 0xFFFFFF00
+            && "say \"hi\"".equals(runelite.get(RspsGroundMarkers.pack(0, 3223, 3218)).label), "RuneLite export without colour / with escaped label");
+        require(RspsGroundMarkers.fromJson("hello") == null && RspsGroundMarkers.fromJson("[{\"regionId\":1,\"regionX\":99,\"regionY\":0,\"z\":0}]") == null, "not a marker export");
+        RspsGroundMarkers.handle(RspsGroundMarkers.ACTION_UNMARK, p);
+
         // XP Tracker (enabled by default, as RuneLite): first stat only initialises, gains count, rates as XpStateSingle.
         require(RspsHudConfig.enabled("xptracker"), "XP Tracker on by default");
         RspsXpTracker.clearForTest();

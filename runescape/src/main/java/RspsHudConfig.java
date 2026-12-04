@@ -602,8 +602,8 @@ final class RspsHudConfig {
         colour(t, "currentTileFillColor", "Fill color", "Configures the fill color of current true tile.", "32000000", current);
         decimal(t, "currentTileBorderWidth", "Border width", "Width of the true tile marker border.", 2.0, current);
 
-        // RUNELITE-PLUGINS-12/02: RuneLite GroundMarkerConfig (markerColor @Alpha yellow; enabled by default). Not yet: minimap,
-        // import/export/clear on the world map orb, Label and Color per tile.
+        // RUNELITE-PLUGINS-12/02 + /16: RuneLite GroundMarkerConfig (markerColor @Alpha yellow; enabled by default); minimap,
+        // import/export/clear on the world map orb and Label / Color per tile in RspsGroundMarkers.
         String m = "groundmarkers";
         colour(m, "markerColor", "Tile color", "The default color for marked tiles.", "ffffff00", null);
         bool(m, "drawOnMinimap", "Draw tiles on minimap", "Configures whether marked tiles should be drawn on minimap.", false, null);

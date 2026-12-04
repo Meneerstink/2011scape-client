@@ -3263,6 +3263,8 @@ public final class InterfaceManager {
         RspsSpellFilters.addOptions(component);
         // N482: OSRS prayer filters + Hide / Unhide on the prayer tab.
         RspsPrayerFilters.addOptions(component);
+        // RUNELITE-PLUGINS-12/16: Ground Markers Export / Import / Clear on the world map orb.
+        RspsGroundMarkers.addOptions(component);
 
         if (targetMode) {
             @Pc(16) ParamType param = targetParam == -1 ? null : ParamTypeList.instance.list(targetParam);
