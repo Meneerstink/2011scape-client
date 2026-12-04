@@ -2,6 +2,7 @@ import com.jagex.game.runetek6.config.vartype.TimedVarDomain;
 import com.jagex.graphics.Font;
 import com.jagex.graphics.FontMetrics;
 import com.jagex.graphics.Fonts;
+import com.jagex.graphics.Sprite;
 import com.jagex.graphics.Toolkit;
 import java.awt.Rectangle;
 
@@ -16,7 +17,7 @@ import java.awt.Rectangle;
  * InterfaceDestination opens the tabs in). Values: Hitpoints = stat 3 current / base, Prayer = varp 2382 (whole points) / base
  * prayer level, Run energy = the client's run energy (0-100), Special attack = varp 300 / 10. Bar colours are RuneLite's
  * (StatusBarsOverlay HEALTH_COLOR, POISONED_COLOR, VENOMED_COLOR, PRAYER_COLOR, ACTIVE_PRAYER_COLOR, ENERGY_COLOR,
- * SPECIAL_ATTACK_COLOR). Not yet: skill icons and restore previews (points of RUNELITE-PLUGINS-12).
+ * SPECIAL_ATTACK_COLOR). Not yet: the restore preview (point of RUNELITE-PLUGINS-12).
  */
 public final class RspsStatusBars {
 
@@ -41,6 +42,12 @@ public final class RspsStatusBars {
     private static final int OFFSET_Y = -4;
     private static final int MIN_ICON_AND_COUNTER_WIDTH = 16;
     private static final int COUNTER_ICON_HEIGHT = 18;
+    private static final int SKILL_ICON_HEIGHT = 35;
+    /** The bar icons: RuneLite uses the orb icons (hitpoints, walk, special) and the prayer skill icon; here the client's own stats-tab icons. */
+    private static final int ICON_HITPOINTS = 203;
+    private static final int ICON_PRAYER = 201;
+    private static final int ICON_RUN = 204;
+    private static final int ICON_SPECIAL = 197;
 
     private static final int FIXED_ROOT = 548;
     private static final int FIXED_TAB_FIRST = 204;
@@ -103,6 +110,13 @@ public final class RspsStatusBars {
         if (filled > 2 * BORDER_SIZE) {
             Toolkit.active.fillRect(x + BORDER_SIZE, y + BORDER_SIZE + (HEIGHT - filled), WIDTH - 2 * BORDER_SIZE, filled - 2 * BORDER_SIZE, fill);
         }
+        boolean icon = RspsHudConfig.bool(PLUGIN + ".enableSkillIcon") && WIDTH >= MIN_ICON_AND_COUNTER_WIDTH;
+        if (icon) {
+            Sprite sprite = RspsSprites.sprite(values[3]);
+            if (sprite != null) {
+                sprite.render(x + WIDTH / 2 - sprite.getWidth() / 2, y + 4);
+            }
+        }
         if (RspsHudConfig.bool(PLUGIN + ".enableCounter") && WIDTH >= MIN_ICON_AND_COUNTER_WIDTH) {
             Font font = Fonts.p11 != null ? Fonts.p11 : RspsHud.font();
             FontMetrics metrics = Fonts.p11Metrics != null ? Fonts.p11Metrics : RspsHud.metrics();
@@ -110,14 +124,14 @@ public final class RspsStatusBars {
                 String text = Integer.toString(current);
                 int textWidth = metrics == null ? text.length() * 5 : metrics.stringWidth(text);
                 int tx = x + WIDTH / 2 - textWidth / 2;
-                int ty = y + COUNTER_ICON_HEIGHT;
+                int ty = y + (icon ? SKILL_ICON_HEIGHT : COUNTER_ICON_HEIGHT);
                 font.render(text, tx + 1, ty + 1, 0, 0xFF000000);
                 font.render(text, tx, ty, 0, 0xFFFFFFFF);
             }
         }
     }
 
-    /** {max, current, colour} for a bar mode, or null when nothing is drawn (Disabled, Warmth outside Wintertodt, unknown). */
+    /** {max, current, colour, icon sprite} for a bar mode, or null when nothing is drawn (Disabled, Warmth outside Wintertodt, unknown). */
     static int[] values(String mode) {
         if ("HITPOINTS".equals(mode)) {
             int base = Static498.statBaseLevels[STAT_HITPOINTS];
@@ -126,7 +140,7 @@ public final class RspsStatusBars {
             }
             int dot = RspsHudTimers.dotState();
             int colour = dot == 2 ? VENOMED_COLOR : dot == 1 ? POISONED_COLOR : HEALTH_COLOR;
-            return new int[]{base, Math.max(0, Static581.statLevels[STAT_HITPOINTS]), colour};
+            return new int[]{base, Math.max(0, Static581.statLevels[STAT_HITPOINTS]), colour, ICON_HITPOINTS};
         }
         if ("PRAYER".equals(mode)) {
             int base = Static498.statBaseLevels[STAT_PRAYER];
@@ -134,14 +148,14 @@ public final class RspsStatusBars {
             if (base <= 0 || points < 0) {
                 return null;
             }
-            return new int[]{base, points, anyPrayerActive() ? ACTIVE_PRAYER_COLOR : PRAYER_COLOR};
+            return new int[]{base, points, anyPrayerActive() ? ACTIVE_PRAYER_COLOR : PRAYER_COLOR, ICON_PRAYER};
         }
         if ("RUN_ENERGY".equals(mode)) {
-            return new int[]{100, Static703.runEnergy, ENERGY_COLOR};
+            return new int[]{100, Static703.runEnergy, ENERGY_COLOR, ICON_RUN};
         }
         if ("SPECIAL_ATTACK".equals(mode)) {
             int spec = varp(SPECIAL_VARP);
-            return spec < 0 ? null : new int[]{100, spec / 10, SPECIAL_ATTACK_COLOR};
+            return spec < 0 ? null : new int[]{100, spec / 10, SPECIAL_ATTACK_COLOR, ICON_SPECIAL};
         }
         return null; // DISABLED; WARMTH only in Wintertodt, which this server does not have
     }
