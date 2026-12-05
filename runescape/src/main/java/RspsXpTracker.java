@@ -6,6 +6,12 @@ import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -13,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
@@ -218,6 +225,19 @@ public final class RspsXpTracker {
             return;
         }
         Skill s = skills[skill];
+        if (verify[skill]) {
+            // XpTrackerPlugin.onGameTick after a restore: xp gained while logged out moves the start (not counted); xp that went
+            // backwards resets every tracker and clears the save.
+            verify[skill] = false;
+            if (xp < s.currentXp()) {
+                dropSave();
+                skills[skill].startXp = xp;
+                RspsSidebar.refreshXpLater();
+                return;
+            }
+            s.startXp += xp - s.currentXp();
+            return;
+        }
         if (s.startXp < 0) {
             // XpTrackerPlugin.onStatChanged: the first value after login only initialises the skill.
             s.startXp = xp;
@@ -271,6 +291,11 @@ public final class RspsXpTracker {
         if (overall.xpGainedSinceReset > 0 && (loggedIn || !pauseOnLogout) && anyRunning()) {
             overall.skillTime += delta;
         }
+        if (now - lastSave >= 60_000L) {
+            // XpTrackerPlugin.tickStateSave (@Schedule 1 minute).
+            lastSave = now;
+            saveNow();
+        }
         if (any && now - lastRefresh >= 1000) {
             lastRefresh = now;
             RspsSidebar.refreshXpLater();
@@ -294,9 +319,109 @@ public final class RspsXpTracker {
         if (name.equals(account)) {
             return; // the same account again: the session goes on (RuneLite keeps it over a relog)
         }
+        // RUNELITE-PLUGINS-12/15 "Save between sessions" (XpTrackerPlugin.onRuneScapeProfileChanged / initializeTracker): the
+        // previous account's trackers are saved, the new account's saved trackers come back.
+        saveNow();
         account = name;
         clearForTest();
+        if (!name.isEmpty() && RspsHudConfig.bool(PLUGIN + ".saveState")) {
+            restore(saveFile(name));
+        }
         RspsSidebar.refreshXpLater();
+    }
+
+    // ---- Save between sessions (donor XpSave / XpSaveSingle: start xp, gained before / since reset, trained time) -------
+
+    /** Skills restored from a save whose first value after login is still to be checked (XpTrackerPlugin.onGameTick). */
+    private static final boolean[] verify = new boolean[SKILLS];
+    private static long lastSave;
+
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(RspsXpTracker::saveNow, "xp-tracker-save")); // onClientShutdown
+    }
+
+    static File saveFile(String accountName) {
+        String preferences = System.getProperty("rsps.preferencesDir");
+        File dir = preferences != null ? new File(preferences) : new File(System.getProperty("user.home"), ".rsps78");
+        return new File(dir, "xptracker-" + accountName.replaceAll("[^a-z0-9_-]", "_") + ".properties");
+    }
+
+    /** XpState.save + saveSaveState for the current account (nothing tracked = nothing to save, as XpState.save returns null). */
+    static synchronized void saveNow() {
+        if (account == null || account.isEmpty()) {
+            return;
+        }
+        Properties p = new Properties();
+        for (int i = 0; i < SKILLS; i++) {
+            Skill s = skills[i];
+            if (s.startXp >= 0 && s.totalGained() > 0 && !verify[i]) {
+                p.setProperty("skill." + i, single(s));
+            }
+            if (s.compact) {
+                p.setProperty("compact." + i, "true");
+            }
+        }
+        File f = saveFile(account);
+        if (p.isEmpty() && overall.totalGained() <= 0) {
+            f.delete(); // everything was reset (XpTrackerPlugin.resetState -> clearSaveState): no old save may come back
+            return;
+        }
+        p.setProperty("overall", single(overall));
+        f.getParentFile().mkdirs();
+        try (OutputStream out = new FileOutputStream(f)) {
+            p.store(out, "RuneLite XP Tracker save (RUNELITE-PLUGINS-12/15): startXp,gainedBeforeReset,gainedSinceReset,timeMs");
+        } catch (IOException notWritable) {
+            System.out.println("[78] xp tracker: cannot save " + f + ": " + notWritable.getMessage());
+        }
+    }
+
+    private static String single(Skill s) {
+        return s.startXp + "," + s.xpGainedBeforeReset + "," + s.xpGainedSinceReset + "," + s.skillTime;
+    }
+
+    /** XpState.restore: the saved skills and overall; each restored skill checks its first value after login (offline gains). */
+    static synchronized void restore(File f) {
+        if (!f.isFile()) {
+            return;
+        }
+        Properties p = new Properties();
+        try (InputStream in = new FileInputStream(f)) {
+            p.load(in);
+        } catch (IOException unreadable) {
+            return;
+        }
+        for (int i = 0; i < SKILLS; i++) {
+            if (restoreSingle(p.getProperty("skill." + i), skills[i])) {
+                verify[i] = true;
+                skills[i].lastUpdateOrder = ++order;
+            }
+            skills[i].compact = "true".equals(p.getProperty("compact." + i));
+        }
+        restoreSingle(p.getProperty("overall"), overall);
+    }
+
+    private static boolean restoreSingle(String value, Skill to) {
+        if (value == null) {
+            return false;
+        }
+        String[] f = value.split(",");
+        try {
+            to.startXp = Long.parseLong(f[0].trim());
+            to.xpGainedBeforeReset = Integer.parseInt(f[1].trim());
+            to.xpGainedSinceReset = Integer.parseInt(f[2].trim());
+            to.skillTime = Long.parseLong(f[3].trim());
+            return true;
+        } catch (RuntimeException handEdited) {
+            return false;
+        }
+    }
+
+    /** XpTrackerPlugin.resetState + clearSaveState: xp went backwards, the save does not belong to this character any more. */
+    private static void dropSave() {
+        clearForTest();
+        if (account != null && !account.isEmpty()) {
+            saveFile(account).delete();
+        }
     }
 
     static synchronized void reset(int skill) {
@@ -381,6 +506,7 @@ public final class RspsXpTracker {
         fresh.startXp = 0;
         copy(fresh, overall);
         order = 0;
+        Arrays.fill(verify, false);
     }
 
     // ---- values (XpPanelLabel / XpProgressBarLabel) ------------------------------------------------------------------

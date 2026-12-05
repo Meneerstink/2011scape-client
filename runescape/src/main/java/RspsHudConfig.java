@@ -611,9 +611,10 @@ final class RspsHudConfig {
         decimal(m, "borderWidth", "Border width", "Width of the marked tile border.", 2.0, null);
         integer(m, "fillOpacity", "Fill opacity", "Opacity of the tile fill color.", 50, 255, null);
 
-        // RUNELITE-PLUGINS-12/04: RuneLite XpTrackerConfig (XP Tracker enabled by default). Not here: saveState, the canvas
-        // overlay options, Wise Old Man, intermediate level markers (no goals) and "Pause on logout" (time only runs in game).
+        // RUNELITE-PLUGINS-12/04: RuneLite XpTrackerConfig (XP Tracker enabled by default). Not here: the canvas overlay options,
+        // Wise Old Man, intermediate level markers (no goals) and "Pause on logout" (time only runs in game). 12/15: saveState.
         String xp = "xptracker";
+        bool(xp, "saveState", "Save between sessions", "Saves xp trackers between sessions.", true, null);
         bool(xp, "hideMaxed", "Hide maxed skills", "XP tracker will no longer track level 99 skills.", false, null);
         integer(xp, "pauseSkillAfter", "Auto pause after", "Configures how many minutes passes before pausing a skill while in game and there's no XP, 0 means disabled.", 0, Integer.MAX_VALUE, null);
         integer(xp, "resetSkillRateAfter", "Auto reset after", "Configures how many minutes passes before resetting a skill's per hour rates while in game and there's no XP, 0 means disabled.", 0, Integer.MAX_VALUE, null);

@@ -150,6 +150,23 @@ public final class RuneLitePluginsRegressionTest {
         RspsXpTracker.session("other");
         RspsXpTracker.stat(0, 50_000, 2_000);
         require(RspsXpTracker.skill(0).totalGained() == 0, "another account starts a new session (its xp is no gain)");
+        // 12/15 Save between sessions (XpSave): switching away saved 'someone'; back on it the tracker returns.
+        require(RspsXpTracker.saveFile("someone").isFile(), "the previous account's trackers are saved on the switch");
+        RspsXpTracker.session("someone");
+        require(RspsXpTracker.skill(0).totalGained() == 100 && RspsXpTracker.overall().totalGained() == 100, "saved trackers come back");
+        RspsXpTracker.stat(0, 700, 3_000); // 100 xp gained while logged out (another client): moves the start, no gain
+        require(RspsXpTracker.skill(0).totalGained() == 100, "xp gained while logged out is not counted");
+        RspsXpTracker.stat(0, 750, 4_000);
+        require(RspsXpTracker.skill(0).totalGained() == 150, "gains after the restore count again");
+        RspsXpTracker.session("other");
+        RspsXpTracker.session("someone");
+        RspsXpTracker.stat(0, 10, 5_000); // xp went backwards: not this character any more
+        require(RspsXpTracker.skill(0).totalGained() == 0 && !RspsXpTracker.saveFile("someone").isFile(), "xp backwards resets and clears the save");
+        RspsXpTracker.stat(0, 60, 6_000);
+        require(RspsXpTracker.skill(0).totalGained() == 50, "after the reset the skill tracks from the login value");
+        RspsXpTracker.reset(0);
+        RspsXpTracker.saveNow();
+        require(!RspsXpTracker.saveFile("someone").isFile(), "Reset everything leaves no save that could come back");
 
         System.out.println("RuneLitePluginsRegressionTest OK");
     }
