@@ -155,8 +155,12 @@ public final class TestHook {
                 // popup menu is outside the game canvas the hook clicks in).
                 final int skill = Integer.parseInt(rest.trim());
                 final Class<?> tracker = Class.forName("RspsXpTracker"); // default package: only by reflection from here
-                tracker.getDeclaredMethod("toggleCanvas", int.class).invoke(null, skill);
-                final boolean on = (Boolean) tracker.getDeclaredMethod("onCanvas", int.class).invoke(null, skill);
+                final java.lang.reflect.Method toggle = tracker.getDeclaredMethod("toggleCanvas", int.class);
+                final java.lang.reflect.Method onCanvas = tracker.getDeclaredMethod("onCanvas", int.class);
+                toggle.setAccessible(true); // package-private in the default package
+                onCanvas.setAccessible(true);
+                toggle.invoke(null, skill);
+                final boolean on = (Boolean) onCanvas.invoke(null, skill);
                 return "ok xpcanvas " + skill + " " + (on ? "on" : "off");
             }
             case "ping": {
