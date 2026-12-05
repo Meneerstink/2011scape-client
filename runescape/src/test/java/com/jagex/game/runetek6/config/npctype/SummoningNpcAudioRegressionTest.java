@@ -32,6 +32,14 @@ public final class SummoningNpcAudioRegressionTest {
             type.id = npcId;
             SummoningNpcAudioOverrides.apply(type);
 
+            if (SummoningNpcAudioOverrides.isSpawnCue(npcId)) {
+                // Owner B1/E18 (2026-10-02/03): a spawn cue (titans, Tz-Kih, ...) is never a footstep - these familiars keep the
+                // 667 cache's own (absent) movement sound and no other override field (NACHT-SUMMONING-NPC-AUDIO-REGRESSION 05-12).
+                if (type.walkSound != -1 || type.runSound != -1 || type.crawlSound != -1) {
+                    throw new AssertionError("Spawn cue installed as a movement sound for NPC " + npcId);
+                }
+                continue;
+            }
             if (type.walkSound == -1 || type.runSound == -1 || type.crawlSound == -1) {
                 throw new AssertionError("Incomplete movement sound fields for NPC " + npcId);
             }
