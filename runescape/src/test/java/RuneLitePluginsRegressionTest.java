@@ -29,6 +29,20 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsHudConfig.bool("menuentryswapper.swapBanker") && !RspsHudConfig.bool("menuentryswapper.swapBones"),
             "Menu Entry Swapper: Bank on, Bury off");
 
+        // RUNELITE-PLUGINS-12/06 Item Charges: on by default, potion doses off; the ItemWithCharge table matched on item names.
+        require(RspsHudConfig.enabled("itemcharges") && !RspsHudConfig.bool("itemcharges.showPotionDoseCount"), "Item Charges on, potion doses off");
+        int[] glory = RspsItemCharges.classify("Amulet of glory(4)", false);
+        require(glory[0] == RspsItemCharges.TELEPORT && glory[1] == 4, "glory(4) = 4 teleport charges");
+        int[] dueling = RspsItemCharges.classify("Ring of dueling (8)", false);
+        require(dueling[0] == RspsItemCharges.TELEPORT && dueling[1] == 8, "ring of dueling (8) with a space = 8 charges");
+        int[] potion = RspsItemCharges.classify("Super restore (3)", true);
+        require(potion[0] == RspsItemCharges.POTION && potion[1] == 3, "drinkable '(3)' = potion 3 doses");
+        require(RspsItemCharges.classify("Super restore (3)", false)[0] < 0, "not drinkable and unknown = no charges");
+        require(RspsItemCharges.classify("Abyssal whip", false)[0] < 0, "no '(n)' = no charges");
+        require(RspsItemCharges.classify("Waterskin(0)", false)[0] == RspsItemCharges.WATERSKIN, "waterskin(0) counts too");
+        require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
+            "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");
+
         // Menu Entry Swapper: the menu bottom (index 0) to top; the top entry is the left-click.
         RspsHudConfig.put("menuentryswapper.enabled", "true");
         List<MiniMenuEntryInner> banker = menu("Examine", "<col=ffff00>Banker", "Collect", "<col=ffff00>Banker",

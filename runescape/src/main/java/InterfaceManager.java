@@ -1107,6 +1107,9 @@ public final class InterfaceManager {
                                         }
                                     }
                                 }
+                                if (child.invObject != -1) {
+                                    RspsItemCharges.draw(child, offsetX, offsetY); // RUNELITE-PLUGINS-12/06: RuneLite Item Charges
+                                }
                             } else if (Component.redrawAll) {
                                 redraw(child);
                             }

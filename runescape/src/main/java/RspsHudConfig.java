@@ -104,6 +104,8 @@ final class RspsHudConfig {
         {"statusbars", "Status Bars", "Draws status bars next to players inventory showing current HP & Prayer and healing amounts"},
         // RUNELITE-PLUGINS-12/10: Matsyir's plugin-hub PvP Performance Tracker (no description in its @PluginDescriptor).
         {"pvpperformancetracker", "PvP Performance Tracker", "Tracks your PvP fights: off-pray hits, expected damage, damage dealt and more"},
+        // RUNELITE-PLUGINS-12/06: RuneLite ItemChargePlugin @PluginDescriptor (enabled by default).
+        {"itemcharges", "Item Charges", "Show number of item charges remaining"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();
@@ -701,6 +703,27 @@ final class RspsHudConfig {
         choice(s, "rightBarMode", "Right bar", "Configures the right status bar.", "PRAYER", RspsStatusBars.MODES, RspsStatusBars.MODE_NAMES, null);
         integer(s, "hideAfterCombatDelay", "Hide after combat delay", "Amount of ticks before hiding status bars after no longer in combat. 0 = always show status bars.", 0, Integer.MAX_VALUE, null);
         integer(s, "barWidth", "Bar width", "The width of the status bars in the modern resizeable layout.", 20, 3, 40, null);
+
+        // RUNELITE-PLUGINS-12/06: RuneLite ItemChargeConfig - only the charge types RspsItemCharges finds by item name; the
+        // charges RuneLite reads from chat messages and the notifications are not here yet.
+        String ic = RspsItemCharges.PLUGIN;
+        String charges = "Charge settings";
+        SECTION_DESCRIPTIONS.put(charges, "Configuration for which charges should be displayed.");
+        colour(ic, "veryLowWarningColor", "Very low warning", "The color of the overlay when charges are very low.", "ffff0000", null);
+        colour(ic, "lowWarningColor", "Low warning", "The color of the overlay when charges are low.", "ffffff00", null);
+        integer(ic, "veryLowWarning", "Very low warning", "The charge count for the very low warning color.", 1, Integer.MAX_VALUE, null);
+        integer(ic, "lowWarning", "Low warning", "The charge count for the low warning color.", 2, Integer.MAX_VALUE, null);
+        bool(ic, "showTeleportCharges", "Teleport charges", "Show teleport item charge counts.", true, charges);
+        bool(ic, "showImpCharges", "Imp-in-a-box charges", "Show imp-in-a-box item charges.", true, charges);
+        bool(ic, "showFungicideCharges", "Fungicide charges", "Show fungicide item charges.", true, charges);
+        bool(ic, "showWateringCanCharges", "Watering can charges", "Show watering can item charges.", true, charges);
+        bool(ic, "showWaterskinCharges", "Waterskin charges", "Show waterskin dose counts.", true, charges);
+        bool(ic, "showBellowCharges", "Bellows charges", "Show ogre bellows item charges.", true, charges);
+        bool(ic, "showBasketCharges", "Basket charges", "Show fruit basket item counts.", true, charges);
+        bool(ic, "showSackCharges", "Sack charges", "Show sack item counts.", true, charges);
+        bool(ic, "showAbyssalBraceletCharges", "Abyssal bracelet charges", "Show abyssal bracelet item charges.", true, charges);
+        bool(ic, "showPotionDoseCount", "Potion doses", "Show remaining potion doses.", false, charges);
+        bool(ic, "showGuthixRestDoses", "Guthix rest doses", "Show guthix rest doses.", true, charges);
     }
 
     static {
