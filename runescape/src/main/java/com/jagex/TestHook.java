@@ -172,6 +172,34 @@ public final class TestHook {
                 mouse(MouseEvent.MOUSE_CLICKED, x, y, button, 1);
                 return "ok";
             }
+            case "menufind": {
+                // 05-12: where the open menu line with <text> is drawn, in GAME coordinates (765x503 fixed surface) - NOT canvas
+                // coordinates: the fixed game sits offset in a bigger canvas, so lib/tl.py converts (game_xy) and clicks itself.
+                return (String) Class.forName("RspsMenuHook").getDeclaredMethod("find", String.class).invoke(null, rest);
+            }
+            case "menu": {
+                // NOTE 05-12: x,y below are game coordinates; this only hits when the game is drawn at canvas 0,0 (fixed, no
+                // margin). lib/tl.py uses 'menufind' + its own conversion instead.
+                // TESTHOOK-MENU-TEKST (nachtrun 05-12): 'menu <text>' = left-click the open right-click menu line containing <text>
+                // (RspsMenuHook works out where that line is drawn now), so a script picks 'Label' by name instead of a fixed pixel.
+                if (rest.trim().isEmpty()) {
+                    return "err menu <text>";
+                }
+                final String found = (String) Class.forName("RspsMenuHook").getDeclaredMethod("find", String.class).invoke(null, rest);
+                if (found.startsWith("err")) {
+                    return found;
+                }
+                final String[] f = found.split(" ", 3);
+                final int x = Integer.parseInt(f[0]);
+                final int y = Integer.parseInt(f[1]);
+                mouse(MouseEvent.MOUSE_MOVED, x, y, 0, 0);
+                Thread.sleep(40);
+                mouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, 1);
+                Thread.sleep(60);
+                mouse(MouseEvent.MOUSE_RELEASED, x, y, MouseEvent.BUTTON1, 1);
+                mouse(MouseEvent.MOUSE_CLICKED, x, y, MouseEvent.BUTTON1, 1);
+                return "ok menu '" + (f.length > 2 ? f[2] : "") + "' at " + x + "," + y;
+            }
             case "press":
                 mouse(MouseEvent.MOUSE_PRESSED, i(p, 0), i(p, 1), button(p, 2), 1);
                 return "ok";
