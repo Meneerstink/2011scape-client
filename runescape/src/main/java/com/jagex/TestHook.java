@@ -426,8 +426,11 @@ public final class TestHook {
                 return MouseEvent.BUTTON3;
             case "middle":
                 return MouseEvent.BUTTON2;
-            default:
+            case "left":
                 return MouseEvent.BUTTON1;
+            default:
+                // N620/06: a typo ('rigth') used to click left and answer ok - refuse it like an unknown key.
+                throw new IllegalArgumentException("unknown mouse button " + p[index] + " (left, right or middle)");
         }
     }
 
