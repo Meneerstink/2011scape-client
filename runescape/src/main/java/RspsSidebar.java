@@ -585,9 +585,30 @@ final class RspsSidebar extends JPanel {
 
     /** Own staff view, like Loot Tracker/Quest Helper. Only opening requests a server refresh. */
     private void leaveBots() {
+        RspsPhotoPanel.release(); // FOTOBOTS 13: leaving any view also leaves the Photo Studio panel
         if (botPanel == null) return;
         RspsBotPanel.release();
         botPanel = null;
+    }
+
+    /** FOTOBOTS 13: Photo Studio panel with real buttons (same frame as the staff bot panel). */
+    private void showPhoto() {
+        if (!RspsHud.photoStudioAvailable()) { showList(); return; }
+        leaveBots();
+        lootView = false;
+        questView = false;
+        xpView = false; pvpView = false;
+        plugin = "photostudio";
+        shownAccent = null;
+        refreshers.clear();
+        listRefreshers.clear();
+        content.removeAll();
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setBackground(ColorScheme.DARK_GRAY_COLOR);
+        wrap.add(new RspsPhotoPanel(this::showList), BorderLayout.NORTH);
+        content.add(scroll(wrap), BorderLayout.CENTER);
+        content.revalidate();
+        content.repaint();
     }
 
     private void showBots() {
@@ -819,10 +840,8 @@ final class RspsSidebar extends JPanel {
         if (photoStudioVisible && "photo studio fotobots".contains(query)) {
             JButton photoStudio = RspsScriptTools.button("Photo Studio");
             photoStudio.setName("photo-studio");
-            photoStudio.setToolTipText("Open the photo studio in the game");
-            photoStudio.addActionListener(event -> {
-                if (RspsHud.photoStudioAvailable()) RspsHud.command("hud photo");
-            });
+            photoStudio.setToolTipText("Open the Photo Studio panel");
+            photoStudio.addActionListener(event -> showPhoto());
             list.add(photoStudio);
             list.add(Box.createVerticalStrut(5));
         }
