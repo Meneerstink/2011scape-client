@@ -322,14 +322,8 @@ final class RspsHudConfig {
         }
         // v5 PK HUD (RspsPkHud): information only - it never clicks. The server switch allowCombatHints turns C/D/E off.
         String hud = "PK HUD";
-        bool(pk, "showStatusPanel", "Show PK HUD", "A panel in the game: your target (health, overhead prayer, weapon), your special energy, prayer and attack timer, the last script.", true, hud);
-        bool(pk, "hudHitWith", "'Hit with' hint", "Shows the attack styles your target does NOT protect against (his overhead prayer).", true, hud);
-        bool(pk, "hudWeapon", "Target weapon + style", "Shows the weapon your target holds and its style (staff = Magic, crossbow = Ranged, whip = Melee).", true, hud);
-        bool(pk, "hudSpecWarning", "Special weapon warning", "Warns when your target holds a special attack weapon such as dragon claws.", true, hud);
+        // DMM-HUD-OSRS/06 (owner 2026-12-05): the status panel and its row settings are gone; the prayer-tab outline stays.
         bool(pk, "hudPrayHighlight", "Highlight protect prayer", "Outlines the protect prayer against your target's weapon in your prayer tab. You click it yourself.", true, hud);
-        integer(pk, "hudLowHp", "Low HP warning (%)", "The panel turns red below this share of your hitpoints (0 = off). Also warns at low prayer points.", 50, 0, 99, hud);
-        bool(pk, "hudAttackTimer", "Attack timer", "Dots until your next attack: whip 4, staff 5, crossbow 6 ticks.", true, hud);
-        bool(pk, "hudTargetFrozen", "Target frozen timer", "How long your target stays frozen.", true, hud);
         bool(pk, "hudFightSummary", "Summary after a fight", "After a fight against a player: damage, hits into his protection, how well you prayed, your biggest mistake.", true, hud);
         // Hotkeys (v4 Hotkey Config).
         String hk = "Hotkeys";

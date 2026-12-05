@@ -280,15 +280,11 @@ final class RspsHud {
         }
         // v5: against a player the PK HUD already shows name + health, so Opponent Information keeps to npcs then.
         // N606: RuneLite OpponentInfoOverlay.hasHpHud - no Opponent Information for the npc the OSRS HP HUD shows.
-        if (RspsHudConfig.enabled("opponent") && !(RspsHudOpponent.playerIndex() >= 0 && RspsPkHud.showing())
-                && !RspsHudBossBar.shows(RspsHudOpponent.npcIndex())) {
+        if (RspsHudConfig.enabled("opponent") && !RspsHudBossBar.shows(RspsHudOpponent.npcIndex())) {
             int opponentHeight = RspsHudOpponent.height();
             stackY = panel(RspsHudOpponent.ID, RspsHudOpponent.width(), opponentHeight, x, y, width, height, stackY);
         }
-        // v4 Bruine Bonen Technologia: status panel (target, last script, special energy).
-        // v5: height() first - it builds this frame's PK HUD rows that width() measures.
-        int pkHudHeight = RspsScriptOverlay.height();
-        stackY = panel(RspsScriptOverlay.ID, RspsScriptOverlay.width(), pkHudHeight, x, y, width, height, stackY);
+        // DMM-HUD-OSRS/06 (owner 2026-12-05 'status paneel bruine bonen kan volledig verwijderd worden'): no Bruine Bonen status panel.
         int fightHeight = RspsPkHud.fightHeight();
         stackY = panel(RspsPkHud.FIGHT_ID, RspsPkHud.fightWidth(), fightHeight, x, y, width, height, stackY);
         RspsInfoBoxes.clear();

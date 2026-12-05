@@ -81,11 +81,6 @@ final class RspsPkHud {
         fight = null;
     }
 
-    /** v5: the PK HUD panel is drawn (Opponent Information then leaves player opponents to it). */
-    static boolean showing() {
-        return on() && RspsHudConfig.bool(P + "showStatusPanel");
-    }
-
     private static boolean on() {
         return RspsHudConfig.enabled(RspsPkHotkeys.ID);
     }
