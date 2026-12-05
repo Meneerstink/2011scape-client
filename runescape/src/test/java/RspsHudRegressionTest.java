@@ -42,6 +42,7 @@ public final class RspsHudRegressionTest {
         sections.put("layout", RspsHudRegressionTest::layout);
         sections.put("deadmanHudPerMode", RspsHudRegressionTest::deadmanHudPerMode);
         sections.put("deadmanHudClearOfChat", RspsHudRegressionTest::deadmanHudClearOfChat);
+        sections.put("deadmanHudOsrsSpot", RspsHudRegressionTest::deadmanHudOsrsSpot);
         sections.put("sidebar", RspsHudRegressionTest::sidebar);
         sections.put("crowdedGround", RspsHudRegressionTest::crowdedGround);
         sections.put("lootTracker", RspsHudRegressionTest::lootTracker);
@@ -593,6 +594,37 @@ public final class RspsHudRegressionTest {
      * bounds), and a block that fits stays exactly on its spot. A spot the player dragged onto the chatbox is kept, and
      * resizable / fullscreen keep their chatbox anchor.
      */
+    /** DMM-HUD-OSRS/04: OSRS pvp_icons_layout + toplevel 548:37 / 161:20 spots (cache 2686), per window mode and screen size. */
+    private static void deadmanHudOsrsSpot() {
+        int oldW = com.jagex.game.runetek6.client.GameShell.canvasWid;
+        int oldH = com.jagex.game.runetek6.client.GameShell.canvasHei;
+        try {
+            // Fixed 765x503: 3D view 548:10 = 4,4 512x334; block right 0, bottom 40; combat icon 25x25 right 15, bottom 13.
+            com.jagex.game.runetek6.client.GameShell.canvasWid = 765;
+            com.jagex.game.runetek6.client.GameShell.canvasHei = 503;
+            DeadmanSkullHud.viewX = 4; DeadmanSkullHud.viewY = 4; DeadmanSkullHud.viewWidth = 512; DeadmanSkullHud.viewHeight = 334;
+            int[] s = DeadmanSkullHud.defaultSpot(true, null, 78, 73);
+            check(s[0] == 438 && s[1] == 225, "OSRS fixed block 78x73 = 438,225: " + s[0] + "," + s[1]);
+            int[] m = DeadmanSkullHud.multiSpot(true, 25, 25);
+            check(m[0] == 476 && m[1] == 300, "OSRS fixed combat icon = 476,300: " + m[0] + "," + m[1]);
+            int[][] sizes = {{765, 503}, {1280, 720}, {1920, 1080}};
+            for (int[] size : sizes) {
+                com.jagex.game.runetek6.client.GameShell.canvasWid = size[0];
+                com.jagex.game.runetek6.client.GameShell.canvasHei = size[1];
+                DeadmanSkullHud.viewX = 0; DeadmanSkullHud.viewY = 0; DeadmanSkullHud.viewWidth = size[0]; DeadmanSkullHud.viewHeight = size[1];
+                s = DeadmanSkullHud.defaultSpot(false, null, 78, 84);
+                check(s[0] == size[0] - 29 - 78 && s[1] == 170, "OSRS resizable " + size[0] + "x" + size[1] + " block = right 29, top 170: " + s[0] + "," + s[1]);
+                m = DeadmanSkullHud.multiSpot(false, 25, 25);
+                check(m[0] == size[0] - 15 - 25 && m[1] == 170, "OSRS resizable combat icon = right 15, top 170: " + m[0] + "," + m[1]);
+            }
+        } finally {
+            com.jagex.game.runetek6.client.GameShell.canvasWid = oldW;
+            com.jagex.game.runetek6.client.GameShell.canvasHei = oldH;
+            DeadmanSkullHud.viewWidth = 0;
+            DeadmanSkullHud.viewHeight = 0;
+        }
+    }
+
     private static void deadmanHudClearOfChat() {
         File dir;
         try {

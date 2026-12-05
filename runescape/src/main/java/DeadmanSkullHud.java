@@ -77,6 +77,23 @@ final class DeadmanSkullHud {
 
     /** OSRS interface 90 component 44: the PvP block sits this many pixels above the bottom of the game area. */
     static final int OSRS_BOTTOM_GAP = 40;
+    /**
+     * DMM-HUD-OSRS/04 (owner 2026-12-05 'exact osrs kwa positie werking reset'): OSRS proc pvp_icons_layout puts the block at
+     * (right 29, top 170 - 0) of the whole screen when the top level has an enum_1135 entry (resizable classic 161 = 250, modern 164 =
+     * 215, cache 2686), else (right 0, bottom 40) of the 3D view (fixed 548:10). In resizable it hangs under the minimap and grows down.
+     */
+    static final int OSRS_RESIZABLE_RIGHT = 29;
+    static final int OSRS_RESIZABLE_TOP = 170;
+    /**
+     * The multi / single combat icon is NOT part of the OSRS block: toplevel 548:37 (fixed) = 25x25 at right 15, bottom 13 of the 3D
+     * view (under the block, in the corner), 161:20 (resizable) = right 15, top 170 of the screen (beside the block). RuneLite moves it
+     * as its own overlay (WidgetOverlay MULTICOMBAT_FIXED / MULTICOMBAT_RESIZABLE_CLASSIC).
+     */
+    static final int OSRS_MULTI_RIGHT = 15;
+    static final int OSRS_MULTI_BOTTOM = 13;
+    static final int OSRS_MULTI_TOP_RESIZABLE = 170;
+    static final String MULTI_LAYOUT_ID = "multicombat.osrs";
+    static final String MULTI_LAYOUT_ID_RESIZABLE = "multicombat.osrs.resizable";
     /** Room kept between the block and the side panel / chat. */
     static final int SIDE_MARGIN = 4;
     /** Resizable 746: the side-panel tab slots (bug reports: 746:90..108 hold the tab interfaces). */
@@ -201,10 +218,10 @@ final class DeadmanSkullHud {
     }
 
     /** The game view of the scene pass being drawn (width 0: none). */
-    private static int viewX;
-    private static int viewY;
-    private static int viewWidth;
-    private static int viewHeight;
+    static int viewX;
+    static int viewY;
+    static int viewWidth;
+    static int viewHeight;
 
     /**
      * N105: under the interfaces, a block placed (dragged) outside the game view would vanish behind the side panel or chat, so
@@ -357,12 +374,24 @@ final class DeadmanSkullHud {
         if (fixedMode) {
             return new int[] {right, bottom};
         }
-        if (side != null) {
-            // Left of the side panel, its bottom at most level with the panel's bottom (the tab stones below it reach further left).
-            right = Math.min(right, side.x - SIDE_MARGIN);
-            bottom = Math.min(bottom, side.y + side.height);
+        // DMM-HUD-OSRS/04: resizable / fullscreen = OSRS 161/164 spot under the minimap; the second value is the block's TOP here.
+        return new int[] {GameShell.canvasWid - OSRS_RESIZABLE_RIGHT, OSRS_RESIZABLE_TOP};
+    }
+
+    /** Top-left default of a block of {@code width x height}: fixed grows up from its bottom edge, resizable grows down from its top. */
+    static int[] defaultSpot(boolean fixedMode, Rectangle side, int width, int height) {
+        int[] corner = defaultCorner(fixedMode, side);
+        return new int[] {corner[0] - width, fixedMode ? corner[1] - height : corner[1]};
+    }
+
+    /** Top-left default of the multi / single combat icon (OSRS 548:37 fixed, 161:20 resizable). */
+    static int[] multiSpot(boolean fixedMode, int width, int height) {
+        if (fixedMode) {
+            int right = viewWidth > 0 ? viewX + viewWidth : GameShell.canvasWid;
+            int bottom = viewHeight > 0 ? viewY + viewHeight : GameShell.canvasHei;
+            return new int[] {right - OSRS_MULTI_RIGHT - width, bottom - OSRS_MULTI_BOTTOM - height};
         }
-        return new int[] {right, bottom};
+        return new int[] {GameShell.canvasWid - OSRS_MULTI_RIGHT - width, OSRS_MULTI_TOP_RESIZABLE};
     }
 
     /** N178: a block (default or Alt-dragged) never lies under the side panel or the chatbox - it is moved out, left / up. */
@@ -490,8 +519,8 @@ final class DeadmanSkullHud {
 
         // Movable with Alt + drag like the RSPS information panels (owner 2026-09-29); unmoved it stays exactly above the
         // chatbox. The block always reserves the combat-icon space on top, so it does not jump when the zone changes.
-        Sprite multiIcon = DeadmanIcons.multi();
-        int swordsReserve = multiIcon == null ? 0 : MULTI_GAP + multiIcon.getHeight();
+        // DMM-HUD-OSRS/04: the combat icon is its own overlay at the OSRS spot (see multiSpot), so the block reserves nothing for it.
+        int swordsReserve = 0;
         int exclamationWidth = exclamation == null ? 0 : exclamation.getWidth();
         int blockWidth = Math.max(MIN_BLOCK_WIDTH, Math.max(iconWidth + 2 * exclamationWidth, Math.max(textWidth(label), textWidth(bracket))));
         if (grace.length() > 0) {
@@ -508,9 +537,9 @@ final class DeadmanSkullHud {
         // fullscreen: left of the side panel (OSRS 161:97), never under it, the tab stones or the chat (N178).
         int blockHeight = swordsReserve + totalHeight;
         Rectangle side = fixedMode ? null : sidePanelBounds();
-        int[] corner = defaultCorner(fixedMode, side);
-        int defaultX = corner[0] - blockWidth;
-        int defaultY = corner[1] - blockHeight;
+        int[] spot = defaultSpot(fixedMode, side, blockWidth, blockHeight);
+        int defaultX = spot[0];
+        int defaultY = spot[1];
         int[] at = placeBlock(fixedMode, defaultX, defaultY, blockWidth, blockHeight, chat,
             GameShell.canvasWid, GameShell.canvasHei);
         clampIntoView(at, blockWidth, blockHeight);
@@ -538,13 +567,16 @@ final class DeadmanSkullHud {
             font.renderCentre(bracket, cx, baseline + LINE_HEIGHT, protection ? TEXT_WHITE : TEXT_ORANGE, TEXT_SHADOW);
         }
 
-        // Multi (crossed swords) or single (crossed swords under the "no" circle) combat icon,
-        // centred above the zone icon; the HUD block itself is not moved by it.
+        // Multi (crossed swords) or single (crossed swords under the "no" circle) combat icon: its own Alt-movable overlay at the
+        // OSRS spot (DMM-HUD-OSRS/04), independent of the block like RuneLite's MULTICOMBAT widget overlays.
         if (swords != null) {
-            int swordsY = y - MULTI_GAP - swords.getHeight();
-            if (swordsY >= 0) {
-                swords.render(cx - swords.getWidth() / 2, swordsY);
-            }
+            int sw = swords.getWidth();
+            int sh = swords.getHeight();
+            int[] ms = multiSpot(fixedMode, sw, sh);
+            String multiId = fixedMode ? MULTI_LAYOUT_ID : MULTI_LAYOUT_ID_RESIZABLE;
+            int[] mat = RspsOverlayLayout.place(multiId, ms[0], ms[1], sw, sh, 0, 0, GameShell.canvasWid, GameShell.canvasHei);
+            swords.render(mat[0], mat[1]);
+            RspsOverlayLayout.decorate(multiId);
         }
 
         // Timer row.

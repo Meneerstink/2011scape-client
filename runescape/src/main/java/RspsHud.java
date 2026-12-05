@@ -308,12 +308,9 @@ final class RspsHud {
         }
         RspsBossTimers.addInfoboxes(); // RUNELITE-PLUGINS-12/07: its own plugin switch inside
         if (RspsInfoBoxes.count() > 0) {
-            int[] hud = DeadmanSkullHud.recentBlock();
-            if (hud != null) {
-                infoboxesBesideHud(hud, x, y, width, height);
-            } else {
-                panel(RspsInfoBoxes.ID, RspsInfoBoxes.width(), RspsInfoBoxes.height(), x, y, width, height, stackY);
-            }
+            // DMM-HUD-OSRS/04 (owner 2026-12-05 'exact osrs'): RuneLite InfoBoxOverlay = TOP_LEFT in the stack, also with the Deadman
+            // HUD on screen (replaces N105 'beside the DMM-HUD').
+            panel(RspsInfoBoxes.ID, RspsInfoBoxes.width(), RspsInfoBoxes.height(), x, y, width, height, stackY);
             RspsInfoBoxes.drawTooltip(x, y, width, height);
         }
         // RUNELITE-PLUGINS-12/10: PvP Performance Tracker fight overlay, OverlayPosition.BOTTOM_RIGHT (Alt-drag moves it).
@@ -333,25 +330,6 @@ final class RspsHud {
         if (RspsDev.placing) {
             RspsDev.drawOverlay(x, y, width, height);
         }
-    }
-
-    /** N105 layout ids of the infobox row beside the Deadman HUD (new ids: an old saved mid-screen "infoboxes" spot is not used). */
-    static final String INFOBOXES_BESIDE_HUD = "infoboxes.dmm";
-
-    /**
-     * N105 (owner 2026-10-17: the floating timer box "netjes naast de DMM-HUD"): while the Deadman HUD is shown, the infobox row
-     * defaults to beside the HUD block, level with its icon row - on its right when that fits in the view, else on its left - so
-     * it follows a dragged HUD; Alt + drag / Alt + right-click reset keep working per window mode.
-     */
-    private static void infoboxesBesideHud(int[] hud, int viewX, int viewY, int viewWidth, int viewHeight) {
-        int boxWidth = RspsInfoBoxes.width();
-        int boxHeight = RspsInfoBoxes.height();
-        int right = hud[0] + hud[2] + PANEL_GAP;
-        int defaultX = right + boxWidth <= viewX + viewWidth ? right : hud[0] - PANEL_GAP - boxWidth;
-        String id = InterfaceManager.getWindowMode() == com.jagex.core.constants.WindowMode.FIXED ? INFOBOXES_BESIDE_HUD : INFOBOXES_BESIDE_HUD + ".resizable";
-        int[] at = RspsOverlayLayout.place(id, defaultX, hud[4], boxWidth, boxHeight, viewX, viewY, viewWidth, viewHeight);
-        RspsInfoBoxes.draw(at[0], at[1]);
-        RspsOverlayLayout.decorate(id);
     }
 
     /** RuneLite InterfaceID ToaHud.CONTENT 0x01e1_0003 (481:3) and ToaLobby.CONTENT 0x0305_0002 (773:2) as our imported groups. */

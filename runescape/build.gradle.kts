@@ -47,7 +47,7 @@ val deadmanHudRegression by tasks.registering(JavaExec::class) {
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("RspsHudRegressionTest")
-    args("deadmanHudPerMode", "deadmanHudClearOfChat")
+    args("deadmanHudPerMode", "deadmanHudClearOfChat", "deadmanHudOsrsSpot")
     jvmArgs("-Djava.awt.headless=true")
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
