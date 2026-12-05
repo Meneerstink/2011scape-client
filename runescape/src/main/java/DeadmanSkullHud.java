@@ -92,6 +92,15 @@ final class DeadmanSkullHud {
     static final int OSRS_MULTI_RIGHT = 15;
     static final int OSRS_MULTI_BOTTOM = 13;
     static final int OSRS_MULTI_TOP_RESIZABLE = 170;
+    /** OSRS toplevel GRAVESTONE: 548:40 (fixed, in the 3D view) and 161:21 (resizable), cache 2686. */
+    static final int GRAVE_W = 30;
+    static final int GRAVE_H = 25;
+    static final int OSRS_GRAVE_RIGHT = 13;
+    static final int OSRS_GRAVE_BOTTOM = -2;
+    static final int OSRS_GRAVE_RIGHT_RESIZABLE = 76;
+    static final int OSRS_GRAVE_TOP_RESIZABLE = 178;
+    static final String GRAVE_LAYOUT_ID = "gravestone.osrs";
+    static final String GRAVE_LAYOUT_ID_RESIZABLE = "gravestone.osrs.resizable";
     static final String MULTI_LAYOUT_ID = "multicombat.osrs";
     static final String MULTI_LAYOUT_ID_RESIZABLE = "multicombat.osrs.resizable";
     /** Room kept between the block and the side panel / chat. */
@@ -384,6 +393,16 @@ final class DeadmanSkullHud {
         return new int[] {corner[0] - width, fixedMode ? corner[1] - height : corner[1]};
     }
 
+    /** Top-left default of the 30x25 gravestone box (OSRS 548:40 fixed, 161:21 resizable). */
+    static int[] graveSpot(boolean fixedMode) {
+        if (fixedMode) {
+            int right = viewWidth > 0 ? viewX + viewWidth : GameShell.canvasWid;
+            int bottom = viewHeight > 0 ? viewY + viewHeight : GameShell.canvasHei;
+            return new int[] {right - OSRS_GRAVE_RIGHT - GRAVE_W, bottom - OSRS_GRAVE_BOTTOM - GRAVE_H};
+        }
+        return new int[] {GameShell.canvasWid - OSRS_GRAVE_RIGHT_RESIZABLE - GRAVE_W, OSRS_GRAVE_TOP_RESIZABLE};
+    }
+
     /** Top-left default of the multi / single combat icon (OSRS 548:37 fixed, 161:20 resizable). */
     static int[] multiSpot(boolean fixedMode, int width, int height) {
         if (fixedMode) {
@@ -480,11 +499,10 @@ final class DeadmanSkullHud {
         boolean guarded = label.equalsIgnoreCase("Guarded") || (protection && guardedFlag(zoneText));
 
         Sprite icon = stateIcon(guarded);
-        // Reference screenshots: the exclamation mark belongs to the dangerous states only.
-        Sprite exclamation = guarded || protection ? null : DeadmanIcons.exclamation();
-        // Owner 2026-09-18: the multi / single combat icon sits ON TOP of the HUD block, only in a
-        // dangerous zone, and never changes the HUD's own layout ("this is perfect").
-        Sprite swords = guarded || protection ? null : (multi(zoneText) ? DeadmanIcons.multi() : DeadmanIcons.single());
+        // DMM-HUD-OSRS/03 (owner 2026-12-05 'exact osrs'): OSRS Armageddon (video 1cCnKkMGLPc 5:00, 21:40, 28:00) has no red '!'
+        // beside the skull and only the plain multiway icon in multi (nothing in single); replaces owner 2026-09-18 'perfect'.
+        Sprite exclamation = null;
+        Sprite swords = guarded || protection || !multi(zoneText) ? null : DeadmanIcons.multi();
         Sprite skull = time.length() == 0 ? null : ownSkull();
 
         int iconWidth = icon == null ? 0 : icon.getWidth();
@@ -498,7 +516,8 @@ final class DeadmanSkullHud {
         int emblemHeight = tier == 0 ? 0 : emblemRowHeight();
         Sprite grave = graveTime.length() == 0 ? null : DeadmanIcons.grave();
         int graveIconHeight = grave == null ? 0 : grave.getHeight();
-        int graveHeight = graveTime.length() == 0 ? 0 : graveRowHeight(graveIconHeight);
+        // DMM-HUD-OSRS/05: the gravestone timer is its own OSRS widget (toplevel GRAVESTONE), not a row of the block.
+        int graveHeight = 0;
         int totalHeight = zoneHeight + timerHeight + graceHeight + emblemHeight + graveHeight;
 
         int cx;
@@ -619,19 +638,20 @@ final class DeadmanSkullHud {
             small.renderCentre(value, cx, rowY + rowHeight + SMALL_FONT_HEIGHT - 1, TEXT_GREY, TEXT_SHADOW);
         }
 
-        // Gravestone row: [grave icon] m:ss, the OSRS gravestone timer (gravestone_hud_init / gravestone_hud_write).
+        // DMM-HUD-OSRS/05 (owner 2026-12-05 'grafsteenplek fix je ook'): OSRS gravestone HUD = the toplevel GRAVESTONE box itself,
+        // 30x25 (548:40 fixed: right 13, bottom -2 of the 3D view; 161:21 resizable: right 76, top 178 of the screen); proc
+        // gravestone_hud_init: grave icon 13x13 centred at the top (y 1), p11 text centred at the bottom, shadowed, flashing colour.
         if (graveTime.length() > 0) {
-            int rowY = y + zoneHeight + timerHeight + graceHeight + emblemHeight + TIMER_GAP;
-            int rowHeight = Math.max(graveIconHeight, FONT_HEIGHT);
-            int iconW = grave == null ? 0 : grave.getWidth();
-            int timeWidth = textWidth(graveTime);
-            int rowWidth = iconW + (iconW > 0 ? ICON_GAP : 0) + timeWidth;
-            int rowX = cx - rowWidth / 2;
+            int[] gs = graveSpot(fixedMode);
+            String graveId = fixedMode ? GRAVE_LAYOUT_ID : GRAVE_LAYOUT_ID_RESIZABLE;
+            int[] gat = RspsOverlayLayout.place(graveId, gs[0], gs[1], GRAVE_W, GRAVE_H, 0, 0, GameShell.canvasWid, GameShell.canvasHei);
+            int gcx = gat[0] + GRAVE_W / 2;
             if (grave != null) {
-                grave.render(rowX, rowY + (rowHeight - graveIconHeight) / 2);
+                grave.render(gcx - grave.getWidth() / 2, gat[1] + 1);
             }
-            int textX = rowX + iconW + (iconW > 0 ? ICON_GAP : 0);
-            font.renderCentre(graveTime, textX + timeWidth / 2, rowY + (rowHeight + FONT_HEIGHT) / 2 - 1, graveColour(), TEXT_SHADOW);
+            Font small = Fonts.p11 != null ? Fonts.p11 : font;
+            small.renderCentre(graveTime, gcx, gat[1] + GRAVE_H - 2, graveColour(), TEXT_SHADOW);
+            RspsOverlayLayout.decorate(graveId);
         }
         RspsOverlayLayout.decorate(layoutId);
         return new int[] {at[0], at[1], blockWidth, swordsReserve + totalHeight};

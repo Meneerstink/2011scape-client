@@ -607,6 +607,8 @@ public final class RspsHudRegressionTest {
             check(s[0] == 438 && s[1] == 225, "OSRS fixed block 78x73 = 438,225: " + s[0] + "," + s[1]);
             int[] m = DeadmanSkullHud.multiSpot(true, 25, 25);
             check(m[0] == 476 && m[1] == 300, "OSRS fixed combat icon = 476,300: " + m[0] + "," + m[1]);
+            int[] g = DeadmanSkullHud.graveSpot(true);
+            check(g[0] == 473 && g[1] == 315, "OSRS fixed gravestone 548:40 = 473,315: " + g[0] + "," + g[1]);
             int[][] sizes = {{765, 503}, {1280, 720}, {1920, 1080}};
             for (int[] size : sizes) {
                 com.jagex.game.runetek6.client.GameShell.canvasWid = size[0];
@@ -616,6 +618,8 @@ public final class RspsHudRegressionTest {
                 check(s[0] == size[0] - 29 - 78 && s[1] == 170, "OSRS resizable " + size[0] + "x" + size[1] + " block = right 29, top 170: " + s[0] + "," + s[1]);
                 m = DeadmanSkullHud.multiSpot(false, 25, 25);
                 check(m[0] == size[0] - 15 - 25 && m[1] == 170, "OSRS resizable combat icon = right 15, top 170: " + m[0] + "," + m[1]);
+                g = DeadmanSkullHud.graveSpot(false);
+                check(g[0] == size[0] - 76 - 30 && g[1] == 178, "OSRS resizable gravestone 161:21 = right 76, top 178: " + g[0] + "," + g[1]);
             }
         } finally {
             com.jagex.game.runetek6.client.GameShell.canvasWid = oldW;
