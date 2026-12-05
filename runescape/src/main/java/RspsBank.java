@@ -243,6 +243,19 @@ public final class RspsBank {
         c.iload(3).i(4).op(DIVIDE).i(32).iload(2).op(ADD).op(MULTIPLY);
         c.i(0).i(0).op(CC_IF_SETPOSITION);
 
+        // SPELER-20261205-2 (OSRS Update:Eating in the Bank, jan 2020): ops 7/8 = the item's own "Eat"/"Drink" (iop1) and
+        // "Wear"/"Wield" (iop2), empty for anything else. String locals 0/1, int local 5 = the object (-1 = empty slot).
+        c.s("").op(POP_STRING_LOCAL, 0);
+        c.s("").op(POP_STRING_LOCAL, 1);
+        c.i(INV_INVENTORY).iload(3).op(INV_GETOBJ).op(POP_INT_LOCAL, 5);
+        c.iload(5).i(-1);
+        int emptySlot = c.branch(BRANCH_EQUALS);
+        c.iload(5).i(1).op(OC_IOP).op(POP_STRING_LOCAL, 0);
+        keepIf(c, 0, "Eat", "Drink");
+        c.iload(5).i(2).op(OC_IOP).op(POP_STRING_LOCAL, 1);
+        keepIf(c, 1, "Wear", "Wield");
+        c.land(emptySlot);
+
         c.i(INV_INVENTORY).iload(3).iload(0).iload(3).i(1).i(-1);
         c.s("Deposit-");
         pushQuantity(c, mode);
@@ -252,14 +265,25 @@ public final class RspsBank {
         c.s(mode == MODE_TEN ? "" : "Deposit-10");
         c.s("Deposit-X");
         c.s(mode == MODE_ALL ? "" : "Deposit-All");
-        c.s("").s("").s("");
+        c.sload(0).sload(1).s("");
         c.op(GOSUB_WITH_PARAMS, SCRIPT_INVENTORY_ITEM);
 
         c.iload(3).i(1).op(ADD).op(POP_INT_LOCAL, 3);
         c.jumpTo(top);
         c.land(end);
         c.op(RETURN);
-        return c.build(BANK_SIDE_INVENTORY, 5, 0, 1, 0);
+        return c.build(BANK_SIDE_INVENTORY, 6, 2, 1, 0);
+    }
+
+    /** String local [local] stays only when it is [a] or [b] (COMPARE = 0), else it becomes "". */
+    private static void keepIf(Asm c, int local, String a, String b) {
+        c.sload(local).s(a).op(COMPARE).i(0);
+        int keepA = c.branch(BRANCH_EQUALS);
+        c.sload(local).s(b).op(COMPARE).i(0);
+        int keepB = c.branch(BRANCH_EQUALS);
+        c.s("").op(POP_STRING_LOCAL, local);
+        c.land(keepA);
+        c.land(keepB);
     }
 
     /**
