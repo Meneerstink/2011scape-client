@@ -33,6 +33,8 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsHudConfig.enabled("itemcharges") && !RspsHudConfig.bool("itemcharges.showPotionDoseCount"), "Item Charges on, potion doses off");
         int[] glory = RspsItemCharges.classify("Amulet of glory(4)", false);
         require(glory[0] == RspsItemCharges.TELEPORT && glory[1] == 4, "glory(4) = 4 teleport charges");
+        // rb 05-12: the 667 cache spells it "Ring of duelling(8)" (item 2552) - no number on the photo before the alias.
+        require(RspsItemCharges.classify("Ring of duelling(8)", false)[1] == 8, "667 spelling duelling");
         int[] dueling = RspsItemCharges.classify("Ring of dueling (8)", false);
         require(dueling[0] == RspsItemCharges.TELEPORT && dueling[1] == 8, "ring of dueling (8) with a space = 8 charges");
         int[] potion = RspsItemCharges.classify("Super restore (3)", true);

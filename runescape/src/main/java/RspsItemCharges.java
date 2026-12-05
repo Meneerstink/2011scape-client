@@ -38,7 +38,7 @@ public final class RspsItemCharges {
     /** Base names (lower case) of ItemWithCharge entries per type; POTION = any other "(1)".."(4)" item with a Drink option. */
     private static final String[][] NAMES = {
         {"amulet of glory", "amulet of eternal glory", "burning amulet", "combat bracelet", "skills necklace", "enchanted lyre",
-            "teleport crystal", "digsite pendant", "games necklace", "necklace of passage", "ring of dueling", "ring of returning",
+            "teleport crystal", "digsite pendant", "games necklace", "necklace of passage", "ring of dueling", "ring of duelling", "ring of returning",
             "ring of wealth", "slayer ring"},
         {"imp-in-a-box"},
         {"fungicide spray"},
