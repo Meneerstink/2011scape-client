@@ -447,6 +447,40 @@ public final class InterfaceManager {
         RspsMinimapZoom.hovered = false;
         mouseWheelOverScene = false;
         mouseWheelClaimedByInterface = false;
+        wheelFallback = null;
+        wheelHookFired = false;
+    }
+
+    /**
+     * MUISWIEL-SCROLL (05-12): the deepest hovered layer that scrolls (scrollHeight > height) but has no onScrollWheel hook. A 667
+     * window gets its wheel hook from scrollbar script 30 -> 31 (IF_SETONSCROLLWHEEL script 36); windows ported from OSRS without
+     * that script (Nigel's Reward Store 1205, ...) only scrolled with the arrows. OSRS scrolls every such list with the wheel.
+     */
+    private static Component wheelFallback = null;
+
+    /** An onScrollWheel hook ran this frame: the window scrolls itself, the fallback stays out. */
+    private static boolean wheelHookFired = false;
+
+    /** Pixels per wheel notch for the fallback (OSRS scrollbar_vertical wheel step). */
+    private static final int WHEEL_STEP = 30;
+
+    /** Scrolls the hook-less layer under the mouse; true when the wheel was used for it. Called once per logic frame. */
+    public static boolean applyWheelFallback(int rotation) {
+        Component layer = wheelFallback;
+        wheelFallback = null;
+        if (rotation == 0 || layer == null || wheelHookFired) {
+            return false;
+        }
+        int max = layer.scrollHeight - layer.height;
+        int next = Math.max(0, Math.min(max, layer.scrollY + rotation * WHEEL_STEP));
+        if (next != layer.scrollY) {
+            layer.scrollY = next;
+            redraw(layer);
+            if (layer.id == -1) {
+                com.jagex.game.DelayedStateChange.interfaceResetScrollPosition(layer.slot);
+            }
+        }
+        return true;
     }
 
     public static boolean hasModalSubInterface() {
@@ -1668,7 +1702,14 @@ public final class InterfaceManager {
                     if (component.clientcode == ComponentClientCode.SCENE) {
                         mouseWheelOverScene = true;
                         mouseWheelClaimedByInterface = false; // Scene covers earlier background layers.
+                        wheelFallback = null;
                         } else if (component.onScrollWheel != null || component.noClickThrough || component.type == Component.TYPE_INVENTORY || component.clientcode != 0) {
+                            mouseWheelClaimedByInterface = true;
+                        }
+                        // MUISWIEL-SCROLL: a scrolling layer without its own wheel hook (see applyWheelFallback).
+                        if (component.type == Component.TYPE_LAYER && component.onScrollWheel == null
+                            && component.scrollHeight > component.height && component.clientcode == 0) {
+                            wheelFallback = component;
                             mouseWheelClaimedByInterface = true;
                         }
                     }
@@ -1778,6 +1819,7 @@ public final class InterfaceManager {
                     if (component.hasHook || component.clientcode != 0) {
                         if (hovered && Static611.mouseWheelRotation != 0 && component.onScrollWheel != null) {
                             mouseWheelClaimedByInterface = true;
+                            wheelHookFired = true;
                             @Pc(877) HookRequest hook = new HookRequest();
                             hook.mouseEvent = true;
                             hook.source = component;

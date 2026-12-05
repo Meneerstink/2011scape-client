@@ -639,6 +639,10 @@ public final class MainLogicManager {
         if (RspsMinimapZoom.wheel(Static611.mouseWheelRotation)) {
             Static611.mouseWheelRotation = 0;
         }
+        // MUISWIEL-SCROLL (05-12): the wheel over a window list without its own wheel script scrolls that list (OSRS).
+        if (InterfaceManager.applyWheelFallback(Static611.mouseWheelRotation)) {
+            Static611.mouseWheelRotation = 0;
+        }
         if (Static611.mouseWheelRotation != 0) {
             // K-05: same admin threshold as the Ctrl+Shift+wheel plane teleport below, so a moderator just zooms.
             boolean staffPlaneShortcut = Client.staffModLevel >= ClientConfig.TELEPORT_MIN_STAFF_LEVEL
