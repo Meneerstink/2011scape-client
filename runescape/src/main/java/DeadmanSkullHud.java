@@ -260,7 +260,7 @@ final class DeadmanSkullHud {
     /** True in a PvP area: the HUD names a Deadman / Wilderness zone (anything but "Guarded"); false before the first state. */
     static boolean inPvpArea() {
         String l = label(zoneState);
-        return l.length() > 0 && !l.equalsIgnoreCase("Guarded");
+        return l.length() > 0 && !l.equalsIgnoreCase("Guarded") && !guardedFlag(zoneState);
     }
 
     private static String label(String zoneText) {
@@ -282,6 +282,13 @@ final class DeadmanSkullHud {
         int separator = zoneText.indexOf('|');
         int second = separator < 0 ? -1 : zoneText.indexOf('|', separator + 1);
         return second >= 0 && zoneText.substring(second + 1).trim().equals("M");
+    }
+
+    /** Third field "G" (DMM-HUD-OSRS/02): a protected player stands in a guarded area - "Protection" under the crossed-out skull. */
+    private static boolean guardedFlag(String zoneText) {
+        int separator = zoneText.indexOf('|');
+        int second = separator < 0 ? -1 : zoneText.indexOf('|', separator + 1);
+        return second >= 0 && zoneText.substring(second + 1).trim().equals("G");
     }
 
     private static int lastChatX = Integer.MIN_VALUE;
@@ -437,10 +444,11 @@ final class DeadmanSkullHud {
             flashUntil = System.currentTimeMillis() + FLASH_MS;
         }
         lastTier = tier;
-        boolean guarded = label.equalsIgnoreCase("Guarded");
-        // DMM-HUD-OSRS (owner 04-12, OSRS video B0aty 1cCnKkMGLPc): a new player's protection outside a guarded area is the plain
-        // skull, orange "Protection" and the white minutes left ("56min") on the second line - no "!" and no combat icon.
+        // DMM-HUD-OSRS (owner 04-12, OSRS video B0aty 1cCnKkMGLPc): a new player's protection is orange "Protection" and the white
+        // minutes left ("56min") on the second line - no "!" and no combat icon. DMM-HUD-OSRS/02 (05-12, same video 3:20 and
+        // 8:00-9:40): inside a guarded area the box keeps "Protection" with the crossed-out skull (third field "G").
         boolean protection = label.equalsIgnoreCase("Protection");
+        boolean guarded = label.equalsIgnoreCase("Guarded") || (protection && guardedFlag(zoneText));
 
         Sprite icon = stateIcon(guarded);
         // Reference screenshots: the exclamation mark belongs to the dangerous states only.
