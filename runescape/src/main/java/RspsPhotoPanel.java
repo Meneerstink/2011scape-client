@@ -10,6 +10,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
@@ -40,7 +41,6 @@ final class RspsPhotoPanel {
     private static final String[] KEY_LABELS = {"Keys: 0", "Keys: 1", "Keys: 2", "Keys: 3", "Keys: 4", "Keys: 5"};
     private static final int SAVE_SLOTS = 5;
     private static final Color ORANGE = new Color(255, 152, 31);
-    private static final Color YELLOW = new Color(255, 200, 0);
     private static final Color GREEN = new Color(110, 220, 110);
     private static final Color RED = new Color(255, 110, 110);
     private static final int ROW = 30;
@@ -78,8 +78,13 @@ final class RspsPhotoPanel {
     private static volatile boolean despawnOnDeath = true;
     private static volatile boolean dirty;
     private static JFrame frame;   // EDT only
-    private static JPanel cards;
-    private static JLabel title;
+    private static JList<Row> bots;
+    private static List<Row> listedBots;
+    private static boolean updatingBots;
+    private static BotDetails details;
+    private static JScrollPane detailScroll;
+    private static JLabel botCount;
+    private static JLabel selectedTitle;
     private static JCheckBox deaths;
 
     /** Game thread: `photoroster|<1|0>` starts a new list (1 = a bot that dies leaves the scene). */
@@ -196,62 +201,63 @@ final class RspsPhotoPanel {
         root.setBackground(ColorScheme.DARK_GRAY_COLOR);
         root.setBorder(new EmptyBorder(10, 10, 10, 10));
 
-        title = new JLabel("Photo Studio");
+        JLabel title = new JLabel("Photo Studio");
         title.setFont(FontManager.getRunescapeBoldFont().deriveFont(18f));
         title.setForeground(ORANGE);
         JCheckBox onTop = check("Keep on top");
+        onTop.setToolTipText("Keep the Photo Studio visible above the game window");
         onTop.addActionListener(e -> frame.setAlwaysOnTop(onTop.isSelected()));
         JPanel head = new JPanel(new BorderLayout());
         head.setBackground(ColorScheme.DARK_GRAY_COLOR);
         head.add(title, BorderLayout.WEST);
         head.add(onTop, BorderLayout.EAST);
 
-        JPanel scene = new JPanel(new GridLayout(3, 5, 6, 6));
-        scene.setBackground(ColorScheme.DARK_GRAY_COLOR);
-        scene.add(button("Spawn 1", "Spawn one photo bot next to you", () -> send("spawn 1")));
-        scene.add(button("Spawn all 7", "Fill the scene up to seven bots", () -> send("spawn 7")));
-        scene.add(button("Place all", "Click a tile in the game for each bot, one after the other", () -> send("placeall")));
-        scene.add(button("Bring here", "Put every bot around you", () -> send("bring")));
-        scene.add(button("Refresh", "Update HP, gear and everything else", () -> send("roster")));
-
-        scene.add(button("All face me", "Every bot stops and looks at you", () -> send("faceall")));
-        scene.add(button("Stop all fights", "Every bot stops fighting", () -> send("stopall")));
-        scene.add(button("Fight to death", "No bot eats any more: fights end with a death", () -> send("eatall 0")));
-        scene.add(button("Eat at half HP", "Every bot eats a shark below half its Hitpoints again", () -> send("eatall -1")));
         JButton clear = button("Remove all", "Remove every photo bot", () -> {
             int ok = JOptionPane.showConfirmDialog(frame, "Remove all photo bots?", "Photo Studio", JOptionPane.YES_NO_OPTION);
             if (ok == JOptionPane.YES_OPTION) send("clear");
         });
         clear.setForeground(RED);
-        scene.add(clear);
-
-        scene.add(button("All god mode", "No bot takes damage", () -> send("godall on")));
-        scene.add(button("All lose HP", "Every bot takes real damage again", () -> send("godall off")));
         deaths = check("Dead bots disappear");
         deaths.setToolTipText("On: a bot that dies plays its death animation and leaves. Off: it stands up again with full HP.");
         deaths.setSelected(despawnOnDeath);
         deaths.addActionListener(e -> send("deaths " + (deaths.isSelected() ? "on" : "off")));
-        scene.add(deaths);
-        scene.add(button("Save scene...", "Save every bot: gear, overhead, skull, keys, follower, place", () -> pickSlot("save")));
-        scene.add(button("Load scene...", "Replace the bots by a saved scene (places are around you)", () -> pickSlot("load")));
 
-        JPanel top = new JPanel(new BorderLayout(0, 8));
-        top.setBackground(ColorScheme.DARK_GRAY_COLOR);
-        top.add(head, BorderLayout.NORTH);
-        top.add(scene, BorderLayout.CENTER);
+        JPanel top = new JPanel();
+        top.setOpaque(false);
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        head.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(head);
+        top.add(section("All bots"));
+        top.add(grid(4,
+            button("Place all", "Click a tile in the game for each bot, one after the other", () -> send("placeall")),
+            button("Bring here", "Put every bot around you", () -> send("bring")),
+            button("All face me", "Every bot stops and looks at you", () -> send("faceall")),
+            button("Stop all fights", "Every bot stops fighting", () -> send("stopall")),
+            button("Fight to death", "No bot eats any more: fights end with a death", () -> send("eatall 0")),
+            button("Eat at half HP", "Every bot eats a shark below half its Hitpoints again", () -> send("eatall -1")),
+            button("All god mode", "No bot takes damage", () -> send("godall on")),
+            button("All lose HP", "Every bot takes real damage again", () -> send("godall off")),
+            deaths, clear));
+        top.add(section("Scenes"));
+        top.add(grid(2,
+            button("Save scene...", "Save every bot: gear, overhead, skull, keys, follower, place", () -> pickSlot("save")),
+            button("Load scene...", "Replace the bots by a saved scene (places are around you)", () -> pickSlot("load"))));
 
-        cards = new JPanel(new GridLayout(0, 2, 8, 8));
-        cards.setBackground(ColorScheme.DARK_GRAY_COLOR);
-        JPanel cardsWrap = new JPanel(new BorderLayout());
-        cardsWrap.setBackground(ColorScheme.DARK_GRAY_COLOR);
-        cardsWrap.add(cards, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(cardsWrap);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(24);
-        scroll.getViewport().setBackground(ColorScheme.DARK_GRAY_COLOR);
+        details = new BotDetails();
+        detailScroll = scroll(details);
+        JPanel selected = new JPanel(new BorderLayout(0, 4));
+        selected.setOpaque(false);
+        selectedTitle = section("Selected bot");
+        selected.add(selectedTitle, BorderLayout.NORTH);
+        selected.add(detailScroll, BorderLayout.CENTER);
+
+        JPanel workspace = new JPanel(new BorderLayout(10, 0));
+        workspace.setOpaque(false);
+        workspace.add(botPicker(), BorderLayout.WEST);
+        workspace.add(selected, BorderLayout.CENTER);
 
         root.add(top, BorderLayout.NORTH);
-        root.add(scroll, BorderLayout.CENTER);
+        root.add(workspace, BorderLayout.CENTER);
         frame.setContentPane(root);
         frame.setSize(900, 800);
         frame.setMinimumSize(new Dimension(600, 450));
@@ -259,6 +265,86 @@ final class RspsPhotoPanel {
         rebuild();
         frame.setVisible(true);
         send("roster");
+    }
+
+    private static JScrollPane scroll(Component content) {
+        JScrollPane scroll = new JScrollPane(content, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(24);
+        scroll.getViewport().setBackground(ColorScheme.DARK_GRAY_COLOR);
+        return scroll;
+    }
+
+    private static final class BotDetails extends JPanel implements Scrollable {
+        BotDetails() {
+            super(new BorderLayout());
+            setOpaque(false);
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+            return ROW;
+        }
+
+        @Override public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return Math.max(ROW, visible.height - ROW);
+        }
+
+        @Override public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
+    private static JPanel botPicker() {
+        JPanel picker = new JPanel(new BorderLayout(0, 4));
+        picker.setOpaque(false);
+        picker.setPreferredSize(new Dimension(190, 0));
+        botCount = section("Bots");
+        JPanel header = new JPanel(new BorderLayout(0, 4));
+        header.setOpaque(false);
+        header.add(botCount, BorderLayout.NORTH);
+        header.add(grid(2,
+            button("Spawn 1", "Spawn one photo bot next to you", () -> send("spawn 1")),
+            button("Spawn all 7", "Fill the scene up to seven bots", () -> send("spawn 7"))), BorderLayout.CENTER);
+        picker.add(header, BorderLayout.NORTH);
+
+        listedBots = new ArrayList<Row>();
+        bots = new JList<Row>();
+        bots.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        bots.setFont(FontManager.getRunescapeFont().deriveFont(14f));
+        bots.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        bots.setFixedCellHeight(ROW);
+        bots.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
+                Row row = (Row) value;
+                JLabel cell = (JLabel) super.getListCellRendererComponent(list, row.name, index, selected, focus);
+                cell.putClientProperty("html.disable", Boolean.TRUE);
+                cell.setBackground(selected ? ORANGE : ColorScheme.DARKER_GRAY_COLOR);
+                cell.setForeground(selected ? Color.BLACK : Color.WHITE);
+                return cell;
+            }
+        });
+        bots.setToolTipText("Select the bot you want to control");
+        bots.getAccessibleContext().setAccessibleName("Bots");
+        bots.addListSelectionListener(e -> {
+            if (!updatingBots && !e.getValueIsAdjusting()) {
+                rebuildDetails(listedBots);
+                detailScroll.getVerticalScrollBar().setValue(0);
+                testShot();
+            }
+        });
+        picker.add(scroll(bots), BorderLayout.CENTER);
+        picker.add(button("Refresh bots", "Update HP, gear and everything else", () -> send("roster")), BorderLayout.SOUTH);
+        return picker;
     }
 
     private static void pickSlot(String action) {
@@ -323,18 +409,62 @@ final class RspsPhotoPanel {
 
     private static void rebuild() {
         List<Row> current = rows;
-        title.setText("Photo Studio   " + current.size() + "/7 bots");
-        if (deaths != null) deaths.setSelected(despawnOnDeath);
-        cards.removeAll();
-        for (Row r : current) cards.add(card(r));
-        if (current.isEmpty()) {
-            cards.add(label("No bots yet: press Spawn 1, Spawn all 7 or Load scene.", FontManager.getRunescapeFont(), Color.WHITE));
+        botCount.setText("Bots  " + current.size() + "/7");
+        deaths.setSelected(despawnOnDeath);
+        boolean rosterChanged = !sameRoster(current);
+        listedBots = current;
+        if (rosterChanged) {
+            Row selected = bots.getSelectedValue();
+            int next = 0;
+            for (int i = 0; i < current.size(); i++) {
+                if (sameBot(selected, current.get(i))) next = i;
+            }
+            updatingBots = true;
+            bots.setListData(current.toArray(new Row[0]));
+            if (!current.isEmpty()) {
+                bots.setSelectedIndex(next);
+                bots.ensureIndexIsVisible(next);
+            }
+            updatingBots = false;
+            if (!current.isEmpty() && !sameBot(selected, current.get(next))) {
+                detailScroll.getVerticalScrollBar().setValue(0);
+            }
         }
-        cards.revalidate();
-        cards.repaint();
+        rebuildDetails(current);
     }
 
-    private static Component section(String text) {
+    private static boolean sameRoster(List<Row> current) {
+        if (listedBots.size() != current.size()) return false;
+        for (int i = 0; i < current.size(); i++) {
+            if (!sameBot(listedBots.get(i), current.get(i))) return false;
+        }
+        return true;
+    }
+
+    private static boolean sameBot(Row left, Row right) {
+        return left != null && left.index == right.index && left.name.equals(right.name);
+    }
+
+    private static void rebuildDetails(List<Row> current) {
+        details.removeAll();
+        Row selected = bots.getSelectedValue();
+        selectedTitle.setText("Selected bot");
+        for (Row row : current) {
+            if (sameBot(selected, row)) {
+                selectedTitle.setText("Selected bot: " + row.name);
+                details.add(card(row), BorderLayout.NORTH);
+                break;
+            }
+        }
+        if (details.getComponentCount() == 0) {
+            details.add(label("Spawn a bot or load a scene to get started.", FontManager.getRunescapeFont(), Color.WHITE),
+                BorderLayout.NORTH);
+        }
+        details.revalidate();
+        details.repaint();
+    }
+
+    private static JLabel section(String text) {
         JLabel l = label(text, FontManager.getRunescapeBoldFont(), ORANGE);
         l.setBorder(new EmptyBorder(6, 0, 2, 0));
         return l;
@@ -347,13 +477,16 @@ final class RspsPhotoPanel {
         card.setBorder(new CompoundBorder(new LineBorder(new Color(70, 70, 70)), new EmptyBorder(8, 8, 8, 8)));
         String bot = "bot " + r.index + " ";
 
-        card.add(label(r.name, FontManager.getRunescapeBoldFont().deriveFont(16f), YELLOW));
         String state = "HP " + r.hp + "/" + r.max + (r.god ? "   GOD MODE" : "")
             + (r.eat > 0 ? "   eats below " + r.eat : "   never eats");
         card.add(label(state, FontManager.getRunescapeFont(), r.god ? GREEN : Color.WHITE));
-        String extra = (r.follower.isEmpty() ? "" : "Follower: " + r.follower + "   ")
-            + ("off".equals(r.skull) ? "" : "Skull " + r.skull + "   ") + (r.keys > 0 ? r.keys + " key(s)" : "");
-        if (!extra.isEmpty()) card.add(label(extra, FontManager.getRunescapeFont(), new Color(200, 200, 200)));
+        String icons = "Skull: " + ("off".equals(r.skull) ? "own" : r.skull) + "   Keys: " + r.keys;
+        card.add(label(icons, FontManager.getRunescapeFont(), Color.WHITE));
+        if (!r.follower.isEmpty()) {
+            JLabel follower = label("Follower: " + r.follower, FontManager.getRunescapeFont(), Color.WHITE);
+            follower.setToolTipText(follower.getText());
+            card.add(follower);
+        }
 
         card.add(section("Actions"));
         card.add(grid(3,
@@ -369,6 +502,7 @@ final class RspsPhotoPanel {
             () -> send(bot + "god " + (r.god ? "off" : "on")));
         god.setForeground(r.god ? GREEN : Color.WHITE);
         JComboBox<String> overhead = combo(OVERHEADS);
+        overhead.setToolTipText("Choose the prayer shown above this bot");
         overhead.addActionListener(e -> {
             int i = overhead.getSelectedIndex();
             if (i == 0) send(bot + "overhead -1 -1");
@@ -399,10 +533,12 @@ final class RspsPhotoPanel {
 
         card.add(section("Head icons and follower"));
         JComboBox<String> skull = combo(SKULL_LABELS);
+        skull.setToolTipText("Choose the colour of the skull above this bot");
         int skullIndex = java.util.Arrays.asList(SKULLS).indexOf(r.skull);
         skull.setSelectedIndex(Math.max(0, skullIndex));
         skull.addActionListener(e -> send(bot + "skull " + SKULLS[skull.getSelectedIndex()]));
         JComboBox<String> keys = combo(KEY_LABELS);
+        keys.setToolTipText("Choose how many keys are shown above this bot");
         keys.setSelectedIndex(Math.max(0, Math.min(5, r.keys)));
         keys.addActionListener(e -> send(bot + "keys " + keys.getSelectedIndex()));
         card.add(grid(2, skull, keys));
@@ -417,6 +553,7 @@ final class RspsPhotoPanel {
         presetItems[0] = "Gear preset...";
         System.arraycopy(presetNames, 0, presetItems, 1, presetNames.length);
         JComboBox<String> preset = combo(presetItems);
+        preset.setToolTipText("Equip this bot with a gear preset");
         preset.addActionListener(e -> {
             int i = preset.getSelectedIndex();
             if (i > 0) send(bot + "preset " + (i - 1));
@@ -427,9 +564,10 @@ final class RspsPhotoPanel {
         for (int s = 0; s < SLOTS.length; s++) {
             final int slot = s;
             String item = worn == null || worn[s] == null ? "-" : worn[s];
-            JButton pick = button(SLOTS[s] + ": " + item, "Type an item name in the game for this slot", () -> send(bot + "search " + slot));
+            JButton pick = button(SLOTS[s] + ": " + item, "Current: " + item + ". Click to search for " + SLOTS[s].toLowerCase(java.util.Locale.ROOT) + " gear in the game",
+                () -> send(bot + "search " + slot));
             pick.setHorizontalAlignment(SwingConstants.LEFT);
-            JButton off = button("X", "Take off", () -> send(bot + "unequip " + slot));
+            JButton off = button("X", "Take off this bot's " + SLOTS[s].toLowerCase(java.util.Locale.ROOT) + " gear", () -> send(bot + "unequip " + slot));
             off.setPreferredSize(new Dimension(40, ROW));
             off.setForeground(RED);
             JPanel line = new JPanel(new BorderLayout(4, 0));
