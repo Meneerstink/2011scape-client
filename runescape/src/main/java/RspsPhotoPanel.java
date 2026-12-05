@@ -85,6 +85,9 @@ final class RspsPhotoPanel {
     private static JScrollPane detailScroll;
     private static JLabel botCount;
     private static JLabel selectedTitle;
+    private static Row selectedBot;
+    private static JPanel speech;
+    private static JTextField speechText;
     private static JCheckBox deaths;
 
     /** Game thread: `photoroster|<1|0>` starts a new list (1 = a bot that dies leaves the scene). */
@@ -239,9 +242,16 @@ final class RspsPhotoPanel {
             button("All lose HP", "Every bot takes real damage again", () -> send("godall off")),
             deaths, clear));
         top.add(section("Scenes"));
-        top.add(grid(2,
-            button("Save scene...", "Save every bot: gear, overhead, skull, keys, follower, place", () -> pickSlot("save")),
-            button("Load scene...", "Replace the bots by a saved scene (places are around you)", () -> pickSlot("load"))));
+        String[] sceneNames = new String[SAVE_SLOTS];
+        for (int i = 0; i < SAVE_SLOTS; i++) sceneNames[i] = "Scene " + (i + 1);
+        JComboBox<String> sceneSlot = combo(sceneNames);
+        sceneSlot.setToolTipText("Choose one of five slots to save or load");
+        sceneSlot.getAccessibleContext().setAccessibleName("Scene slot");
+        top.add(grid(3, sceneSlot,
+            button("Save scene", "Save the current bots and their settings to the selected slot",
+                () -> send("save " + (sceneSlot.getSelectedIndex() + 1))),
+            button("Load scene", "Replace the current bots with the scene from the selected slot",
+                () -> send("load " + (sceneSlot.getSelectedIndex() + 1)))));
 
         details = new BotDetails();
         detailScroll = scroll(details);
@@ -250,6 +260,9 @@ final class RspsPhotoPanel {
         selectedTitle = section("Selected bot");
         selected.add(selectedTitle, BorderLayout.NORTH);
         selected.add(detailScroll, BorderLayout.CENTER);
+        selectedBot = null;
+        speech = speechControls();
+        selected.add(speech, BorderLayout.SOUTH);
 
         JPanel workspace = new JPanel(new BorderLayout(10, 0));
         workspace.setOpaque(false);
@@ -347,15 +360,33 @@ final class RspsPhotoPanel {
         return picker;
     }
 
-    private static void pickSlot(String action) {
-        String[] choices = new String[SAVE_SLOTS];
-        for (int i = 0; i < SAVE_SLOTS; i++) choices[i] = "Scene " + (i + 1);
-        Object pick = JOptionPane.showInputDialog(frame, action.equals("save") ? "Save the bots in which slot?" : "Load which scene?",
-            "Photo Studio", JOptionPane.PLAIN_MESSAGE, null, choices, choices[0]);
-        if (pick == null) return;
-        for (int i = 0; i < SAVE_SLOTS; i++) {
-            if (choices[i].equals(pick)) send(action + " " + (i + 1));
-        }
+    private static JPanel speechControls() {
+        speechText = RspsScriptTools.field();
+        speechText.setFont(FontManager.getRunescapeFont());
+        speechText.setToolTipText("Type text to show above the selected bot");
+        Runnable say = () -> {
+            String text = speechText.getText().trim();
+            if (selectedBot != null && !text.isEmpty()) {
+                send("bot " + selectedBot.index + " say " + text.replace('|', ' ').trim());
+                speechText.setText("");
+            }
+        };
+        speechText.addActionListener(e -> say.run());
+        JLabel caption = label("Speech", FontManager.getRunescapeFont(), Color.WHITE);
+        caption.setLabelFor(speechText);
+        JPanel input = new JPanel(new BorderLayout(4, 0));
+        input.setOpaque(false);
+        input.add(caption, BorderLayout.WEST);
+        input.add(speechText, BorderLayout.CENTER);
+        input.add(button("Say", "Show the typed text above the selected bot", say), BorderLayout.EAST);
+
+        JPanel controls = new JPanel(new BorderLayout(4, 0));
+        controls.setOpaque(false);
+        controls.add(input, BorderLayout.CENTER);
+        controls.add(button("Taste vengeance!", "Show 'Taste vengeance!' above the selected bot", () -> {
+            if (selectedBot != null) send("bot " + selectedBot.index + " say Taste vengeance!");
+        }), BorderLayout.EAST);
+        return controls;
     }
 
     private static void send(String action) {
@@ -375,7 +406,7 @@ final class RspsPhotoPanel {
         JButton b = RspsScriptTools.button(text);
         b.setFont(FontManager.getRunescapeFont());
         b.setToolTipText(tip);
-        b.setPreferredSize(new Dimension(90, ROW));
+        b.setPreferredSize(new Dimension(Math.max(90, b.getUI().getPreferredSize(b).width), ROW));
         b.setMinimumSize(new Dimension(0, ROW));
         b.setMaximumSize(new Dimension(Integer.MAX_VALUE, ROW));
         b.addActionListener(e -> action.run());
@@ -448,17 +479,23 @@ final class RspsPhotoPanel {
     private static void rebuildDetails(List<Row> current) {
         details.removeAll();
         Row selected = bots.getSelectedValue();
-        selectedTitle.setText("Selected bot");
+        Row previous = selectedBot;
+        selectedBot = null;
         for (Row row : current) {
             if (sameBot(selected, row)) {
-                selectedTitle.setText("Selected bot: " + row.name);
-                details.add(card(row), BorderLayout.NORTH);
+                selectedBot = row;
                 break;
             }
         }
-        if (details.getComponentCount() == 0) {
+        speech.setVisible(selectedBot != null);
+        if (selectedBot == null) {
+            selectedTitle.setText("Selected bot");
             details.add(label("Spawn a bot or load a scene to get started.", FontManager.getRunescapeFont(), Color.WHITE),
                 BorderLayout.NORTH);
+        } else {
+            if (!sameBot(previous, selectedBot)) speechText.setText("");
+            selectedTitle.setText("Selected bot: " + selectedBot.name);
+            details.add(card(selectedBot), BorderLayout.NORTH);
         }
         details.revalidate();
         details.repaint();
@@ -523,14 +560,6 @@ final class RspsPhotoPanel {
             button("Venom", "Envenom this bot", () -> send(bot + "venom")),
             button("Cure", "Remove poison and venom", () -> send(bot + "cure")),
             button("Vengeance", "Casts Vengeance: the next hit says 'Taste vengeance!'", () -> send(bot + "veng"))));
-        card.add(Box.createVerticalStrut(4));
-        card.add(grid(2,
-            button("Say 'Taste vengeance!'", "The text above the bot's head", () -> send(bot + "say Taste vengeance!")),
-            button("Say...", "Type a text for above the bot's head", () -> {
-                String text = JOptionPane.showInputDialog(frame, "Text above " + r.name + "'s head:", "Photo Studio", JOptionPane.PLAIN_MESSAGE);
-                if (text != null && !text.trim().isEmpty()) send(bot + "say " + text.replace('|', ' ').trim());
-            })));
-
         card.add(section("Head icons and follower"));
         JComboBox<String> skull = combo(SKULL_LABELS);
         skull.setToolTipText("Choose the colour of the skull above this bot");
@@ -564,10 +593,11 @@ final class RspsPhotoPanel {
         for (int s = 0; s < SLOTS.length; s++) {
             final int slot = s;
             String item = worn == null || worn[s] == null ? "-" : worn[s];
-            JButton pick = button(SLOTS[s] + ": " + item, "Current: " + item + ". Click to search for " + SLOTS[s].toLowerCase(java.util.Locale.ROOT) + " gear in the game",
+            String slotName = SLOTS[s].toLowerCase(java.util.Locale.ROOT);
+            JButton pick = button(SLOTS[s] + ": " + item, "Current: " + item + ". Click to search for " + slotName + " gear in the game",
                 () -> send(bot + "search " + slot));
             pick.setHorizontalAlignment(SwingConstants.LEFT);
-            JButton off = button("X", "Take off this bot's " + SLOTS[s].toLowerCase(java.util.Locale.ROOT) + " gear", () -> send(bot + "unequip " + slot));
+            JButton off = button("X", "Take off this bot's " + slotName + " gear", () -> send(bot + "unequip " + slot));
             off.setPreferredSize(new Dimension(40, ROW));
             off.setForeground(RED);
             JPanel line = new JPanel(new BorderLayout(4, 0));
