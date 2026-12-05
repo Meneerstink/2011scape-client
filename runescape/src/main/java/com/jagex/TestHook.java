@@ -341,8 +341,10 @@ public final class TestHook {
                 // usage lowest) unless an item is about what players see; "mid" = the 78 default profile every player starts on.
                 final String level = rest.trim().toLowerCase();
                 if (!level.equals("min") && !level.equals("mid") && !level.equals("gl") && !level.equals("java")
-                    && !level.equals("dx") && !level.equals("sse") && !level.equals("deco")) {
-                    return "err detail min|mid|gl|java|dx|sse|deco";
+                    && !level.equals("dx") && !level.equals("sse") && !level.equals("deco")
+                    && !level.equals("wm1") && !level.equals("wm2")) {
+                    // DMM-HUD-OSRS 05-12: wm1 = fixed, wm2 = resizable (debugconsole ::wm1 / ::wm2) for per-window-mode photos.
+                    return "err detail min|mid|gl|java|dx|sse|deco|wm1|wm2";
                 }
                 final CompletableFuture<String> done = new CompletableFuture<>();
                 detailWanted = level;

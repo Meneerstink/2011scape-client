@@ -23,6 +23,14 @@ final class RspsTestDetail {
             || step == MainLogicStep.STEP_LOGIN_SCREEN || step == MainLogicStep.STEP_LOBBY_SCREEN)) {
             return;
         }
+        if (level.equals("wm1") || level.equals("wm2")) {
+            // DMM-HUD-OSRS 05-12: window mode for per-mode HUD photos (same call as debugconsole ::wm1 / ::wm2).
+            final int mode = level.equals("wm1") ? 1 : 2;
+            InterfaceManager.changeWindowMode(mode, -1, -1, false);
+            TestHook.detailDone(InterfaceManager.getWindowMode() == mode ? "ok detail " + level : "err detail " + level + ": mode stayed "
+                + InterfaceManager.getWindowMode());
+            return;
+        }
         try {
             // A12 keuring 2026-10-14: the shared client-test prefs had sound volume 0 (clicked off once), so [avtrace] said
             // "dropped - volume 0" and sound items could not be proven. The speakers are silent anyway (TestHook.SILENT):
