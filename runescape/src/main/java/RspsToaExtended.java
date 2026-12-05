@@ -2066,7 +2066,9 @@ final class RspsToaExtended {
     /** The locs ToA Extended can outline: their static models must keep their vertices (StaticLocation / StaticGroundDecor). */
     static boolean keepsVertices(int id) {
         return id == LOC_MIRROR || id == LOC_ROOF_SUPPORT || id == LOC_ROOF_SUPPORT_2 || id == LOC_APMEKEN_STATUE || id == LOC_VENT
-            || id == LOC_SCABARAS_ENTRANCE;
+            || id == LOC_SCABARAS_ENTRANCE
+            // RUNELITE-PLUGINS-12/12 (rb 05-12 measured 'GL model without vertex data' on Barrows door 6746): outlined walls too.
+            || RspsBarrowsDoors.isDoor(id);
     }
 
     /** Apmeken.sense: 0 NONE, 1 VENTS, 2 ROOF. */

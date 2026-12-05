@@ -83,6 +83,9 @@ public final class StaticWall extends Wall implements Location {
         if (this.copyNormals) {
             functionMask |= 0x10000;
         }
+        if (RspsToaExtended.keepsVertices(type.id)) {
+            functionMask |= 0x10000; // RUNELITE-PLUGINS-12/12: outlined walls (Barrows doors) keep their vertices, as StaticLocation
+        }
 
         @Pc(92) ModelAndShadow modelAndShadow = this.modelAndShadow(toolkit, functionMask, this.hardShadow);
         if (modelAndShadow != null) {

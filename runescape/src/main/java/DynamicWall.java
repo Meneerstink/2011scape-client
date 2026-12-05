@@ -93,7 +93,7 @@ public final class DynamicWall extends Wall implements Location {
     @OriginalMember(owner = "client!db", name = "a", descriptor = "(ILclient!ha;)Lclient!pea;")
     @Override
     public PickableEntity render(@OriginalArg(1) Toolkit arg0) {
-        @Pc(14) Model model = this.entity.model(arg0, false, true, true, 0x800);
+        @Pc(14) Model model = this.entity.model(arg0, false, true, true, RspsToaExtended.keepsVertices(this.getId()) ? 0x10800 : 0x800); // RUNELITE-PLUGINS-12/12: outlined walls keep their vertices
         if (model == null) {
             return null;
         }
