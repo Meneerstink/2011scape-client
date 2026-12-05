@@ -58,9 +58,12 @@ public final class RuneLitePluginsRegressionTest {
         // RUNELITE-PLUGINS-12/09 Wilderness Lines: the server's multi chunks, bit = x + z * size, first bit = high bit of the hex.
         require(RspsHudConfig.enabled("wildylines") && "SHOW_IN_PVP".equals(RspsHudConfig.get("wildylines.multicombatZoneVisibility"))
             && !RspsHudConfig.bool("wildylines.showWildernessLevelLines"), "Wilderness Lines on, multicombat shown, level lines off");
-        RspsWildyLines.handle("400|450|0|3|a1"); // 1010 0001 -> chunks (0,0) (2,0) and (1,2) of a 3x3 window
-        require(RspsWildyLines.isMulti(400, 450) && !RspsWildyLines.isMulti(401, 450) && RspsWildyLines.isMulti(402, 450), "row 0 = 101");
-        require(!RspsWildyLines.isMulti(400, 452) && RspsWildyLines.isMulti(401, 452) && !RspsWildyLines.isMulti(399, 450), "bit 7 = (1,2); outside = single");
+        RspsWildyLines.handle("3200|3600|0|0|h4.10.20,v0.3.7");
+        RspsWildyLines.handle("3200|3600|0|1|v5.5.2,bad,x1.2.3");
+        require(RspsWildyLines.describe().equals(java.util.Arrays.asList("h 3204 3610 20", "v 3200 3603 7", "v 3205 3605 2")),
+            "segments from the base, appended by seq 1: " + RspsWildyLines.describe());
+        RspsWildyLines.handle("3200|3600|0|0|");
+        require(RspsWildyLines.describe().isEmpty(), "seq 0 without segments = no borders");
         RspsWildyLines.reset();
 
         RspsBossTimers.reset();

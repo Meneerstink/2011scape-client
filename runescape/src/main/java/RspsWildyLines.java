@@ -1,12 +1,16 @@
 import com.jagex.graphics.Toolkit;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * RUNELITE-PLUGINS-12/09: Wilderness Lines - the singles/multi borders drawn on the ground, as RuneLite's Multi-Lines plugin
  * (multicombat lines in magenta, optional wilderness level lines in white). RuneLite knows the multi areas from a fixed OSRS
- * polygon table; this server decides multi per chunk/region itself (multi.yml + activities), so the SERVER sends the multi
- * chunks around the player: {@code multi|<chunkX>|<chunkZ>|<plane>|<size>|<hex bits>} (size x size chunks from the south-west
- * chunk, bit = x + z * size, 1 = multi), again whenever the player enters another chunk. A border is drawn where a multi chunk
- * meets a single one, tile by tile at ground height, up to {@link #MAX_DRAW_DISTANCE} tiles from the player.
+ * polygon table; this server decides multi itself (the tile-exact Deadman surface map, multi.yml chunks/regions, activities),
+ * so the SERVER sends the borders around the player whenever the player enters another chunk:
+ * {@code multi|<baseX>|<baseZ>|<plane>|<seq>|<segments>} - seq 0 starts a new set, 1.. add to it; a segment is
+ * {@code h<dx>.<dz>.<len>} (a border along x at z = baseZ + dz, from x = baseX + dx, len tiles) or {@code v<dx>.<dz>.<len>} (along
+ * z at x = baseX + dx), separated by ','. Borders are drawn tile by tile at ground height, up to {@link #MAX_DRAW_DISTANCE} tiles away.
  */
 final class RspsWildyLines {
 
@@ -24,61 +28,61 @@ final class RspsWildyLines {
     private static final int WILDY_MIN_Z = 3520;
     private static final int WILDY_MAX_Z = 3968;
 
-    private static int baseChunkX = -1;
-    private static int baseChunkZ = -1;
+    /** World segments {horizontal 1/0, x, z, len}. */
+    private static final List<int[]> segments = new ArrayList<int[]>();
     private static int plane = -1;
-    private static int size;
-    private static boolean[] multi = new boolean[0];
 
     private RspsWildyLines() {
     }
 
     static synchronized void handle(String rest) {
-        String[] p = rest.split("\\|");
-        if (p.length < 5) {
+        String[] p = rest.split("\\|", 5);
+        if (p.length < 4) {
             return;
         }
         try {
-            int cx = Integer.parseInt(p[0]);
-            int cz = Integer.parseInt(p[1]);
+            int baseX = Integer.parseInt(p[0]);
+            int baseZ = Integer.parseInt(p[1]);
             int level = Integer.parseInt(p[2]);
-            int n = Integer.parseInt(p[3]);
-            if (n <= 0 || n > 64) {
+            int seq = Integer.parseInt(p[3]);
+            if (seq == 0) {
+                segments.clear();
+                plane = level;
+            } else if (level != plane) {
                 return;
             }
-            boolean[] bits = new boolean[n * n];
-            String hex = p[4];
-            for (int i = 0; i < bits.length; i++) {
-                int nibble = i / 4;
-                if (nibble >= hex.length()) {
-                    break;
-                }
-                int v = Character.digit(hex.charAt(nibble), 16);
-                bits[i] = v >= 0 && ((v >> (3 - i % 4)) & 1) != 0;
+            if (p.length < 5 || p[4].isEmpty()) {
+                return;
             }
-            baseChunkX = cx;
-            baseChunkZ = cz;
-            plane = level;
-            size = n;
-            multi = bits;
+            for (String s : p[4].split(",")) {
+                if (s.length() < 2 || (s.charAt(0) != 'h' && s.charAt(0) != 'v')) {
+                    continue;
+                }
+                String[] n = s.substring(1).split("\\.");
+                if (n.length != 3) {
+                    continue;
+                }
+                int len = Integer.parseInt(n[2]);
+                if (len > 0 && len <= 512) {
+                    segments.add(new int[]{s.charAt(0) == 'h' ? 1 : 0, baseX + Integer.parseInt(n[0]), baseZ + Integer.parseInt(n[1]), len});
+                }
+            }
         } catch (NumberFormatException ignored) {
         }
     }
 
     static synchronized void reset() {
-        baseChunkX = -1;
-        size = 0;
-        multi = new boolean[0];
+        segments.clear();
+        plane = -1;
     }
 
-    /** Tests: whether the chunk at world chunk coordinates is multi in the last message (false outside it). */
-    static synchronized boolean isMulti(int chunkX, int chunkZ) {
-        int i = chunkX - baseChunkX;
-        int j = chunkZ - baseChunkZ;
-        if (baseChunkX < 0 || i < 0 || j < 0 || i >= size || j >= size) {
-            return false;
+    /** Tests: the segments as "h|v x z len". */
+    static synchronized List<String> describe() {
+        List<String> out = new ArrayList<String>();
+        for (int[] s : segments) {
+            out.add((s[0] == 1 ? "h " : "v ") + s[1] + " " + s[2] + " " + s[3]);
         }
-        return multi[i + j * size];
+        return out;
     }
 
     static synchronized void render(int screenX, int screenY) {
@@ -92,26 +96,14 @@ final class RspsWildyLines {
         int selfX = WorldMap.areaBaseX + self.pathX[0];
         int selfZ = WorldMap.areaBaseZ + self.pathZ[0];
         int level = self.level;
-        if (!"HIDE".equals(RspsHudConfig.get(PLUGIN + ".multicombatZoneVisibility")) && baseChunkX >= 0 && plane == level) {
+        if (!"HIDE".equals(RspsHudConfig.get(PLUGIN + ".multicombatZoneVisibility")) && plane == level) {
             int colour = 0xFF000000 | RspsHudConfig.colour(PLUGIN + ".multicombatColor");
-            for (int i = 0; i < size; i++) {
-                for (int j = 0; j < size; j++) {
-                    boolean here = multi[i + j * size];
-                    // east border of chunk (i, j)
-                    if (i + 1 < size && here != multi[i + 1 + j * size]) {
-                        int x = (baseChunkX + i + 1) * 8;
-                        int z = (baseChunkZ + j) * 8;
-                        for (int t = 0; t < 8; t++) {
-                            segment(level, x, z + t, x, z + t + 1, selfX, selfZ, colour, screenX, screenY);
-                        }
-                    }
-                    // north border of chunk (i, j)
-                    if (j + 1 < size && here != multi[i + (j + 1) * size]) {
-                        int x = (baseChunkX + i) * 8;
-                        int z = (baseChunkZ + j + 1) * 8;
-                        for (int t = 0; t < 8; t++) {
-                            segment(level, x + t, z, x + t + 1, z, selfX, selfZ, colour, screenX, screenY);
-                        }
+            for (int[] s : segments) {
+                for (int t = 0; t < s[3]; t++) {
+                    if (s[0] == 1) {
+                        segment(level, s[1] + t, s[2], s[1] + t + 1, s[2], selfX, selfZ, colour, screenX, screenY);
+                    } else {
+                        segment(level, s[1], s[2] + t, s[1], s[2] + t + 1, selfX, selfZ, colour, screenX, screenY);
                     }
                 }
             }
