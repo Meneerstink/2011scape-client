@@ -112,6 +112,8 @@ final class RspsHudConfig {
         {"wildylines", "Wilderness Lines", "Show borders of multicombat and wilderness level areas"},
         // RUNELITE-PLUGINS-12/12: plugin hub Barrows Door Highlighter (its @PluginDescriptor has no description).
         {"barrowsdoors", "Barrows Door Highlighter", "Highlights the unlocked and locked doors in the Barrows tunnels"},
+        // RUNELITE-PLUGINS-12/11: plugin hub CoX Additions - CoX Timers (@PluginDescriptor name/description).
+        {"coxtimers", "CoX Timers", "Time tracking for CoX rooms"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();
@@ -744,6 +746,15 @@ final class RspsHudConfig {
         choice(bd, "highlightDoors", "Highlight Doors", "Select which type of doors to highlight.", "BOTH", RspsBarrowsDoors.MODES, RspsBarrowsDoors.MODE_NAMES, null);
         colour(bd, "unlockedDoorColor", "Unlocked Door Color", "Select the unlocked door color.", "ff00ff00", null);
         colour(bd, "lockedDoorColor", "Locked Door Color", "Select the locked door color.", "ffff0000", null);
+
+        // RUNELITE-PLUGINS-12/11: CoxTimersConfig (CoX Additions, dey0). The splits themselves come from the server as chat lines.
+        String ct = "coxtimers";
+        choice(ct, "preciseTimers", "Precise Timers", "Respect in-game precise timer setting", "RESPECT_INGAME_SETTING",
+            new String[]{"TICK_PRECISION", "SECOND_PRECISION", "RESPECT_INGAME_SETTING"},
+            new String[]{"Tick precision", "Second precision", "Respect in-game setting"}, null);
+        bool(ct, "showIcePopTime", "Time Ice demon pop-out", "Partial room timer for Ice Demon", true, null);
+        bool(ct, "showOlmPhaseTimers", "Time Olm phases", "Phase timers for Olm", true, null);
+        bool(ct, "showMuttadileTreeCutTime", "Time Muttadile tree cut", "Partial room timer for Muttadiles", true, null);
     }
 
     static {

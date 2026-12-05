@@ -74,6 +74,9 @@ public final class RuneLitePluginsRegressionTest {
         require("BOTH".equals(RspsHudConfig.get("barrowsdoors.highlightDoors")) && RspsHudConfig.colour("barrowsdoors.unlockedDoorColor") == 0xFF00FF00
             && RspsHudConfig.colour("barrowsdoors.lockedDoorColor") == 0xFFFF0000, "Both, green / red");
 
+        require(RspsHudConfig.enabled("coxtimers") && "RESPECT_INGAME_SETTING".equals(RspsHudConfig.get("coxtimers.preciseTimers"))
+            && RspsHudConfig.bool("coxtimers.showOlmPhaseTimers"), "CoX Timers defaults (CoxTimersConfig)");
+
         RspsBossTimers.reset();
         RspsBossTimers.handle("12816|150|General Graardor");
         RspsBossTimers.handle("12816|150|General Graardor");
