@@ -107,7 +107,11 @@ final class RspsHud {
                     photoActors = parsed;
                 }
             } else if (kind.equals("photoroster") && photoStudioAvailable) {
-                RspsPhotoPanel.handleRoster(rest); // FOTOBOTS 13: Photo Studio panel rows
+                RspsPhotoPanel.handleRoster(rest); // FOTOBOTS 13: Photo Studio panel: new list
+            } else if (kind.equals("photobot") && photoStudioAvailable) {
+                RspsPhotoPanel.handleBot(rest);
+            } else if (kind.equals("photopreset") && photoStudioAvailable) {
+                RspsPhotoPanel.handlePreset(rest);
             } else if (kind.equals("tmr")) {
                 RspsHudTimers.update(rest);
             } else if (kind.equals("gi")) {

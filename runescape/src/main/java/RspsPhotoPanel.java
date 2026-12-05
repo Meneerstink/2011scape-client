@@ -42,22 +42,35 @@ final class RspsPhotoPanel extends JPanel {
     private static volatile String[] presets = new String[0];
     private static volatile Runnable listener;
 
-    /** Game thread: `photoroster|idx:name:hp:max:eat:weapon;...|preset;preset`. */
+    /** Game thread: `photoroster|` starts a new list; then `photobot|idx:name:hp:max:eat:weapon` and `photopreset|name`, one each. */
     static void handleRoster(String rest) {
-        String[] parts = rest.split("\\|", -1);
-        List<Row> parsed = new ArrayList<Row>();
+        rows = new ArrayList<Row>();
+        presets = new String[0];
+        changed();
+    }
+
+    static void handleBot(String rest) {
         try {
-            if (!parts[0].isEmpty()) {
-                for (String r : parts[0].split(";")) {
-                    if (parsed.size() >= 7) break;
-                    parsed.add(new Row(r.split(":", -1)));
-                }
-            }
+            Row row = new Row(rest.split(":", -1));
+            List<Row> next = new ArrayList<Row>(rows);
+            if (next.size() >= 7) return;
+            next.add(row);
+            rows = next;
         } catch (RuntimeException e) {
             return;
         }
-        rows = parsed;
-        if (parts.length > 1 && !parts[1].isEmpty()) presets = parts[1].split(";");
+        changed();
+    }
+
+    static void handlePreset(String rest) {
+        if (rest.isEmpty() || presets.length >= 40) return;
+        String[] next = java.util.Arrays.copyOf(presets, presets.length + 1);
+        next[presets.length] = rest;
+        presets = next;
+        changed();
+    }
+
+    private static void changed() {
         Runnable l = listener;
         if (l != null) SwingUtilities.invokeLater(l);
     }
