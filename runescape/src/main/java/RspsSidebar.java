@@ -1268,8 +1268,10 @@ final class RspsSidebar extends JPanel {
                 swatch.setFocusPainted(false);
                 colourButton(swatch, RspsHudConfig.colour(key));
                 swatch.addActionListener(e -> {
-                    Color picked = GraphicsEnvironmentCheck.headless() ? null : JColorChooser.showDialog(this, setting.name, swatch.getBackground());
-                    if (picked != null) {
+                    if (GraphicsEnvironmentCheck.headless()) {
+                        return;
+                    }
+                    RspsColorPicker.pick(this, setting.name, swatch.getBackground(), picked -> {
                         // N610: an alpha colour (aarrggbb, RuneLite @Alpha) keeps its alpha; the swing chooser picks the colour only.
                         String old = RspsHudConfig.get(key);
                         if (old != null && old.length() == 8) {
@@ -1278,7 +1280,7 @@ final class RspsSidebar extends JPanel {
                             set(key, String.format("%06x", picked.getRGB() & 0xFFFFFF));
                         }
                         colourButton(swatch, RspsHudConfig.colour(key));
-                    }
+                    });
                 });
                 refreshers.put(key, () -> colourButton(swatch, RspsHudConfig.colour(key)));
                 row.add(name, BorderLayout.CENTER);

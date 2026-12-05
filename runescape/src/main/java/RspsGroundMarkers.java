@@ -225,12 +225,9 @@ public final class RspsGroundMarkers {
             return;
         }
         final int start = existing.colour;
-        SwingUtilities.invokeLater(() -> {
-            Color picked = JColorChooser.showDialog(null, "Tile marker color", new Color(start, true));
-            if (picked != null) {
-                pending.add(() -> apply.accept(picked.getRGB()));
-            }
-        });
+        // SPELER-20261205-1: non-modal picker (a modal one blocks all game input until it closes).
+        RspsColorPicker.pick(null, "Tile marker color", new Color(start, true),
+                picked -> pending.add(() -> apply.accept(picked.getRGB())));
     }
 
     /** The marked tiles of the loaded map (donor: the regions of client.getMapRegions()), on any level. */
