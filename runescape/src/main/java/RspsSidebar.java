@@ -286,6 +286,8 @@ final class RspsSidebar extends JPanel {
                 instance.showLoot();
             } else if ("quest".equals(pluginId)) {
                 instance.showQuest();
+            } else if ("photo".equals(pluginId)) {
+                instance.showPhoto(); // FOTOBOTS 13
             } else if (pluginId != null && pluginName(pluginId) != null) {
                 instance.showConfig(pluginId);
             } else {
@@ -1635,6 +1637,11 @@ final class RspsSidebar extends JPanel {
             botStaffVisible = botStaff;
             photoStudioVisible = RspsHud.photoStudioAvailable();
             if (plugin == null && !lootView && !questView && !xpView && !pvpView) { showList(); return; }
+        }
+        if ("photostudio".equals(plugin)) {
+            // FOTOBOTS 13: the panel redraws itself from photoroster; only leave it when the studio is gone (logout).
+            if (!RspsHud.photoStudioAvailable()) showList();
+            return;
         }
         if ("botpanel".equals(plugin)) {
             if (!botStaff || botPanel == null || !botPanel.currentSession()) showList();
