@@ -193,7 +193,8 @@ public final class RspsStatusBars {
             return 0;
         }
         MiniMenuEntryInner top = MiniMenu.topEntry;
-        if (top == null || top.objId < 0 || (top.v2 >>> 16) != INVENTORY) {
+        // rb 05-12 measured on a shark: v2 = the slot (0), v3 = the interface hash (679 << 16) - RuneLite param0 / param1.
+        if (top == null || top.objId < 0 || (top.v3 >>> 16) != INVENTORY) {
             return 0;
         }
         Integer heal = HEALS.get(top.objId);
