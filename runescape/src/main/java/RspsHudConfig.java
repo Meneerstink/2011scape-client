@@ -611,7 +611,7 @@ final class RspsHudConfig {
         decimal(m, "borderWidth", "Border width", "Width of the marked tile border.", 2.0, null);
         integer(m, "fillOpacity", "Fill opacity", "Opacity of the tile fill color.", 50, 255, null);
 
-        // RUNELITE-PLUGINS-12/04: RuneLite XpTrackerConfig (XP Tracker enabled by default). Not here: the canvas overlay options,
+        // RUNELITE-PLUGINS-12/04: RuneLite XpTrackerConfig (XP Tracker enabled by default). Not here:
         // Wise Old Man, intermediate level markers (no goals) and "Pause on logout" (time only runs in game). 12/15: saveState.
         String xp = "xptracker";
         bool(xp, "saveState", "Save between sessions", "Saves xp trackers between sessions.", true, null);
@@ -625,6 +625,9 @@ final class RspsHudConfig {
         choice(xp, "progressBarLabel", "Progress bar label", "Configures the info box progress bar to show time to goal or percentage complete.", "PERCENTAGE", RspsXpTracker.BAR_LABELS, RspsXpTracker.BAR_LABEL_NAMES, null);
         choice(xp, "progressBarTooltipLabel", "Tooltip label", "Configures the info box progress bar tooltip to show time to goal or percentage complete.", "TIME_TO_LEVEL", RspsXpTracker.BAR_LABELS, RspsXpTracker.BAR_LABEL_NAMES, null);
         bool(xp, "prioritizeRecentXpSkills", "Move recently trained skills to top", "Configures whether skills should be organized by most recently gained XP.", false, null);
+        // 12/21 Add to canvas: XpTrackerConfig overlaySection (onScreenDisplayMode XP_GAINED, onScreenDisplayModeBottom XP_HOUR).
+        choice(xp, "onScreenDisplayMode", "On-screen tracker display mode (top)", "Configures the information displayed in the first line of on-screen XP overlays.", "XP_GAINED", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, "Overlay");
+        choice(xp, "onScreenDisplayModeBottom", "On-screen tracker display mode (bottom)", "Configures the information displayed in the second line of on-screen XP overlays.", "XP_HOUR", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, "Overlay");
 
         // RUNELITE-PLUGINS-12/10: PvpPerformanceTrackerConfig (Matsyir). Not here: PvP-Hub upload, Gear & Ammo and Levels (the
         // server measures every attack, nothing is guessed), colour presets, robe hits / KO chances / ghost barrages.

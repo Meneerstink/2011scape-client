@@ -416,6 +416,132 @@ public final class RspsXpTracker {
         }
     }
 
+    // ---- Add to canvas (RUNELITE-PLUGINS-12/21: XpInfoBoxOverlay, a TOP_LEFT OverlayPanel per skill) ----------------------
+
+    /** Skills with an on-screen tracker, in the order they were added (XpTrackerPlugin.addOverlay / removeOverlay). */
+    private static final java.util.LinkedHashSet<Integer> canvas = new java.util.LinkedHashSet<Integer>();
+    private static final com.jagex.graphics.Sprite[] canvasIcons = new com.jagex.graphics.Sprite[SKILLS];
+    private static com.jagex.graphics.Toolkit canvasIconsFor;
+    /** ComponentConstants.STANDARD_WIDTH. */
+    static final int CANVAS_WIDTH = 129;
+    /** XpInfoBoxOverlay: BORDER_SIZE 2, XP_AND_PROGRESS_BAR_GAP 2, XP_AND_ICON_GAP 4, XP_AND_ICON_COMPONENT_BORDER (2, 1, 4, 0). */
+    private static final int CANVAS_BORDER = 2;
+    private static final int CANVAS_BAR_GAP = 2;
+    private static final int CANVAS_ICON_GAP = 4;
+    private static final int CANVAS_LINE = 13;
+    private static final int CANVAS_BAR_HEIGHT = 16;
+    private static final int CANVAS_ICON = 25;
+
+    static synchronized boolean onCanvas(int skill) {
+        return canvas.contains(skill);
+    }
+
+    static synchronized void toggleCanvas(int skill) {
+        if (!canvas.remove(skill)) {
+            canvas.add(skill);
+        }
+    }
+
+    static synchronized int[] canvasSkills() {
+        int[] out = new int[canvas.size()];
+        int i = 0;
+        for (int skill : canvas) {
+            out[i++] = skill;
+        }
+        return out;
+    }
+
+    static int canvasHeight() {
+        return CANVAS_BORDER + 1 + Math.max(CANVAS_ICON, 2 * CANVAS_LINE) + CANVAS_BAR_GAP + CANVAS_BAR_HEIGHT + CANVAS_BORDER;
+    }
+
+    /** XpInfoBoxOverlay.render: icon | two lines (onScreenDisplayMode top / bottom), the progress bar in the skill colour below. */
+    static void drawCanvas(int skill, int x, int y) {
+        com.jagex.graphics.Toolkit toolkit = com.jagex.graphics.Toolkit.active;
+        if (toolkit == null || skill < 0 || skill >= SKILLS) {
+            return;
+        }
+        Skill s;
+        String top;
+        String topKey;
+        String bottom;
+        String bottomKey;
+        synchronized (RspsXpTracker.class) {
+            s = skills[skill];
+            String topLabel = RspsHudConfig.get(PLUGIN + ".onScreenDisplayMode");
+            String bottomLabel = RspsHudConfig.get(PLUGIN + ".onScreenDisplayModeBottom");
+            topKey = labelName(topLabel) + ":";
+            top = s.startXp < 0 ? "0" : label(topLabel, s);
+            bottomKey = labelName(bottomLabel) + ":";
+            bottom = s.startXp < 0 ? "0" : label(bottomLabel, s);
+        }
+        int w = CANVAS_WIDTH;
+        int h = canvasHeight();
+        RspsHud.box(x, y, w, h);
+        com.jagex.graphics.Font font = com.jagex.graphics.Fonts.p11 != null ? com.jagex.graphics.Fonts.p11 : RspsHud.font();
+        com.jagex.graphics.FontMetrics metrics = com.jagex.graphics.Fonts.p11Metrics != null ? com.jagex.graphics.Fonts.p11Metrics : RspsHud.metrics();
+        int rowX = x + CANVAS_BORDER + 2;
+        int rowY = y + CANVAS_BORDER + 1;
+        int rowH = Math.max(CANVAS_ICON, 2 * CANVAS_LINE);
+        com.jagex.graphics.Sprite icon = canvasIcon(toolkit, skill);
+        int textX = rowX;
+        if (icon != null) {
+            icon.render(rowX, rowY + (rowH - icon.getHeight()) / 2);
+            textX = rowX + icon.getWidth() + CANVAS_ICON_GAP;
+        }
+        int right = x + w - CANVAS_BORDER - 4;
+        int base = rowY + CANVAS_LINE - 2;
+        if (font != null) {
+            RspsHud.text(font, topKey, textX, base, 0xFFFFFFFF, false);
+            RspsHud.text(font, top, right - RspsHud.width(metrics, top), base, 0xFFFFFFFF, false);
+            RspsHud.text(font, bottomKey, textX, base + CANVAS_LINE, 0xFFFFFFFF, false);
+            RspsHud.text(font, bottom, right - RspsHud.width(metrics, bottom), base + CANVAS_LINE, 0xFFFFFFFF, false);
+        }
+        // ProgressBarComponent: background (61,56,49), the fill, start level left, end level (or 200M) right, the percentage centred.
+        int barX = x + CANVAS_BORDER;
+        int barY = rowY + rowH + CANVAS_BAR_GAP;
+        int barW = w - 2 * CANVAS_BORDER;
+        toolkit.fillRect(barX, barY, barW, CANVAS_BAR_HEIGHT, 0xFF3D3831);
+        int level = s.startXp < 0 ? 1 : levelForXp((int) s.currentXp());
+        double progress = s.startXp < 0 ? 0 : Math.max(0, Math.min(100, s.progress()));
+        int filled = (int) (barW * progress / 100);
+        if (filled > 0) {
+            toolkit.fillRect(barX, barY, filled, CANVAS_BAR_HEIGHT, 0xFF000000 | SKILL_COLORS[skill]);
+        }
+        if (font != null) {
+            int textBase = barY + CANVAS_BAR_HEIGHT - 4;
+            String left = String.valueOf(level);
+            String end = s.startXp >= 0 && s.endLevelExp() == MAX_SKILL_XP ? "200M" : String.valueOf(level + 1);
+            String centre = TWO_DECIMAL.format(progress).replaceAll("\\.?0+$", "") + "%";
+            RspsHud.text(font, left, barX + 2, textBase, 0xFFFFFFFF, false);
+            RspsHud.text(font, end, barX + barW - 2 - RspsHud.width(metrics, end), textBase, 0xFFFFFFFF, false);
+            RspsHud.text(font, centre, barX + (barW - RspsHud.width(metrics, centre)) / 2, textBase, 0xFFFFFFFF, false);
+        }
+    }
+
+    /** The small skill icons the panel uses (skill_icons_small/*.png), as sprites for this toolkit. */
+    private static com.jagex.graphics.Sprite canvasIcon(com.jagex.graphics.Toolkit toolkit, int skill) {
+        if (canvasIconsFor != toolkit) {
+            Arrays.fill(canvasIcons, null);
+            canvasIconsFor = toolkit;
+        }
+        if (canvasIcons[skill] == null) {
+            String file = SKILL_FILES[skill];
+            BufferedImage image = ImageUtil.load("skill_icons_small/" + (file == null ? "overall" : file) + ".png");
+            if (image == null) {
+                return null;
+            }
+            int width = image.getWidth();
+            int height = image.getHeight();
+            int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
+            for (int i = 0; i < pixels.length; i++) {
+                pixels[i] = (pixels[i] >>> 24) < 128 ? 0 : pixels[i] | 0xFF000000;
+            }
+            canvasIcons[skill] = toolkit.createSprite(width, width, height, pixels);
+        }
+        return canvasIcons[skill];
+    }
+
     /** XpTrackerPlugin.resetState + clearSaveState: xp went backwards, the save does not belong to this character any more. */
     private static void dropSave() {
         clearForTest();
@@ -430,6 +556,7 @@ public final class RspsXpTracker {
         skills[skill] = new Skill();
         skills[skill].startXp = start;
         subtractOverall(gained);
+        canvas.remove(skill); // XpTrackerPlugin.resetSkillState -> removeOverlay(skill)
         RspsSidebar.refreshXpLater();
     }
 
@@ -507,6 +634,7 @@ public final class RspsXpTracker {
         copy(fresh, overall);
         order = 0;
         Arrays.fill(verify, false);
+        canvas.clear(); // XpTrackerPlugin.resetState removes every on-screen tracker
     }
 
     // ---- values (XpPanelLabel / XpProgressBarLabel) ------------------------------------------------------------------
@@ -765,6 +893,11 @@ public final class RspsXpTracker {
         menu.add(item("Reset/hr", () -> resetPerHour(skill)));
         final boolean paused = s.paused;
         menu.add(item(paused ? "Unpause" : "Pause", () -> pause(skill, !paused)));
+        // 12/21 XpInfoBox canvasItem: "Add to canvas" / "Remove from canvas".
+        menu.add(item(onCanvas(skill) ? "Remove from canvas" : "Add to canvas", () -> {
+            toggleCanvas(skill);
+            rebuild.run();
+        }));
         container.setComponentPopupMenu(menu);
         bar.setComponentPopupMenu(menu);
         MouseAdapter toggle = new MouseAdapter() {

@@ -150,6 +150,15 @@ public final class TestHook {
                 dialogAnswer = rest.equalsIgnoreCase("off") ? null : rest;
                 return "ok answer " + (dialogAnswer == null ? "off" : "'" + dialogAnswer + "'");
             }
+            case "xpcanvas": {
+                // RUNELITE-PLUGINS-12/21: the XP Tracker panel's "Add to canvas" / "Remove from canvas" for skill <n> (the Swing
+                // popup menu is outside the game canvas the hook clicks in).
+                final int skill = Integer.parseInt(rest.trim());
+                final Class<?> tracker = Class.forName("RspsXpTracker"); // default package: only by reflection from here
+                tracker.getDeclaredMethod("toggleCanvas", int.class).invoke(null, skill);
+                final boolean on = (Boolean) tracker.getDeclaredMethod("onCanvas", int.class).invoke(null, skill);
+                return "ok xpcanvas " + skill + " " + (on ? "on" : "off");
+            }
             case "ping": {
                 final Point o = canvasOffset(canvas);
                 final Window w = SwingUtilities.getWindowAncestor(canvas);

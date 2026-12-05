@@ -167,6 +167,20 @@ public final class RuneLitePluginsRegressionTest {
         RspsXpTracker.reset(0);
         RspsXpTracker.saveNow();
         require(!RspsXpTracker.saveFile("someone").isFile(), "Reset everything leaves no save that could come back");
+        // 12/21 Add to canvas (XpInfoBoxOverlay): toggled per skill, in the order added; Reset removes it, an account switch clears all.
+        RspsXpTracker.toggleCanvas(8);
+        RspsXpTracker.toggleCanvas(0);
+        require(RspsXpTracker.onCanvas(8) && java.util.Arrays.equals(RspsXpTracker.canvasSkills(), new int[] {8, 0}), "Add to canvas, in order");
+        RspsXpTracker.toggleCanvas(8);
+        require(!RspsXpTracker.onCanvas(8), "Remove from canvas");
+        RspsXpTracker.reset(0);
+        require(RspsXpTracker.canvasSkills().length == 0, "Reset removes the skill's on-screen tracker");
+        RspsXpTracker.toggleCanvas(3);
+        RspsXpTracker.session("third");
+        require(RspsXpTracker.canvasSkills().length == 0, "another account: no on-screen trackers");
+        require("XP_GAINED".equals(RspsHudConfig.get("xptracker.onScreenDisplayMode")) && "XP_HOUR".equals(RspsHudConfig.get("xptracker.onScreenDisplayModeBottom")),
+            "on-screen display modes default XP Gained / XP/hr");
+        require(RspsHudConfig.bool("xptracker.saveState"), "Save between sessions on by default");
 
         System.out.println("RuneLitePluginsRegressionTest OK");
     }

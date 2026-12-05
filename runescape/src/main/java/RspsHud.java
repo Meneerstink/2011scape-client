@@ -279,6 +279,12 @@ final class RspsHud {
             stackY = panel(RspsHudBoosts.ID, RspsHudBoosts.width(), RspsHudBoosts.height(), x, y, width, height, stackY);
             RspsHudBoosts.addInfoboxes();
         }
+        // RUNELITE-PLUGINS-12/21: XP Tracker 'Add to canvas' (XpInfoBoxOverlay, TOP_LEFT panels; Alt-drag moves each).
+        if (RspsHudConfig.enabled("xptracker")) {
+            for (int skill : RspsXpTracker.canvasSkills()) {
+                stackY = panel(XP_CANVAS + skill, RspsXpTracker.CANVAS_WIDTH, RspsXpTracker.canvasHeight(), x, y, width, height, stackY);
+            }
+        }
         if (RspsHudConfig.enabled("timers")) {
             RspsHudTimers.addInfoboxes();
         }
@@ -363,6 +369,9 @@ final class RspsHud {
     }
 
     /** Places and draws one panel; returns the next free y of the default stack. */
+    /** Overlay-layout id prefix of the XP Tracker on-screen trackers (+ skill index). */
+    static final String XP_CANVAS = "xptracker.canvas.";
+
     private static int panel(String id, int panelWidth, int panelHeight, int viewX, int viewY, int viewWidth, int viewHeight, int stackY) {
         if (panelHeight <= 0 || panelWidth <= 0) {
             return stackY;
@@ -377,6 +386,8 @@ final class RspsHud {
             RspsPkHud.drawFight(at[0], at[1]);
         } else if (id.equals(RspsHudBoosts.ID)) {
             RspsHudBoosts.draw(at[0], at[1], panelHeight);
+        } else if (id.startsWith(XP_CANVAS)) {
+            RspsXpTracker.drawCanvas(Integer.parseInt(id.substring(XP_CANVAS.length())), at[0], at[1]);
         } else {
             RspsInfoBoxes.draw(at[0], at[1]);
         }
