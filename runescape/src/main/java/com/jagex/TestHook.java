@@ -13,6 +13,8 @@ import java.awt.Insets;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.Window;
+import java.awt.Dialog;
+import java.awt.Frame;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -162,6 +164,87 @@ public final class TestHook {
                 toggle.invoke(null, skill);
                 final boolean on = (Boolean) onCanvas.invoke(null, skill);
                 return "ok xpcanvas " + skill + " " + (on ? "on" : "off");
+            }
+            case "sidebar": {
+                // SPELER-20261205-1 (P0 'tile indicator kleur kiezen crasht de client'): drive the Swing sidebar the hook cannot click.
+                // 'sidebar open <pluginId>' = its config page; 'sidebar click <componentName>' = doClick later on the event thread
+                // (a modal dialog then runs there); 'sidebar windows' = every open window (title, visible, bounds, modal);
+                // 'sidebar closedialogs' = dispose every open Dialog.
+                final String sub = p.length > 0 ? p[0].toLowerCase() : "";
+                final Class<?> sidebar = Class.forName("RspsSidebar");
+                switch (sub) {
+                    case "open": {
+                        final java.lang.reflect.Method open = sidebar.getDeclaredMethod("openLater", String.class);
+                        open.setAccessible(true);
+                        open.invoke(null, p[1]);
+                        return "ok sidebar open " + p[1];
+                    }
+                    case "click": {
+                        final java.lang.reflect.Field inst = sidebar.getDeclaredField("instance");
+                        inst.setAccessible(true);
+                        final Object bar = inst.get(null);
+                        if (bar == null) return "err no sidebar";
+                        final java.lang.reflect.Method find = sidebar.getDeclaredMethod("find", String.class);
+                        find.setAccessible(true);
+                        final java.util.concurrent.atomic.AtomicReference<String> found = new java.util.concurrent.atomic.AtomicReference<>();
+                        EventQueue.invokeAndWait(() -> {
+                            try {
+                                final Object c = find.invoke(bar, p[1]);
+                                found.set(c == null ? null : c.getClass().getSimpleName());
+                                if (c instanceof javax.swing.AbstractButton) {
+                                    final javax.swing.AbstractButton b = (javax.swing.AbstractButton) c;
+                                    SwingUtilities.invokeLater(b::doClick);
+                                }
+                            } catch (Exception e) {
+                                found.set("error " + e);
+                            }
+                        });
+                        return found.get() == null ? "err no component " + p[1] : "ok sidebar click " + p[1] + " (" + found.get() + ")";
+                    }
+                    case "windows": {
+                        final StringBuilder sb = new StringBuilder("ok windows");
+                        for (Window w : Window.getWindows()) {
+                            if (!w.isDisplayable()) continue;
+                            final String title = w instanceof Dialog ? ((Dialog) w).getTitle() : w instanceof Frame ? ((Frame) w).getTitle() : "";
+                            sb.append(" | ").append(w.getClass().getSimpleName()).append(" '").append(title).append("' vis=").append(w.isVisible())
+                                .append(" showing=").append(w.isShowing()).append(" ").append(w.getBounds().x).append(",").append(w.getBounds().y)
+                                .append(" ").append(w.getWidth()).append("x").append(w.getHeight())
+                                .append(w instanceof Dialog ? " modal=" + ((Dialog) w).isModal() : "")
+                                .append(" focused=").append(w.isFocused()).append(" top=").append(w.isAlwaysOnTop());
+                        }
+                        return sb.toString();
+                    }
+                    case "pick": {
+                        // 'sidebar pick rrggbb': the open colour chooser gets that colour and its OK button is pressed.
+                        final java.awt.Color colour = new java.awt.Color(Integer.parseInt(p[1], 16));
+                        final java.util.concurrent.atomic.AtomicReference<String> res = new java.util.concurrent.atomic.AtomicReference<>("err no chooser");
+                        EventQueue.invokeAndWait(() -> {
+                            for (Window w : Window.getWindows()) {
+                                if (!(w instanceof Dialog) || !w.isShowing()) continue;
+                                final javax.swing.JColorChooser cc = findType(w, javax.swing.JColorChooser.class);
+                                final javax.swing.JButton ok = findButton(w, "OK");
+                                if (cc == null || ok == null) continue;
+                                cc.setColor(colour);
+                                SwingUtilities.invokeLater(ok::doClick);
+                                res.set("ok picked " + p[1]);
+                            }
+                        });
+                        return res.get();
+                    }
+                    case "closedialogs": {
+                        int n = 0;
+                        for (Window w : Window.getWindows()) {
+                            if (w instanceof Dialog && w.isShowing()) {
+                                final Window d = w;
+                                SwingUtilities.invokeLater(d::dispose);
+                                n++;
+                            }
+                        }
+                        return "ok closed " + n;
+                    }
+                    default:
+                        return "err sidebar open <plugin> | click <name> | windows | closedialogs";
+                }
             }
             case "ping": {
                 final Point o = canvasOffset(canvas);
@@ -435,6 +518,28 @@ public final class TestHook {
     }
 
     /** Where the game canvas sits inside the window's client area. */
+    private static <T> T findType(Component c, Class<T> type) {
+        if (type.isInstance(c)) return type.cast(c);
+        if (c instanceof java.awt.Container) {
+            for (Component child : ((java.awt.Container) c).getComponents()) {
+                final T t = findType(child, type);
+                if (t != null) return t;
+            }
+        }
+        return null;
+    }
+
+    private static javax.swing.JButton findButton(Component c, String text) {
+        if (c instanceof javax.swing.JButton && text.equals(((javax.swing.JButton) c).getText())) return (javax.swing.JButton) c;
+        if (c instanceof java.awt.Container) {
+            for (Component child : ((java.awt.Container) c).getComponents()) {
+                final javax.swing.JButton b = findButton(child, text);
+                if (b != null) return b;
+            }
+        }
+        return null;
+    }
+
     private static Point canvasOffset(Canvas canvas) {
         final Window w = SwingUtilities.getWindowAncestor(canvas);
         final Point c = canvas.getLocationOnScreen();
