@@ -117,6 +117,8 @@ final class RspsHud {
                 RspsPhotoPanel.handlePreset(rest);
             } else if (kind.equals("tmr")) {
                 RspsHudTimers.update(rest);
+            } else if (kind.equals("multi")) {
+                RspsWildyLines.handle(rest); // RUNELITE-PLUGINS-12/09: Wilderness Lines (server multi chunks)
             } else if (kind.equals("heal")) {
                 RspsStatusBars.handleHeals(rest); // RUNELITE-PLUGINS-12/17: Status Bars restore preview (server Food heals)
             } else if (kind.equals("bosst")) {
@@ -177,6 +179,7 @@ final class RspsHud {
         if (resetBots) resetPhotoStudio();
         RspsHudTimers.reset();
         RspsBossTimers.reset();
+        RspsWildyLines.reset();
         RspsHudGroundItems.reset();
         DeadmanSkullHud.reset();
         GraveWorldMapMarker.reset();
@@ -260,6 +263,7 @@ final class RspsHud {
         }
         RspsGroundMarkers.render(x, y); // RUNELITE-PLUGINS-12/02: RuneLite Ground Markers
         RspsTileIndicators.render(x, y); // RUNELITE-PLUGINS-12/01: RuneLite Tile Indicators
+        RspsWildyLines.render(x, y); // RUNELITE-PLUGINS-12/09: Wilderness Lines (server multi chunks)
         RspsQuestHelperHints.drawNpcHighlight(x, y);
         RspsToaExtended.render(x, y, width, height); // N610: RuneLite ToA Extended scene overlays
         RspsScriptOverlay.drawTarget(x, y); // v4 Bruine Bonen Technologia: box + name on your target

@@ -55,6 +55,14 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsStatusBars.restoreValue("HITPOINTS") == 0, "only the inventory itself (RuneLite InterfaceID.Inventory.ITEMS)");
         MiniMenu.topEntry = null;
 
+        // RUNELITE-PLUGINS-12/09 Wilderness Lines: the server's multi chunks, bit = x + z * size, first bit = high bit of the hex.
+        require(RspsHudConfig.enabled("wildylines") && "SHOW_IN_PVP".equals(RspsHudConfig.get("wildylines.multicombatZoneVisibility"))
+            && !RspsHudConfig.bool("wildylines.showWildernessLevelLines"), "Wilderness Lines on, multicombat shown, level lines off");
+        RspsWildyLines.handle("400|450|0|3|a1"); // 1010 0001 -> chunks (0,0) (2,0) and (1,2) of a 3x3 window
+        require(RspsWildyLines.isMulti(400, 450) && !RspsWildyLines.isMulti(401, 450) && RspsWildyLines.isMulti(402, 450), "row 0 = 101");
+        require(!RspsWildyLines.isMulti(400, 452) && RspsWildyLines.isMulti(401, 452) && !RspsWildyLines.isMulti(399, 450), "bit 7 = (1,2); outside = single");
+        RspsWildyLines.reset();
+
         RspsBossTimers.reset();
         RspsBossTimers.handle("12816|150|General Graardor");
         RspsBossTimers.handle("12816|150|General Graardor");

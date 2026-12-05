@@ -108,6 +108,8 @@ final class RspsHudConfig {
         {"itemcharges", "Item Charges", "Show number of item charges remaining"},
         // RUNELITE-PLUGINS-12/07: RuneLite BossTimersPlugin @PluginDescriptor (enabled by default, no settings).
         {"bosstimers", "Boss Timers", "Show boss spawn timer overlays"},
+        // RUNELITE-PLUGINS-12/09: RuneLite Multi-Lines (MultiIndicatorsPlugin) as the owner names it.
+        {"wildylines", "Wilderness Lines", "Show borders of multicombat and wilderness level areas"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();
@@ -726,6 +728,14 @@ final class RspsHudConfig {
         bool(ic, "showAbyssalBraceletCharges", "Abyssal bracelet charges", "Show abyssal bracelet item charges.", true, charges);
         bool(ic, "showPotionDoseCount", "Potion doses", "Show remaining potion doses.", false, charges);
         bool(ic, "showGuthixRestDoses", "Guthix rest doses", "Show guthix rest doses.", true, charges);
+
+        // RUNELITE-PLUGINS-12/09: RuneLite MultiIndicatorsConfig (multicombat magenta, wilderness level lines white and off).
+        // Not here yet: collision detection, minimap lines, PvP safe zones.
+        String w = RspsWildyLines.PLUGIN;
+        choice(w, "multicombatZoneVisibility", "Multicombat zones", "Determine where multicombat zones should be shown", "SHOW_IN_PVP", RspsWildyLines.VISIBILITY, RspsWildyLines.VISIBILITY_NAMES, null);
+        bool(w, "showWildernessLevelLines", "Show wilderness level lines", "Show wilderness level lines", false, null);
+        colour(w, "multicombatColor", "Multicombat zone color", "Choose color to use for marking multicombat zones", "ffff00ff", null);
+        colour(w, "wildernessLevelLinesColor", "Wilderness level lines color", "Choose color to use for marking wilderness level lines", "ffffffff", null);
     }
 
     static {
