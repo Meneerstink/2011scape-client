@@ -110,6 +110,8 @@ public final class DynamicWall extends Wall implements Location {
             model.renderOrtho(matrix, local36.pickingCylinders[0], OrthoMode.renderZoom, 0);
         } else {
             model.render(matrix, local36.pickingCylinders[0], 0);
+            // RUNELITE-PLUGINS-12/12: walls too (Barrows tunnel doors are wall objects, donor WallObjectSpawned).
+            RspsModelOutline.locRendered(this.getId(), super.x >> 9, super.z >> 9, model, matrix);
         }
 
         if (this.entity.particleSystem != null) {

@@ -306,6 +306,8 @@ public final class StaticWall extends Wall implements Location {
             this.model.renderOrtho(local20, local34.pickingCylinders[0], OrthoMode.renderZoom, 0);
         } else {
             this.model.render(local20, local34.pickingCylinders[0], 0);
+            // RUNELITE-PLUGINS-12/12: walls too (Barrows tunnel doors are wall objects, donor WallObjectSpawned).
+            RspsModelOutline.locRendered(this.getId(), super.x >> 9, super.z >> 9, this.model, local20);
         }
         return local34;
     }
