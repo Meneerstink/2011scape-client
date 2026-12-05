@@ -43,6 +43,18 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
             "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");
 
+        // RUNELITE-PLUGINS-12/07 Boss Timers: on by default; a new kill of the same boss replaces its timer; 0 ticks = none.
+        require(RspsHudConfig.enabled("bosstimers"), "Boss Timers on by default");
+        RspsBossTimers.reset();
+        RspsBossTimers.handle("12816|150|General Graardor");
+        RspsBossTimers.handle("12816|150|General Graardor");
+        RspsBossTimers.handle("12703|50|King Black Dragon");
+        require(RspsBossTimers.count() == 2, "one timer per boss");
+        RspsBossTimers.handle("bad|x|y");
+        RspsBossTimers.handle("1|0|King Black Dragon");
+        require(RspsBossTimers.count() == 1, "0 ticks clears that boss, bad input ignored");
+        RspsBossTimers.reset();
+
         // Menu Entry Swapper: the menu bottom (index 0) to top; the top entry is the left-click.
         RspsHudConfig.put("menuentryswapper.enabled", "true");
         List<MiniMenuEntryInner> banker = menu("Examine", "<col=ffff00>Banker", "Collect", "<col=ffff00>Banker",

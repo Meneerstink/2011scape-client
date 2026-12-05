@@ -106,6 +106,8 @@ final class RspsHudConfig {
         {"pvpperformancetracker", "PvP Performance Tracker", "Tracks your PvP fights: off-pray hits, expected damage, damage dealt and more"},
         // RUNELITE-PLUGINS-12/06: RuneLite ItemChargePlugin @PluginDescriptor (enabled by default).
         {"itemcharges", "Item Charges", "Show number of item charges remaining"},
+        // RUNELITE-PLUGINS-12/07: RuneLite BossTimersPlugin @PluginDescriptor (enabled by default, no settings).
+        {"bosstimers", "Boss Timers", "Show boss spawn timer overlays"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();

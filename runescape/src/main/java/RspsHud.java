@@ -117,6 +117,8 @@ final class RspsHud {
                 RspsPhotoPanel.handlePreset(rest);
             } else if (kind.equals("tmr")) {
                 RspsHudTimers.update(rest);
+            } else if (kind.equals("bosst")) {
+                RspsBossTimers.handle(rest); // RUNELITE-PLUGINS-12/07: Boss Timers (server BossTimers)
             } else if (kind.equals("gi")) {
                 RspsHudGroundItems.update(rest);
             } else if (kind.equals("gdelay")) {
@@ -172,6 +174,7 @@ final class RspsHud {
         if (resetBots) RspsBotPanel.reset(); // General resets still revoke permission and pending staff commands.
         if (resetBots) resetPhotoStudio();
         RspsHudTimers.reset();
+        RspsBossTimers.reset();
         RspsHudGroundItems.reset();
         DeadmanSkullHud.reset();
         GraveWorldMapMarker.reset();
@@ -297,6 +300,7 @@ final class RspsHud {
         if (RspsHudConfig.enabled("timers")) {
             RspsHudTimers.addInfoboxes();
         }
+        RspsBossTimers.addInfoboxes(); // RUNELITE-PLUGINS-12/07: its own plugin switch inside
         if (RspsInfoBoxes.count() > 0) {
             int[] hud = DeadmanSkullHud.recentBlock();
             if (hud != null) {
