@@ -17,7 +17,7 @@ import java.awt.Rectangle;
  * InterfaceDestination opens the tabs in). Values: Hitpoints = stat 3 current / base, Prayer = varp 2382 (whole points) / base
  * prayer level, Run energy = the client's run energy (0-100), Special attack = varp 300 / 10. Bar colours are RuneLite's
  * (StatusBarsOverlay HEALTH_COLOR, POISONED_COLOR, VENOMED_COLOR, PRAYER_COLOR, ACTIVE_PRAYER_COLOR, ENERGY_COLOR,
- * SPECIAL_ATTACK_COLOR). Not yet: the restore preview (point of RUNELITE-PLUGINS-12).
+ * SPECIAL_ATTACK_COLOR). Restore preview (12/17): Hitpoints from the server's food heals; prayer / run energy restores not yet.
  */
 public final class RspsStatusBars {
 
@@ -110,6 +110,9 @@ public final class RspsStatusBars {
         if (filled > 2 * BORDER_SIZE) {
             Toolkit.active.fillRect(x + BORDER_SIZE, y + BORDER_SIZE + (HEIGHT - filled), WIDTH - 2 * BORDER_SIZE, filled - 2 * BORDER_SIZE, fill);
         }
+        if (RspsHudConfig.bool(PLUGIN + ".enableRestorationBars")) {
+            restore(mode, x, y, max, current);
+        }
         boolean icon = RspsHudConfig.bool(PLUGIN + ".enableSkillIcon") && WIDTH >= MIN_ICON_AND_COUNTER_WIDTH;
         if (icon) {
             Sprite sprite = RspsSprites.sprite(values[3]);
@@ -158,6 +161,67 @@ public final class RspsStatusBars {
             return spec < 0 ? null : new int[]{100, spec / 10, SPECIAL_ATTACK_COLOR, ICON_SPECIAL};
         }
         return null; // DISABLED; WARMTH only in Wintertodt, which this server does not have
+    }
+
+    /** RUNELITE-PLUGINS-12/17: StatusBarsOverlay HEAL_COLOR (255,112,6,150) and BarRenderer OVERHEAL_COLOR (216,255,139,150). */
+    private static final int HEAL_COLOR = 0x96FF7006;
+    private static final int OVERHEAL_COLOR = 0x96D8FF8B;
+    private static final int INVENTORY = 679;
+
+    /** Item id -> Hitpoints it heals (whole levels, as the server heals), sent by the server (`heal|id:hp,...`, server Foods). */
+    private static final java.util.Map<Integer, Integer> HEALS = new java.util.concurrent.ConcurrentHashMap<Integer, Integer>();
+
+    static void handleHeals(String rest) {
+        for (String pair : rest.split(",")) {
+            int colon = pair.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            try {
+                HEALS.put(Integer.parseInt(pair.substring(0, colon)), Integer.parseInt(pair.substring(colon + 1)));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    }
+
+    /**
+     * StatusBarsOverlay.getRestoreValue: the top menu entry (menu closed) on an inventory item; its heal in Hitpoints (the server sends
+     * what Foods really heals this player). Only Hitpoints yet: prayer and run energy restores are a later point.
+     */
+    static int restoreValue(String mode) {
+        if (!"HITPOINTS".equals(mode) || MiniMenu.open) {
+            return 0;
+        }
+        MiniMenuEntryInner top = MiniMenu.topEntry;
+        if (top == null || top.objId < 0 || (top.v2 >>> 16) != INVENTORY) {
+            return 0;
+        }
+        Integer heal = HEALS.get(top.objId);
+        return heal == null ? 0 : heal;
+    }
+
+    /** BarRenderer.renderRestore. */
+    private static void restore(String mode, int x, int y, int max, int current) {
+        int heal = restoreValue(mode);
+        if (heal <= 0) {
+            return;
+        }
+        int filledCurrent = barHeight(max, current, HEIGHT);
+        int filledHeal = barHeight(max, heal, HEIGHT);
+        int fillY;
+        int fillHeight;
+        int colour = HEAL_COLOR;
+        if (filledHeal + filledCurrent > HEIGHT) {
+            colour = OVERHEAL_COLOR;
+            fillY = y + BORDER_SIZE;
+            fillHeight = HEIGHT - filledCurrent - BORDER_SIZE;
+        } else {
+            fillY = y + BORDER_SIZE + HEIGHT - (filledCurrent + filledHeal);
+            fillHeight = filledHeal;
+        }
+        if (fillHeight > 0) {
+            Toolkit.active.fillRect(x + BORDER_SIZE, fillY, WIDTH - 2 * BORDER_SIZE, fillHeight, colour);
+        }
     }
 
     /** BarRenderer.getBarHeight. */

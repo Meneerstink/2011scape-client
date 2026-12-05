@@ -45,6 +45,16 @@ public final class RuneLitePluginsRegressionTest {
 
         // RUNELITE-PLUGINS-12/07 Boss Timers: on by default; a new kill of the same boss replaces its timer; 0 ticks = none.
         require(RspsHudConfig.enabled("bosstimers"), "Boss Timers on by default");
+        // RUNELITE-PLUGINS-12/17 restore preview: hovering an inventory shark (server: 20 Hitpoints) previews 20.
+        RspsStatusBars.handleHeals("385:20,379:12,bad,7:x");
+        MiniMenu.open = false;
+        MiniMenu.topEntry = new MiniMenuEntryInner("Eat", "Shark", -1, 0, 385, 1L, (679 << 16), 0, true, false, 0L, false);
+        require(RspsStatusBars.restoreValue("HITPOINTS") == 20, "shark previews 20 Hitpoints levels");
+        require(RspsStatusBars.restoreValue("PRAYER") == 0, "no prayer preview yet");
+        MiniMenu.topEntry = new MiniMenuEntryInner("Eat", "Shark", -1, 0, 385, 1L, (763 << 16), 0, true, false, 0L, false);
+        require(RspsStatusBars.restoreValue("HITPOINTS") == 0, "only the inventory itself (RuneLite InterfaceID.Inventory.ITEMS)");
+        MiniMenu.topEntry = null;
+
         RspsBossTimers.reset();
         RspsBossTimers.handle("12816|150|General Graardor");
         RspsBossTimers.handle("12816|150|General Graardor");

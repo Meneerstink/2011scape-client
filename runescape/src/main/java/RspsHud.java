@@ -117,6 +117,8 @@ final class RspsHud {
                 RspsPhotoPanel.handlePreset(rest);
             } else if (kind.equals("tmr")) {
                 RspsHudTimers.update(rest);
+            } else if (kind.equals("heal")) {
+                RspsStatusBars.handleHeals(rest); // RUNELITE-PLUGINS-12/17: Status Bars restore preview (server Food heals)
             } else if (kind.equals("bosst")) {
                 RspsBossTimers.handle(rest); // RUNELITE-PLUGINS-12/07: Boss Timers (server BossTimers)
             } else if (kind.equals("gi")) {
