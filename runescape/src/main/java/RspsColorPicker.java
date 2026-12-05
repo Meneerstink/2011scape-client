@@ -31,6 +31,13 @@ final class RspsColorPicker {
                     }
                 }, null);
                 JDialog dialog = holder[0];
+                // T4 05-12 22:54: JColorChooser's OK/Cancel only HIDE the dialog; every pick left one hidden window behind.
+                dialog.addComponentListener(new java.awt.event.ComponentAdapter() {
+                    @Override
+                    public void componentHidden(java.awt.event.ComponentEvent e) {
+                        dialog.dispose();
+                    }
+                });
                 dialog.setAlwaysOnTop(true);
                 Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
                 dialog.setLocationRelativeTo(owner != null ? owner : parent);
