@@ -109,7 +109,7 @@ final class RspsHudConfig {
         // RUNELITE-PLUGINS-12/07: RuneLite BossTimersPlugin @PluginDescriptor (enabled by default, no settings).
         {"bosstimers", "Boss Timers", "Show boss spawn timer overlays"},
         // RUNELITE-PLUGINS-12/09: RuneLite Multi-Lines (MultiIndicatorsPlugin) as the owner names it.
-        {"wildylines", "Wilderness Lines", "Show borders of multicombat and wilderness level areas"},
+        {"wildylines", "Wilderness Lines", "Show wilderness multicombat areas, the dragon spear range to those areas, and level 20 and 30 lines."},
         // RUNELITE-PLUGINS-12/12: plugin hub Barrows Door Highlighter (its @PluginDescriptor has no description).
         {"barrowsdoors", "Barrows Door Highlighter", "Highlights the unlocked and locked doors in the Barrows tunnels"},
         // RUNELITE-PLUGINS-12/11: plugin hub CoX Additions - CoX Timers (@PluginDescriptor name/description).
@@ -733,13 +733,17 @@ final class RspsHudConfig {
         bool(ic, "showPotionDoseCount", "Potion doses", "Show remaining potion doses.", false, charges);
         bool(ic, "showGuthixRestDoses", "Guthix rest doses", "Show guthix rest doses.", true, charges);
 
-        // RUNELITE-PLUGINS-12/09: RuneLite MultiIndicatorsConfig (multicombat magenta, wilderness level lines white and off).
-        // Not here yet: collision detection, minimap lines, PvP safe zones.
+        // RUNELITE-PLUGINS-12/09: Wilderness Lines. Hidden donor option multiAreaMismatchAlert left out (our multi map is the server's own).
         String w = RspsWildyLines.PLUGIN;
-        choice(w, "multicombatZoneVisibility", "Multicombat zones", "Determine where multicombat zones should be shown", "SHOW_IN_PVP", RspsWildyLines.VISIBILITY, RspsWildyLines.VISIBILITY_NAMES, null);
-        bool(w, "showWildernessLevelLines", "Show wilderness level lines", "Show wilderness level lines", false, null);
-        colour(w, "multicombatColor", "Multicombat zone color", "Choose color to use for marking multicombat zones", "ffff00ff", null);
-        colour(w, "wildernessLevelLinesColor", "Wilderness level lines color", "Choose color to use for marking wilderness level lines", "ffffffff", null);
+        // WildernessLinesConfig (hub, Nightfirecat): Color.RED / ORANGE / GREEN / CYAN, sections Multi Lines and Level Lines.
+        bool(w, "onlyShowInWilderness", "Only show in Wilderness", "Only show the lines if you are in the Wilderness", true, null);
+        colour(w, "multiLinesColor", "Multi lines color", "Color of lines bordering multi-combat zones in the wilderness", "ffff0000", "Multi Lines");
+        bool(w, "showSpearLines", "Show spear lines", "Show the area in which you can potentially speared into a multi-combat zone", false, "Multi Lines");
+        colour(w, "spearLinesColor", "Spear lines color", "Color of lines bordering spear areas surrounding multi-combat zones in the wilderness", "ffffc800", "Multi Lines");
+        bool(w, "show20Line", "Show 20 line", "Show a line which separates 20 from 21 wilderness", false, "Level Lines");
+        colour(w, "twentyLineColor", "20 line color", "Color of the line separating 20 from 21 wilderness", "ff00ff00", "Level Lines");
+        bool(w, "show30Line", "Show 30 line", "Show a line which separates 30 from 31 wilderness", true, "Level Lines");
+        colour(w, "thirtyLineColor", "30 line color", "Color of the line separating 30 from 31 wilderness", "ff00ffff", "Level Lines");
 
         // RUNELITE-PLUGINS-12/12: BarrowsDoorHighlighterConfig (Color.GREEN / Color.RED, @Alpha).
         String bd = RspsBarrowsDoors.PLUGIN;

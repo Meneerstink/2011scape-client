@@ -56,14 +56,20 @@ public final class RuneLitePluginsRegressionTest {
         MiniMenu.topEntry = null;
 
         // RUNELITE-PLUGINS-12/09 Wilderness Lines: the server's multi chunks, bit = x + z * size, first bit = high bit of the hex.
-        require(RspsHudConfig.enabled("wildylines") && "SHOW_IN_PVP".equals(RspsHudConfig.get("wildylines.multicombatZoneVisibility"))
-            && !RspsHudConfig.bool("wildylines.showWildernessLevelLines"), "Wilderness Lines on, multicombat shown, level lines off");
-        RspsWildyLines.handle("3200|3600|0|0|h4.10.20,v0.3.7");
-        RspsWildyLines.handle("3200|3600|0|1|v5.5.2,bad,x1.2.3");
-        require(RspsWildyLines.describe().equals(java.util.Arrays.asList("h 3204 3610 20", "v 3200 3603 7", "v 3205 3605 2")),
-            "segments from the base, appended by seq 1: " + RspsWildyLines.describe());
-        RspsWildyLines.handle("3200|3600|0|0|");
-        require(RspsWildyLines.describe().isEmpty(), "seq 0 without segments = no borders");
+        // WildernessLinesConfig defaults: only in the Wilderness, red multi, spear off (orange), 20 off (green), 30 on (cyan).
+        require(RspsHudConfig.enabled("wildylines") && RspsHudConfig.bool("wildylines.onlyShowInWilderness")
+            && RspsHudConfig.colour("wildylines.multiLinesColor") == 0xFFFF0000 && !RspsHudConfig.bool("wildylines.showSpearLines")
+            && RspsHudConfig.colour("wildylines.spearLinesColor") == 0xFFFFC800 && !RspsHudConfig.bool("wildylines.show20Line")
+            && RspsHudConfig.colour("wildylines.twentyLineColor") == 0xFF00FF00 && RspsHudConfig.bool("wildylines.show30Line")
+            && RspsHudConfig.colour("wildylines.thirtyLineColor") == 0xFF00FFFF, "Wilderness Lines defaults as the donor");
+        require(RspsWildyLines.TWENTY_LINES[0][1] == 3680 && RspsWildyLines.THIRTY_LINES[0][1] == 3760, "20/30 lines at z 3680 / 3760");
+        RspsWildyLines.handle("3200|3600|0|0|w1,h4.10.20,v0.3.7");
+        RspsWildyLines.handle("3200|3600|0|1|v5.5.2,bad,x1.2.3,sh0.1.4");
+        require(RspsWildyLines.describe().equals(java.util.Arrays.asList("h 3204 3610 20", "v 3200 3603 7", "v 3205 3605 2", "sh 3200 3601 4")),
+            "segments from the base, appended by seq 1, spear marked: " + RspsWildyLines.describe());
+        require(RspsWildyLines.inWilderness(), "w1 = in the Wilderness");
+        RspsWildyLines.handle("3200|3600|0|0|w0");
+        require(RspsWildyLines.describe().isEmpty() && !RspsWildyLines.inWilderness(), "seq 0 without segments = no borders, w0 = outside");
         RspsWildyLines.reset();
 
         // RUNELITE-PLUGINS-12/12 Barrows Door Highlighter: the 32 door leaves, "Open" = unlocked, both highlighted by default.
