@@ -83,6 +83,10 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsHudConfig.enabled("coxtimers") && "RESPECT_INGAME_SETTING".equals(RspsHudConfig.get("coxtimers.preciseTimers"))
             && RspsHudConfig.bool("coxtimers.showOlmPhaseTimers"), "CoX Timers defaults (CoxTimersConfig)");
 
+        // rb 05-12: backpack slots are cc_create children (id = index, layer = 679:0) - Item Charges must look at the layer.
+        require(RspsItemCharges.interfaceOf(3, 679 << 16) == 679 && RspsItemCharges.interfaceOf((387 << 16) | 15, -1) == 387,
+            "item interface from the layer for dynamic children");
+
         RspsBossTimers.reset();
         RspsBossTimers.handle("12816|150|General Graardor");
         RspsBossTimers.handle("12816|150|General Graardor");

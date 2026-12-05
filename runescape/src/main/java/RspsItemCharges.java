@@ -63,8 +63,16 @@ public final class RspsItemCharges {
     }
 
     /** Called right after an item sprite of {@code child} was drawn at (x, y). */
+    /**
+     * The interface a drawn item belongs to. The backpack slots are cc_create children (ScriptRunner: {@code cc.layer = parent.slot},
+     * {@code cc.id = <child index>}), so their own id has no interface in it - rb 05-12 measured if=0 for every inventory item.
+     */
+    static int interfaceOf(int id, int layer) {
+        return (id >>> 16) != 0 ? id >>> 16 : layer >>> 16;
+    }
+
     static void draw(Component child, int x, int y) {
-        if (child.invObject == -1 || !RspsHudConfig.enabled(PLUGIN) || !shownOn(child.id >>> 16)) {
+        if (child.invObject == -1 || !RspsHudConfig.enabled(PLUGIN) || !shownOn(interfaceOf(child.id, child.layer))) {
             return;
         }
         int[] charge = lookup(child.invObject);
