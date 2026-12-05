@@ -82,6 +82,7 @@ final class DeadmanSkullHud {
      * (right 29, top 170 - 0) of the whole screen when the top level has an enum_1135 entry (resizable classic 161 = 250, modern 164 =
      * 215, cache 2686), else (right 0, bottom 40) of the 3D view (fixed 548:10). In resizable it hangs under the minimap and grows down.
      */
+    static final int OSRS_BLOCK_WIDTH = 78;
     static final int OSRS_RESIZABLE_RIGHT = 29;
     static final int OSRS_RESIZABLE_TOP = 170;
     /**
@@ -549,6 +550,8 @@ final class DeadmanSkullHud {
             blockWidth = Math.max(blockWidth, skullWidth + ICON_GAP + textWidth(time));
         }
         blockWidth += 8;
+        // DMM-HUD-OSRS/04: OSRS pvp_icons:icons is 78 wide (pvp_icons_layout if_setsize 78) - text centred in that box.
+        blockWidth = Math.max(blockWidth, OSRS_BLOCK_WIDTH);
         boolean fixedMode = InterfaceManager.getWindowMode() == com.jagex.core.constants.WindowMode.FIXED;
         String layoutId = layoutId(fixedMode);
         // N195 (owner 2026-10-22, OSRS cache 2686 interface 90 component 44: right-aligned, 40 px above the bottom of the game
