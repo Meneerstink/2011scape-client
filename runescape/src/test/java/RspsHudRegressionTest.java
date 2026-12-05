@@ -627,6 +627,15 @@ public final class RspsHudRegressionTest {
             DeadmanSkullHud.viewWidth = 0;
             DeadmanSkullHud.viewHeight = 0;
         }
+        // DMM-HUD-OSRS/05: the gravestone timer pulses red -> white -> red (tob_hud_nameflasher) and is OPAQUE (ARGB 0xFF......);
+        // live 20261205-2213 drew it with alpha 0, so only the black shadow showed.
+        for (long c = 0; c < 90; c++) {
+            int col = DeadmanSkullHud.graveColourAt(c);
+            check((col >>> 24) == 0xFF, "gravestone colour opaque at cycle " + c + ": " + Integer.toHexString(col));
+            check(((col >> 16) & 0xFF) == 0xFF, "gravestone colour keeps full red at cycle " + c + ": " + Integer.toHexString(col));
+        }
+        check(DeadmanSkullHud.graveColourAt(0) == 0xFFFF0000, "cycle 0 = red: " + Integer.toHexString(DeadmanSkullHud.graveColourAt(0)));
+        check(DeadmanSkullHud.graveColourAt(45) == 0xFFFFFFFF, "cycle 45 = white: " + Integer.toHexString(DeadmanSkullHud.graveColourAt(45)));
     }
 
     private static void deadmanHudClearOfChat() {

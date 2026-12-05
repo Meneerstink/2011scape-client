@@ -717,13 +717,22 @@ final class DeadmanSkullHud {
      * 90 client cycles (1.8 seconds).
      */
     private static int graveColour() {
-        long cycle = (System.currentTimeMillis() / 20L) % 90L;
+        return graveColourAt(System.currentTimeMillis() / 20L);
+    }
+
+    /**
+     * The colour at client cycle [cycle20ms]. ARGB like every other HUD colour here: 0xFF opaque (DMM-HUD-OSRS/05 05-12: without the
+     * alpha byte the text was transparent and only its black shadow showed - live 20261205-2213 '1:54' in black).
+     */
+    static int graveColourAt(long cycle20ms) {
+        long cycle = cycle20ms % 90L;
         if (cycle > 45) {
             cycle = 90 - cycle;
         }
-        int level = (int) (Math.sqrt(cycle * 255.0) * 255.0 / Math.sqrt(11475.0));
+        // CS2 integer maths: scale(invpow(cycle * 255, 2), invpow(11475, 2), 255) = isqrt(cycle * 255) * 255 / isqrt(11475).
+        int level = (int) Math.sqrt(cycle * 255.0) * 255 / (int) Math.sqrt(11475.0);
         level = Math.max(0, Math.min(255, level));
-        return 0xFF0000 | (level << 8) | level;
+        return 0xFFFF0000 | (level << 8) | level;
     }
 
     /** The emblem's own inventory icon (rendered on the next frame when no interface drew it yet, N219; the text still shows). */
