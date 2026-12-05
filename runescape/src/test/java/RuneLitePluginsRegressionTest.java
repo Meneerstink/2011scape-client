@@ -154,6 +154,9 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsXpTracker.saveFile("someone").isFile(), "the previous account's trackers are saved on the switch");
         RspsXpTracker.session("someone");
         require(RspsXpTracker.skill(0).totalGained() == 100 && RspsXpTracker.overall().totalGained() == 100, "saved trackers come back");
+        RspsXpTracker.saveNow(); // the first tick after login saves before the login stats arrive (rb 05-12 06:19)
+        require(RspsXpTracker.saveFile("someone").isFile() && contains(RspsXpTracker.saveFile("someone"), "skill.0="),
+            "a save before the login stats keeps the restored skill");
         RspsXpTracker.stat(0, 700, 3_000); // 100 xp gained while logged out (another client): moves the start, no gain
         require(RspsXpTracker.skill(0).totalGained() == 100, "xp gained while logged out is not counted");
         RspsXpTracker.stat(0, 750, 4_000);
@@ -183,6 +186,10 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsHudConfig.bool("xptracker.saveState"), "Save between sessions on by default");
 
         System.out.println("RuneLitePluginsRegressionTest OK");
+    }
+
+    private static boolean contains(java.io.File f, String text) throws java.io.IOException {
+        return new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.ISO_8859_1).contains(text);
     }
 
     private static List<MiniMenuEntryInner> menu(String... opTarget) {

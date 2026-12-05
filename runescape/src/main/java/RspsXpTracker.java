@@ -354,7 +354,9 @@ public final class RspsXpTracker {
         Properties p = new Properties();
         for (int i = 0; i < SKILLS; i++) {
             Skill s = skills[i];
-            if (s.startXp >= 0 && s.totalGained() > 0 && !verify[i]) {
+            // A restored skill still waiting for its first value after login is saved as restored (rb 05-12 06:19: leaving it
+            // out lost Woodcutting, because the first tick after the login saves before the login stats arrive).
+            if (s.startXp >= 0 && s.totalGained() > 0) {
                 p.setProperty("skill." + i, single(s));
             }
             if (s.compact) {
