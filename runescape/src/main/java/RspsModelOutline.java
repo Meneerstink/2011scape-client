@@ -52,6 +52,9 @@ final class RspsModelOutline {
     /** StaticLocation / DynamicLocation / StaticGroundDecor render hook (Apmeken vents + roof supports + statue, Het mirrors). */
     static void locRendered(int id, int tileX, int tileZ, Model model, Matrix matrix) {
         Request request = RspsToaExtended.outlineForLoc(id, tileX, tileZ);
+        if (request == null) {
+            request = RspsBarrowsDoors.request(id); // RUNELITE-PLUGINS-12/12: Barrows Door Highlighter
+        }
         if (request == null || model == null || matrix == null || Toolkit.active == null) {
             return;
         }

@@ -110,6 +110,8 @@ final class RspsHudConfig {
         {"bosstimers", "Boss Timers", "Show boss spawn timer overlays"},
         // RUNELITE-PLUGINS-12/09: RuneLite Multi-Lines (MultiIndicatorsPlugin) as the owner names it.
         {"wildylines", "Wilderness Lines", "Show borders of multicombat and wilderness level areas"},
+        // RUNELITE-PLUGINS-12/12: plugin hub Barrows Door Highlighter (its @PluginDescriptor has no description).
+        {"barrowsdoors", "Barrows Door Highlighter", "Highlights the unlocked and locked doors in the Barrows tunnels"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();
@@ -736,6 +738,12 @@ final class RspsHudConfig {
         bool(w, "showWildernessLevelLines", "Show wilderness level lines", "Show wilderness level lines", false, null);
         colour(w, "multicombatColor", "Multicombat zone color", "Choose color to use for marking multicombat zones", "ffff00ff", null);
         colour(w, "wildernessLevelLinesColor", "Wilderness level lines color", "Choose color to use for marking wilderness level lines", "ffffffff", null);
+
+        // RUNELITE-PLUGINS-12/12: BarrowsDoorHighlighterConfig (Color.GREEN / Color.RED, @Alpha).
+        String bd = RspsBarrowsDoors.PLUGIN;
+        choice(bd, "highlightDoors", "Highlight Doors", "Select which type of doors to highlight.", "BOTH", RspsBarrowsDoors.MODES, RspsBarrowsDoors.MODE_NAMES, null);
+        colour(bd, "unlockedDoorColor", "Unlocked Door Color", "Select the unlocked door color.", "ff00ff00", null);
+        colour(bd, "lockedDoorColor", "Locked Door Color", "Select the locked door color.", "ffff0000", null);
     }
 
     static {

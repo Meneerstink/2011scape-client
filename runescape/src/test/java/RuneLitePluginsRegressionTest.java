@@ -66,6 +66,14 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsWildyLines.describe().isEmpty(), "seq 0 without segments = no borders");
         RspsWildyLines.reset();
 
+        // RUNELITE-PLUGINS-12/12 Barrows Door Highlighter: the 32 door leaves, "Open" = unlocked, both highlighted by default.
+        require(RspsBarrowsDoors.isDoor(6716) && RspsBarrowsDoors.isDoor(6731) && RspsBarrowsDoors.isDoor(6735) && RspsBarrowsDoors.isDoor(6750)
+            && !RspsBarrowsDoors.isDoor(6714) && !RspsBarrowsDoors.isDoor(6734), "door leaves = the multiloc parents only");
+        require(RspsBarrowsDoors.unlocked(new String[]{"Open", null}) && !RspsBarrowsDoors.unlocked(new String[]{null, null}) && !RspsBarrowsDoors.unlocked(null),
+            "unlocked = impostor with Open");
+        require("BOTH".equals(RspsHudConfig.get("barrowsdoors.highlightDoors")) && RspsHudConfig.colour("barrowsdoors.unlockedDoorColor") == 0xFF00FF00
+            && RspsHudConfig.colour("barrowsdoors.lockedDoorColor") == 0xFFFF0000, "Both, green / red");
+
         RspsBossTimers.reset();
         RspsBossTimers.handle("12816|150|General Graardor");
         RspsBossTimers.handle("12816|150|General Graardor");
