@@ -593,24 +593,9 @@ final class RspsSidebar extends JPanel {
         botPanel = null;
     }
 
-    /** FOTOBOTS 13: Photo Studio panel with real buttons (same frame as the staff bot panel). */
+    /** FOTOBOTS 14 (owner 05-12 'moet een apart tooltje zijn'): Photo Studio opens as its own window; the sidebar stays as it is. */
     private void showPhoto() {
-        if (!RspsHud.photoStudioAvailable()) { showList(); return; }
-        leaveBots();
-        lootView = false;
-        questView = false;
-        xpView = false; pvpView = false;
-        plugin = "photostudio";
-        shownAccent = null;
-        refreshers.clear();
-        listRefreshers.clear();
-        content.removeAll();
-        JPanel wrap = new JPanel(new BorderLayout());
-        wrap.setBackground(ColorScheme.DARK_GRAY_COLOR);
-        wrap.add(new RspsPhotoPanel(this::showList), BorderLayout.NORTH);
-        content.add(scroll(wrap), BorderLayout.CENTER);
-        content.revalidate();
-        content.repaint();
+        RspsPhotoPanel.openWindow();
     }
 
     private void showBots() {

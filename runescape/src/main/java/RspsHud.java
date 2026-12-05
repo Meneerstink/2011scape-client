@@ -64,6 +64,7 @@ final class RspsHud {
     static void resetPhotoStudio() {
         photoStudioAvailable = false;
         photoActors = new int[0];
+        RspsPhotoPanel.closeWindow(); // FOTOBOTS 14: the Photo Studio window closes on logout
         RspsSidebar.refreshLater();
     }
 
