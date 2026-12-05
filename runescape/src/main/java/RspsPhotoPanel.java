@@ -13,12 +13,17 @@ import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * FOTOBOTS 13/14: Photo Studio as its own window (owner 05-12: 'het is nu klein en moet een apart tooltje zijn').
- * Every button sends `hud photo <action>`; the server answers `photoroster|` + one `photobot|` per bot + one `photopreset|`
- * per gear preset, and the window redraws. Large buttons, the bots side by side in two columns, optional 'keep on top'.
+ * Every button sends `hud photo <action>`; the server answers `photoroster|<despawn>` + one `photobot|` per bot, one
+ * `photogear|` per worn item and one `photopreset|` per gear preset, and the window redraws.
+ * 05-12 (owner, second round): god mode / real deaths, fight to the death, skull colour + keys on the head, a pet or familiar
+ * behind a bot, poison / venom / Vengeance / overhead text, click-a-monster attack, every equipment slot as its own button,
+ * and 5 saved scenes.
  */
 final class RspsPhotoPanel {
     private static final String[] OVERHEADS = {
@@ -30,13 +35,20 @@ final class RspsPhotoPanel {
     private static final String[] SLOTS = {
         "Head", "Cape", "Neck", "Weapon", "Body", "Shield", "Legs", "Hands", "Feet", "Ring", "Ammo",
     };
+    private static final String[] SKULLS = {"off", "bronze", "white", "green", "blue", "red"};
+    private static final String[] SKULL_LABELS = {"Skull: own", "Skull: bronze", "Skull: white", "Skull: green", "Skull: blue", "Skull: red"};
+    private static final String[] KEY_LABELS = {"Keys: 0", "Keys: 1", "Keys: 2", "Keys: 3", "Keys: 4", "Keys: 5"};
+    private static final int SAVE_SLOTS = 5;
     private static final Color ORANGE = new Color(255, 152, 31);
     private static final Color YELLOW = new Color(255, 200, 0);
+    private static final Color GREEN = new Color(110, 220, 110);
+    private static final Color RED = new Color(255, 110, 110);
     private static final int ROW = 30;
 
     private static final class Row {
-        final int index, hp, max, eat;
-        final String name, weapon;
+        final int index, hp, max, eat, keys;
+        final boolean god;
+        final String name, weapon, skull, follower;
         Row(String[] f) {
             index = Integer.parseInt(f[0]);
             name = f[1];
@@ -44,21 +56,38 @@ final class RspsPhotoPanel {
             max = Integer.parseInt(f[3]);
             eat = Integer.parseInt(f[4]);
             weapon = f.length > 5 ? f[5] : "";
+            god = f.length > 6 && "1".equals(f[6]);
+            skull = f.length > 7 ? f[7] : "off";
+            keys = f.length > 8 ? parse(f[8]) : 0;
+            follower = f.length > 9 ? f[9] : "";
             if (index <= 0 || index >= 2048) throw new IllegalArgumentException("bad index");
         }
     }
 
+    private static int parse(String s) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     private static volatile List<Row> rows = new ArrayList<Row>();
+    private static volatile Map<Integer, String[]> gear = new HashMap<Integer, String[]>();
     private static volatile String[] presets = new String[0];
+    private static volatile boolean despawnOnDeath = true;
     private static volatile boolean dirty;
     private static JFrame frame;   // EDT only
-    private static JPanel scene, cards;
+    private static JPanel cards;
     private static JLabel title;
+    private static JCheckBox deaths;
 
-    /** Game thread: `photoroster|` starts a new list. */
+    /** Game thread: `photoroster|<1|0>` starts a new list (1 = a bot that dies leaves the scene). */
     static void handleRoster(String rest) {
         rows = new ArrayList<Row>();
+        gear = new HashMap<Integer, String[]>();
         presets = new String[0];
+        despawnOnDeath = !"0".equals(rest.trim());
         changed();
     }
 
@@ -75,6 +104,22 @@ final class RspsPhotoPanel {
         changed();
     }
 
+    /** `photogear|index:slot:item name` - one worn item. */
+    static void handleGear(String rest) {
+        String[] f = rest.split(":", 3);
+        if (f.length < 3) return;
+        int index = parse(f[0]);
+        int slot = parse(f[1]);
+        if (index <= 0 || slot < 0 || slot >= SLOTS.length) return;
+        Map<Integer, String[]> next = new HashMap<Integer, String[]>(gear);
+        String[] worn = next.get(index);
+        worn = worn == null ? new String[SLOTS.length] : worn.clone();
+        worn[slot] = f[2];
+        next.put(index, worn);
+        gear = next;
+        changed();
+    }
+
     static void handlePreset(String rest) {
         if (rest.isEmpty() || presets.length >= 40) return;
         String[] next = java.util.Arrays.copyOf(presets, presets.length + 1);
@@ -83,7 +128,7 @@ final class RspsPhotoPanel {
         changed();
     }
 
-    /** One redraw for a burst of messages (roster + 7 bots + presets arrive in the same cycle). */
+    /** One redraw for a burst of messages (roster + bots + gear + presets arrive in the same cycle). */
     private static void changed() {
         if (dirty) return;
         dirty = true;
@@ -154,34 +199,41 @@ final class RspsPhotoPanel {
         title = new JLabel("Photo Studio");
         title.setFont(FontManager.getRunescapeBoldFont().deriveFont(18f));
         title.setForeground(ORANGE);
-        JCheckBox onTop = new JCheckBox("Keep on top");
-        onTop.setFont(FontManager.getRunescapeFont());
-        onTop.setForeground(Color.WHITE);
-        onTop.setBackground(ColorScheme.DARK_GRAY_COLOR);
-        onTop.setFocusPainted(false);
+        JCheckBox onTop = check("Keep on top");
         onTop.addActionListener(e -> frame.setAlwaysOnTop(onTop.isSelected()));
         JPanel head = new JPanel(new BorderLayout());
         head.setBackground(ColorScheme.DARK_GRAY_COLOR);
         head.add(title, BorderLayout.WEST);
         head.add(onTop, BorderLayout.EAST);
 
-        scene = new JPanel(new GridLayout(2, 5, 6, 6));
+        JPanel scene = new JPanel(new GridLayout(3, 5, 6, 6));
         scene.setBackground(ColorScheme.DARK_GRAY_COLOR);
         scene.add(button("Spawn 1", "Spawn one photo bot next to you", () -> send("spawn 1")));
         scene.add(button("Spawn all 7", "Fill the scene up to seven bots", () -> send("spawn 7")));
         scene.add(button("Place all", "Click a tile in the game for each bot, one after the other", () -> send("placeall")));
         scene.add(button("Bring here", "Put every bot around you", () -> send("bring")));
-        scene.add(button("Refresh", "Update HP and weapons", () -> send("roster")));
+        scene.add(button("Refresh", "Update HP, gear and everything else", () -> send("roster")));
+
         scene.add(button("All face me", "Every bot stops and looks at you", () -> send("faceall")));
         scene.add(button("Stop all fights", "Every bot stops fighting", () -> send("stopall")));
-        scene.add(new JLabel(""));
-        scene.add(new JLabel(""));
+        scene.add(button("Fight to death", "No bot eats any more: fights end with a death", () -> send("eatall 0")));
+        scene.add(button("Eat at half HP", "Every bot eats a shark below half its Hitpoints again", () -> send("eatall -1")));
         JButton clear = button("Remove all", "Remove every photo bot", () -> {
             int ok = JOptionPane.showConfirmDialog(frame, "Remove all photo bots?", "Photo Studio", JOptionPane.YES_NO_OPTION);
             if (ok == JOptionPane.YES_OPTION) send("clear");
         });
-        clear.setForeground(new Color(255, 110, 110));
+        clear.setForeground(RED);
         scene.add(clear);
+
+        scene.add(button("All god mode", "No bot takes damage", () -> send("godall on")));
+        scene.add(button("All lose HP", "Every bot takes real damage again", () -> send("godall off")));
+        deaths = check("Dead bots disappear");
+        deaths.setToolTipText("On: a bot that dies plays its death animation and leaves. Off: it stands up again with full HP.");
+        deaths.setSelected(despawnOnDeath);
+        deaths.addActionListener(e -> send("deaths " + (deaths.isSelected() ? "on" : "off")));
+        scene.add(deaths);
+        scene.add(button("Save scene...", "Save every bot: gear, overhead, skull, keys, follower, place", () -> pickSlot("save")));
+        scene.add(button("Load scene...", "Replace the bots by a saved scene (places are around you)", () -> pickSlot("load")));
 
         JPanel top = new JPanel(new BorderLayout(0, 8));
         top.setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -201,16 +253,36 @@ final class RspsPhotoPanel {
         root.add(top, BorderLayout.NORTH);
         root.add(scroll, BorderLayout.CENTER);
         frame.setContentPane(root);
-        frame.setSize(820, 720);
-        frame.setMinimumSize(new Dimension(560, 420));
+        frame.setSize(900, 800);
+        frame.setMinimumSize(new Dimension(600, 450));
         frame.setLocationByPlatform(true);
         rebuild();
         frame.setVisible(true);
         send("roster");
     }
 
+    private static void pickSlot(String action) {
+        String[] choices = new String[SAVE_SLOTS];
+        for (int i = 0; i < SAVE_SLOTS; i++) choices[i] = "Scene " + (i + 1);
+        Object pick = JOptionPane.showInputDialog(frame, action.equals("save") ? "Save the bots in which slot?" : "Load which scene?",
+            "Photo Studio", JOptionPane.PLAIN_MESSAGE, null, choices, choices[0]);
+        if (pick == null) return;
+        for (int i = 0; i < SAVE_SLOTS; i++) {
+            if (choices[i].equals(pick)) send(action + " " + (i + 1));
+        }
+    }
+
     private static void send(String action) {
         if (RspsHud.photoStudioAvailable()) RspsHud.command("hud photo " + action);
+    }
+
+    private static JCheckBox check(String text) {
+        JCheckBox c = new JCheckBox(text);
+        c.setFont(FontManager.getRunescapeFont());
+        c.setForeground(Color.WHITE);
+        c.setBackground(ColorScheme.DARK_GRAY_COLOR);
+        c.setFocusPainted(false);
+        return c;
     }
 
     private static JButton button(String text, String tip, Runnable action) {
@@ -252,13 +324,20 @@ final class RspsPhotoPanel {
     private static void rebuild() {
         List<Row> current = rows;
         title.setText("Photo Studio   " + current.size() + "/7 bots");
+        if (deaths != null) deaths.setSelected(despawnOnDeath);
         cards.removeAll();
         for (Row r : current) cards.add(card(r));
         if (current.isEmpty()) {
-            cards.add(label("No bots yet: press Spawn 1 or Spawn all 7.", FontManager.getRunescapeFont(), Color.WHITE));
+            cards.add(label("No bots yet: press Spawn 1, Spawn all 7 or Load scene.", FontManager.getRunescapeFont(), Color.WHITE));
         }
         cards.revalidate();
         cards.repaint();
+    }
+
+    private static Component section(String text) {
+        JLabel l = label(text, FontManager.getRunescapeBoldFont(), ORANGE);
+        l.setBorder(new EmptyBorder(6, 0, 2, 0));
+        return l;
     }
 
     private static JPanel card(Row r) {
@@ -269,18 +348,70 @@ final class RspsPhotoPanel {
         String bot = "bot " + r.index + " ";
 
         card.add(label(r.name, FontManager.getRunescapeBoldFont().deriveFont(16f), YELLOW));
-        card.add(label("HP " + r.hp + "/" + r.max, FontManager.getRunescapeFont(), Color.WHITE));
-        card.add(label(r.weapon, FontManager.getRunescapeFont(), new Color(200, 200, 200)));
-        card.add(Box.createVerticalStrut(6));
+        String state = "HP " + r.hp + "/" + r.max + (r.god ? "   GOD MODE" : "")
+            + (r.eat > 0 ? "   eats below " + r.eat : "   never eats");
+        card.add(label(state, FontManager.getRunescapeFont(), r.god ? GREEN : Color.WHITE));
+        String extra = (r.follower.isEmpty() ? "" : "Follower: " + r.follower + "   ")
+            + ("off".equals(r.skull) ? "" : "Skull " + r.skull + "   ") + (r.keys > 0 ? r.keys + " key(s)" : "");
+        if (!extra.isEmpty()) card.add(label(extra, FontManager.getRunescapeFont(), new Color(200, 200, 200)));
+
+        card.add(section("Actions"));
         card.add(grid(3,
             button("Place", "Then click a tile in the game", () -> send(bot + "place")),
             button("Face me", "Stop and look at you", () -> send(bot + "face")),
             button("Stop", "Stop fighting", () -> send(bot + "stop")),
-            button("Attack...", "Choose a target in the game", () -> send(bot + "attack")),
-            button("Copy my gear", "Wear exactly what you wear", () -> send(bot + "copy")),
+            button("Attack (click)", "Then click a monster or another photo bot in the game", () -> send(bot + "target")),
+            button("Attack list...", "Choose a target from a list in the game", () -> send(bot + "attack")),
             button("Remove", "Remove this bot", () -> send(bot + "remove"))));
-        card.add(Box.createVerticalStrut(6));
 
+        card.add(section("Fight"));
+        JButton god = button(r.god ? "God mode: ON" : "God mode: off", "On: this bot takes no damage. Off: real damage, it can die",
+            () -> send(bot + "god " + (r.god ? "off" : "on")));
+        god.setForeground(r.god ? GREEN : Color.WHITE);
+        JComboBox<String> overhead = combo(OVERHEADS);
+        overhead.addActionListener(e -> {
+            int i = overhead.getSelectedIndex();
+            if (i == 0) send(bot + "overhead -1 -1");
+            else send(bot + "overhead " + ((i - 1) / 5) + " " + ((i - 1) % 5));
+        });
+        JTextField eat = RspsScriptTools.field();
+        eat.setFont(FontManager.getRunescapeFont());
+        eat.setText(String.valueOf(r.eat));
+        eat.setToolTipText("Eats a shark below this HP (0 = never eats)");
+        JButton setEat = button("Set eat", "Eats a shark below this HP (0 = never eats)", () -> send(bot + "eat " + parse(eat.getText())));
+        card.add(grid(2, god, overhead));
+        card.add(Box.createVerticalStrut(4));
+        card.add(grid(3, label("Eat below HP", FontManager.getRunescapeFont(), Color.WHITE), eat, setEat));
+
+        card.add(section("Effects"));
+        card.add(grid(4,
+            button("Poison", "Poison this bot (green hitsplats)", () -> send(bot + "poison")),
+            button("Venom", "Envenom this bot", () -> send(bot + "venom")),
+            button("Cure", "Remove poison and venom", () -> send(bot + "cure")),
+            button("Vengeance", "Casts Vengeance: the next hit says 'Taste vengeance!'", () -> send(bot + "veng"))));
+        card.add(Box.createVerticalStrut(4));
+        card.add(grid(2,
+            button("Say 'Taste vengeance!'", "The text above the bot's head", () -> send(bot + "say Taste vengeance!")),
+            button("Say...", "Type a text for above the bot's head", () -> {
+                String text = JOptionPane.showInputDialog(frame, "Text above " + r.name + "'s head:", "Photo Studio", JOptionPane.PLAIN_MESSAGE);
+                if (text != null && !text.trim().isEmpty()) send(bot + "say " + text.replace('|', ' ').trim());
+            })));
+
+        card.add(section("Head icons and follower"));
+        JComboBox<String> skull = combo(SKULL_LABELS);
+        int skullIndex = java.util.Arrays.asList(SKULLS).indexOf(r.skull);
+        skull.setSelectedIndex(Math.max(0, skullIndex));
+        skull.addActionListener(e -> send(bot + "skull " + SKULLS[skull.getSelectedIndex()]));
+        JComboBox<String> keys = combo(KEY_LABELS);
+        keys.setSelectedIndex(Math.max(0, Math.min(5, r.keys)));
+        keys.addActionListener(e -> send(bot + "keys " + keys.getSelectedIndex()));
+        card.add(grid(2, skull, keys));
+        card.add(Box.createVerticalStrut(4));
+        card.add(grid(2,
+            button("Pet / familiar...", "Choose a pet or Summoning familiar in the game; it walks behind this bot", () -> send(bot + "follower")),
+            button("No follower", "Send the follower away", () -> send(bot + "nofollower"))));
+
+        card.add(section("Equipment (click a slot to choose an item)"));
         String[] presetNames = presets;
         String[] presetItems = new String[presetNames.length + 1];
         presetItems[0] = "Gear preset...";
@@ -290,40 +421,26 @@ final class RspsPhotoPanel {
             int i = preset.getSelectedIndex();
             if (i > 0) send(bot + "preset " + (i - 1));
         });
-        JComboBox<String> overhead = combo(OVERHEADS);
-        overhead.addActionListener(e -> {
-            int i = overhead.getSelectedIndex();
-            if (i == 0) send(bot + "overhead -1 -1");
-            else send(bot + "overhead " + ((i - 1) / 5) + " " + ((i - 1) % 5));
-        });
-        card.add(grid(2, preset, overhead));
+        card.add(grid(2, preset, button("Copy my gear", "Wear exactly what you wear", () -> send(bot + "copy"))));
         card.add(Box.createVerticalStrut(4));
-
-        String[] slotItems = new String[SLOTS.length + 1];
-        slotItems[0] = "Slot...";
-        System.arraycopy(SLOTS, 0, slotItems, 1, SLOTS.length);
-        JComboBox<String> slot = combo(slotItems);
-        JButton find = button("Find item", "Type an item name in the game for this slot", () -> {
-            int i = slot.getSelectedIndex();
-            if (i > 0) send(bot + "search " + (i - 1));
-        });
-        JButton off = button("Take off", "Empty this slot", () -> {
-            int i = slot.getSelectedIndex();
-            if (i > 0) send(bot + "unequip " + (i - 1));
-        });
-        card.add(grid(3, slot, find, off));
-        card.add(Box.createVerticalStrut(4));
-
-        JTextField eat = RspsScriptTools.field();
-        eat.setFont(FontManager.getRunescapeFont());
-        eat.setText(String.valueOf(r.eat));
-        JButton setEat = button("Set", "Eats a shark below this HP (0 = never)", () -> {
-            try {
-                send(bot + "eat " + Integer.parseInt(eat.getText().trim()));
-            } catch (NumberFormatException ignored) {
-            }
-        });
-        card.add(grid(3, label("Eat below HP", FontManager.getRunescapeFont(), Color.WHITE), eat, setEat));
+        String[] worn = gear.get(r.index);
+        for (int s = 0; s < SLOTS.length; s++) {
+            final int slot = s;
+            String item = worn == null || worn[s] == null ? "-" : worn[s];
+            JButton pick = button(SLOTS[s] + ": " + item, "Type an item name in the game for this slot", () -> send(bot + "search " + slot));
+            pick.setHorizontalAlignment(SwingConstants.LEFT);
+            JButton off = button("X", "Take off", () -> send(bot + "unequip " + slot));
+            off.setPreferredSize(new Dimension(40, ROW));
+            off.setForeground(RED);
+            JPanel line = new JPanel(new BorderLayout(4, 0));
+            line.setOpaque(false);
+            line.setAlignmentX(Component.LEFT_ALIGNMENT);
+            line.add(pick, BorderLayout.CENTER);
+            line.add(off, BorderLayout.EAST);
+            line.setMaximumSize(new Dimension(Integer.MAX_VALUE, ROW));
+            card.add(line);
+            card.add(Box.createVerticalStrut(2));
+        }
         return card;
     }
 }

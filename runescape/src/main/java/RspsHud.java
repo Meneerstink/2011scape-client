@@ -111,6 +111,8 @@ final class RspsHud {
                 RspsPhotoPanel.handleRoster(rest); // FOTOBOTS 13: Photo Studio panel: new list
             } else if (kind.equals("photobot") && photoStudioAvailable) {
                 RspsPhotoPanel.handleBot(rest);
+            } else if (kind.equals("photogear") && photoStudioAvailable) {
+                RspsPhotoPanel.handleGear(rest);
             } else if (kind.equals("photopreset") && photoStudioAvailable) {
                 RspsPhotoPanel.handlePreset(rest);
             } else if (kind.equals("tmr")) {
