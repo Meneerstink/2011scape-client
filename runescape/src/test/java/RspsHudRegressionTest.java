@@ -48,6 +48,7 @@ public final class RspsHudRegressionTest {
         sections.put("lootTracker", RspsHudRegressionTest::lootTracker);
         sections.put("chatbox", RspsHudRegressionTest::chatbox);
         sections.put("slayerWeakness", RspsHudRegressionTest::slayerWeakness);
+        sections.put("itemChargeInfoboxes", RspsHudRegressionTest::itemChargeInfoboxes);
         java.util.List<String> only = java.util.Arrays.asList(args);
         for (String name : only) {
             if (!sections.containsKey(name)) {
@@ -921,6 +922,14 @@ public final class RspsHudRegressionTest {
             InterfaceManager.resizableScreen = savedResizable;
             RspsHudConfig.resetToDefaults();
         }
+    }
+
+    /** RUNELITE-PLUGINS-12/49: ItemChargeConfig 'Infoboxes' exists, is off by default (RuneLite), and adds nothing while off. */
+    private static void itemChargeInfoboxes() {
+        check(!RspsHudConfig.bool(RspsItemCharges.PLUGIN + ".showInfoboxes"), "Infoboxes is off by default");
+        int before = RspsInfoBoxes.count();
+        RspsItemCharges.addInfoboxes();
+        check(RspsInfoBoxes.count() == before, "no infobox while the setting is off");
     }
 
     /** RUNELITE-PLUGINS-12/36: RuneLite Task enum weakness thresholds/items + the "Show monster weakness" setting (default on). */

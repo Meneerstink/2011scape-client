@@ -833,6 +833,8 @@ final class RspsHudConfig {
         bool(ic, "bindingNotification", "Binding necklace notification", "Send a notification when a binding necklace breaks.", true, notes);
         bool(ic, "ringOfForgingNotification", "Ring of forging notification", "Send a notification when a ring of forging breaks.", true, notes);
         bool(ic, "braceletOfClayNotification", "Bracelet of clay notification", "Send a notification when a bracelet of clay breaks.", true, notes);
+        // RUNELITE-PLUGINS-12/49: ItemChargeConfig showInfoboxes (position 24, no section, default off).
+        bool(ic, "showInfoboxes", "Infoboxes", "Show an infobox with remaining charges for equipped items.", false, null);
 
         // RUNELITE-PLUGINS-12/09: Wilderness Lines. Hidden donor option multiAreaMismatchAlert left out (our multi map is the server's own).
         String w = RspsWildyLines.PLUGIN;

@@ -182,6 +182,41 @@ public final class RspsItemCharges {
     }
 
     /** ItemChargePlugin.getColor. */
+    /** The charges to show for [obj] (name count, or the server's counter for ItemWithConfig items); -1 = none / setting off. */
+    static int chargesOf(int obj) {
+        int[] charge = lookup(obj);
+        if (charge[0] < 0 || !RspsHudConfig.bool(PLUGIN + "." + TYPE_KEYS[charge[0]])) {
+            return -1;
+        }
+        return charge[0] >= FORGING ? server[charge[0] - FORGING] : charge[1];
+    }
+
+    /**
+     * RUNELITE-PLUGINS-12/49: ItemChargeConfig "Infoboxes" (default off) - ItemChargePlugin.updateInfoboxes: one infobox per worn item
+     * with charges (in equipment slot order), the item's icon, the count in the warning colour (ItemChargeInfobox.getTextColor) and
+     * the item name as tooltip; no box at 0 charges.
+     */
+    static void addInfoboxes() {
+        if (!RspsHudConfig.enabled(PLUGIN) || !RspsHudConfig.bool(PLUGIN + ".showInfoboxes")) {
+            return;
+        }
+        ClientInventory worn = ClientInventory.get(94, false);
+        if (worn == null) {
+            return;
+        }
+        for (int obj : worn.objs) {
+            if (obj < 0) {
+                continue;
+            }
+            int count = chargesOf(obj);
+            if (count <= 0) {
+                continue;
+            }
+            ObjType type = ObjTypeList.instance == null ? null : ObjTypeList.instance.list(obj);
+            RspsInfoBoxes.add(RspsSprites.item(obj), String.valueOf(count), colour(count), type == null ? null : type.name);
+        }
+    }
+
     static int colour(int charges) {
         if (charges <= RspsHudConfig.integer(PLUGIN + ".veryLowWarning")) {
             return 0xFF000000 | RspsHudConfig.colour(PLUGIN + ".veryLowWarningColor");
