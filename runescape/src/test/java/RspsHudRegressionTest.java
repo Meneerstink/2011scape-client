@@ -49,6 +49,7 @@ public final class RspsHudRegressionTest {
         sections.put("chatbox", RspsHudRegressionTest::chatbox);
         sections.put("slayerWeakness", RspsHudRegressionTest::slayerWeakness);
         sections.put("itemChargeInfoboxes", RspsHudRegressionTest::itemChargeInfoboxes);
+        sections.put("slayerTaskIcon", RspsHudRegressionTest::slayerTaskIcon);
         java.util.List<String> only = java.util.Arrays.asList(args);
         for (String name : only) {
             if (!sections.containsKey(name)) {
@@ -925,6 +926,14 @@ public final class RspsHudRegressionTest {
     }
 
     /** RUNELITE-PLUGINS-12/49: ItemChargeConfig 'Infoboxes' exists, is off by default (RuneLite), and adds nothing while off. */
+    /** RUNELITE-PLUGINS-12/36: the Task enum image per task (case-insensitive), the gem for a task without one. */
+    private static void slayerTaskIcon() {
+        check(RspsSlayer.taskIcon("Gargoyles") == 4147, "gargoyles = slayer guide gargoyle 4147");
+        check(RspsSlayer.taskIcon("birds") == 314, "birds = feather");
+        check(RspsSlayer.taskIcon("Wilderness bosses / demi-bosses") == RspsSlayer.GEM, "no Task icon -> gem");
+        check(RspsSlayer.taskIcon(null) == RspsSlayer.GEM, "no task -> gem");
+    }
+
     private static void itemChargeInfoboxes() {
         check(!RspsHudConfig.bool(RspsItemCharges.PLUGIN + ".showInfoboxes"), "Infoboxes is off by default");
         int before = RspsInfoBoxes.count();
