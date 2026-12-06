@@ -42,6 +42,7 @@ final class RspsAgility {
         if (parts.length > 1) {
             read(parts[1], shortcuts);
         }
+        AvTrace.log("[agility] obstacles " + obstacles.size() + " shortcuts " + shortcuts.size());
     }
 
     /** {@code agilo+|<more course ids>|<more shortcut ids>}: the next piece of the list (AgilityHud.chunks). */
@@ -51,6 +52,7 @@ final class RspsAgility {
         if (parts.length > 1) {
             read(parts[1], shortcuts);
         }
+        AvTrace.log("[agility] +obstacles " + obstacles.size() + " shortcuts " + shortcuts.size());
     }
 
     private static void read(String list, Set<Integer> into) {

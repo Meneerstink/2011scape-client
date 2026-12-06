@@ -158,14 +158,21 @@ final class RspsModelOutline {
         } else if (model instanceof Model_Sub2) {
             Model_Sub2 m = (Model_Sub2) model;
             world = m.rspsWorldVertices(matrix);
-            if (world == null) {
-                diag("GL model without vertex data");
-                return;
+            if (world != null) {
+                fa = m.aShortArray67;
+                fb = m.aShortArray71;
+                fc = m.aShortArray76;
+                faces = m.anInt5560;
+            } else {
+                // 06-12 (RUNELITE-PLUGINS-12/31, rb gnome course): a static GL loc model drops its vertices once uploaded, so
+                // the agility log balance had nothing to outline. Its bounds stay: outline that box (RuneLite's clickbox is a
+                // hull around the model too).
+                world = box(m.V(), m.RA(), m.fa(), m.EA(), m.HA(), m.G(), matrix);
+                fa = BOX_A;
+                fb = BOX_B;
+                fc = BOX_C;
+                faces = BOX_A.length;
             }
-            fa = m.aShortArray67;
-            fb = m.aShortArray71;
-            fc = m.aShortArray76;
-            faces = m.anInt5560;
         } else {
             diag("model type " + model.getClass().getName() + " not supported");
             return; // Model_Sub1 (native toolkit): not supported yet
@@ -175,6 +182,23 @@ final class RspsModelOutline {
             return;
         }
         pending.add(new Pending(world, fa, fb, fc, faces, request));
+    }
+
+    /** The 12 triangles of a box over the 8 corners of [box] (corner bit 1 = max x, 2 = max y, 4 = max z). */
+    private static final short[] BOX_A = {0, 0, 4, 4, 0, 0, 2, 2, 0, 0, 1, 1};
+    private static final short[] BOX_B = {1, 3, 5, 7, 1, 5, 3, 7, 2, 6, 3, 7};
+    private static final short[] BOX_C = {3, 2, 7, 6, 5, 4, 7, 6, 6, 4, 7, 5};
+
+    private static int[][] box(int x0, int x1, int y0, int y1, int z0, int z1, Matrix matrix) {
+        int[][] world = new int[3][8];
+        int[] d = new int[3];
+        for (int c = 0; c < 8; c++) {
+            matrix.project((c & 1) != 0 ? x1 : x0, (c & 2) != 0 ? y1 : y0, (c & 4) != 0 ? z1 : z0, d);
+            world[0][c] = d[0];
+            world[1][c] = d[1];
+            world[2][c] = d[2];
+        }
+        return world;
     }
 
     /** Silhouette of the projected faces -> outline spans (pixels outside the silhouette within width + feather). */
