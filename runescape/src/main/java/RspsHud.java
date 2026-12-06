@@ -339,7 +339,15 @@ final class RspsHud {
             int pw = RspsPvpPerformance.width();
             int ph = RspsPvpPerformance.height();
             if (ph > 0) {
-                int[] at = RspsOverlayLayout.place(RspsPvpPerformance.ID, x + width - pw - PANEL_GAP, y + height - ph - PANEL_GAP, pw, ph, x, y, width, height);
+                int px = x + width - pw - PANEL_GAP;
+                int py = y + height - ph - PANEL_GAP;
+                // RUNELITE-PLUGINS-12/47: RuneLite stacks BOTTOM_RIGHT overlays clear of the game's own bottom-right HUD; here the
+                // Deadman skull / 'Level: n' block sits in that corner, so the default spot goes above it instead of over it.
+                int[] block = DeadmanSkullHud.recentBlock();
+                if (block != null && px < block[0] + block[2] && px + pw > block[0] && py < block[1] + block[3] && py + ph > block[1]) {
+                    py = Math.max(y + PANEL_GAP, block[1] - ph - PANEL_GAP);
+                }
+                int[] at = RspsOverlayLayout.place(RspsPvpPerformance.ID, px, py, pw, ph, x, y, width, height);
                 RspsPvpPerformance.draw(at[0], at[1]);
                 RspsOverlayLayout.decorate(RspsPvpPerformance.ID);
             }
