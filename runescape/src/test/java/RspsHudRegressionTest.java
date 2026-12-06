@@ -941,6 +941,11 @@ public final class RspsHudRegressionTest {
         RspsHudConfig.setText(RspsNpcIndicators.colourKey(1610), "");
         check(RspsNpcIndicators.storedColour(1610) == 0, "Reset = back to the global colour");
         check(RspsNpcIndicators.STYLES.length == RspsNpcIndicators.STYLE_NAMES.length, "a name per style");
+        // RUNELITE-PLUGINS-12/56: 'Pick color' stores the chosen colour for this npc id (applied on the game thread).
+        RspsNpcIndicators.applyPicked(1610, 0xFF123456);
+        check(RspsNpcIndicators.storedColour(1610) == 0xFF123456, "Pick color stores the picked colour");
+        check(RspsNpcIndicators.ACTION_PICK_COLOR > RspsNpcIndicators.ACTION_RESET_STYLE, "Pick color has its own action");
+        RspsHudConfig.setText(RspsNpcIndicators.colourKey(1610), "");
         RspsNpcIndicators.clearForTest();
     }
 

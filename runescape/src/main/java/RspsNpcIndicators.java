@@ -46,6 +46,10 @@ public final class RspsNpcIndicators {
     static final int ACTION_RESET_COLOR = 1877;
     static final int ACTION_SET_STYLE = 1878;
     static final int ACTION_RESET_STYLE = 1879;
+    /** RUNELITE-PLUGINS-12/56: createTagColorMenu 'Pick color' (RuneLite colour chooser). */
+    static final int ACTION_PICK_COLOR = 1880;
+    /** Colours chosen in the (non-modal, Swing) picker, applied on the game thread in render. */
+    private static final java.util.Queue<Runnable> pending = new java.util.concurrent.ConcurrentLinkedQueue<Runnable>();
     /** NpcIndicatorsPlugin STYLE_* and the names of its 'Tag style' sub-menu, same order. */
     static final String[] STYLES = {"hull", "tile", "truetile", "swtile", "swtruetile", "outline"};
     static final String[] STYLE_NAMES = {"Hull", "Tile", "True tile", "South-west tile", "South-west true tile", "Outline"};
@@ -227,6 +231,15 @@ public final class RspsNpcIndicators {
             case ACTION_SET_COLOR:
                 if (menuNpcId >= 0 && index >= 0 && index < menuColours.length) {
                     RspsHudConfig.setText(colourKey(menuNpcId), String.format("%08x", menuColours[index]));
+                }
+                return true;
+            case ACTION_PICK_COLOR:
+                if (menuNpcId >= 0) {
+                    final int npcId = menuNpcId;
+                    int stored = storedColour(npcId);
+                    int start = stored != 0 ? stored : RspsHudConfig.colour(PLUGIN + ".npcColor");
+                    RspsColorPicker.pick(null, "Tag color", new java.awt.Color(start, true),
+                        picked -> pending.add(() -> applyPicked(npcId, picked.getRGB())));
                 }
                 return true;
             case ACTION_RESET_COLOR:
@@ -436,6 +449,7 @@ public final class RspsNpcIndicators {
 
     /** RspsHud.render, scene pass: tiles and names of the highlighted npcs on the player's level. */
     static void render(int screenX, int screenY) {
+        runPending();
         PlayerEntity self = PlayerEntity.self;
         if (self == null || RspsCinematic.active || !RspsHudConfig.enabled(PLUGIN) || Toolkit.active == null) {
             return;
@@ -617,6 +631,18 @@ public final class RspsNpcIndicators {
     private static MiniMenuEntry subColour;
     private static MiniMenuEntry subStyle;
 
+    /** 'Pick color' result (RuneLite: configManager.setConfiguration(highlightcolor_<id>)), run on the game thread. */
+    static void applyPicked(int npcId, int argb) {
+        RspsHudConfig.setText(colourKey(npcId), String.format("%08x", argb));
+    }
+
+    /** For the regression test: run what the colour picker queued. */
+    static void runPending() {
+        for (Runnable r; (r = pending.poll()) != null; ) {
+            r.run();
+        }
+    }
+
     /** createTagColorMenu: up to 5 colours used by npcs in view, filled up with the defaults; Reset when one is stored. */
     private static MiniMenuEntry colourMenu(String title) {
         java.util.List<Integer> colours = new ArrayList<Integer>();
@@ -638,6 +664,7 @@ public final class RspsNpcIndicators {
             menuColours[i] = colours.get(i);
             subRow(sub, "<col=" + hex(colours.get(i)) + ">Set color", ACTION_SET_COLOR, i);
         }
+        subRow(sub, "Pick color", ACTION_PICK_COLOR, 0);
         if (storedColour(menuNpcId) != 0) {
             subRow(sub, "Reset", ACTION_RESET_COLOR, 0);
         }
