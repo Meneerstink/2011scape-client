@@ -60,6 +60,58 @@ final class RspsXpDrops {
         if (component.slot == COUNTER_RESIZABLE || component.slot == COUNTER_FIXED) {
             counterDrawnAt = System.currentTimeMillis();
         }
+        // The box's size is set at run time (not only from the cache): widen it to the left here, before its children are drawn.
+        if ((component.slot == BOX_FIXED || component.slot == BOX_RESIZABLE) && component.width < BOX_WIDTH) {
+            component.x -= BOX_WIDTH - component.width;
+            component.width = BOX_WIDTH;
+            InterfaceManager.calculateLayerDimensions(component, false);
+            InterfaceManager.redraw(component);
+        }
+        if (component.slot == VALUE_RESIZABLE || component.slot == VALUE_FIXED) {
+            component.text = osrsTotal(component.text);
+        }
+    }
+
+    /**
+     * RUNELITE-PLUGINS-12/44: the box roots (fixed 548:22, resizable 746:184, both 90 px wide, anchored right) grow to the left so
+     * the OSRS total fits next to "XP:" - up to 25 x 200M = "5,000,000,000". InterfaceList calls this when a component is decoded.
+     */
+    static final int BOX_WIDTH = 130;
+    static final int BOX_FIXED = (548 << 16) | 22;
+    static final int BOX_RESIZABLE = (746 << 16) | 184;
+
+    static void apply(int id, int slot, Component component) {
+        if ((id == 548 && slot == 22) || (id == 746 && slot == 184)) {
+            component.originalWidth = BOX_WIDTH;
+        }
+    }
+
+    /** The number text of the total box (cache 667: fixed 548:38 under 548:37, resizable 746:201 under 746:200; "XP:" is its own label). */
+    static final int VALUE_FIXED = (548 << 16) | 38;
+    static final int VALUE_RESIZABLE = (746 << 16) | 201;
+
+    /**
+     * RUNELITE-PLUGINS-12/44 (nachtrun 06-12): OSRS's XP counter shows the TOTAL experience of all skills; the 2011 counter shows what
+     * varp 1801 counted since it started (xp * 10 in an int - a maxed account's total would not even fit). Every skill's total is
+     * already here (UPDATE_STAT), so the number in the box becomes their sum, with thousands separators as OSRS. Until every skill
+     * has been synced (login) the box keeps the cache's text.
+     */
+    static synchronized String osrsTotal(String text) {
+        if (text == null) {
+            return text;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\s*XP:\\s*)?[\\d,]+\\s*$").matcher(text);
+        if (!m.matches()) {
+            return text;
+        }
+        long total = 0;
+        for (int skill = 0; skill < SKILLS; skill++) {
+            if (!known[skill]) {
+                return text;
+            }
+            total += last[skill];
+        }
+        return (m.group(1) == null ? "" : m.group(1)) + String.format(java.util.Locale.ROOT, "%,d", total);
     }
 
     static boolean counterShown(long now) {

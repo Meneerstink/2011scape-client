@@ -62,6 +62,7 @@ public final class InterfaceList {
                         ItemDialogLayout.apply(id, slot, component); // CONFIRM-ICOON-KLEIN: 94:9 at item-sprite size
                         LoginScreenTrim.apply(id, slot, component); // N1: no Jagex account links on the login box
                         DungeoneeringRemoved.apply(id, slot, component); // DGN: no Dungeoneering cell in the stats tab
+                        RspsXpDrops.apply(id, slot, component); // RUNELITE-PLUGINS-12/44: XP total box wide enough for the OSRS total
 
                         // RSPS Deadman HUD: the Wilderness overlay's two text components
                         // (381:2 and 381:5) carry a baked onTimer hook (client script 54) that

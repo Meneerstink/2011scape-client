@@ -49,6 +49,33 @@ public final class XpDropsRegressionTest {
         RspsXpDrops.drawn(other);
         require(!RspsXpDrops.counterShown(System.currentTimeMillis()), "another component is not the total box");
 
+        // RUNELITE-PLUGINS-12/44: the number in the 2011 box is OSRS's total XP of all skills (25 x 13,034,431 = 325,860,775 - more
+        // than varp 1801's int of xp * 10 could hold), also the "XP:" form; before every skill is synced the cache's text stays.
+        RspsXpDrops.reset();
+        RspsXpDrops.stat(0, 13_034_431, 1_000L);
+        require("XP: 865".equals(RspsXpDrops.osrsTotal("XP: 865")), "not every skill synced: the box keeps its text");
+        for (int skill = 1; skill < 25; skill++) {
+            RspsXpDrops.stat(skill, 13_034_431, 1_000L);
+        }
+        require("XP: 325,860,775".equals(RspsXpDrops.osrsTotal("XP: 865")), "box shows the total (" + RspsXpDrops.osrsTotal("XP: 865") + ")");
+        require("325,860,775".equals(RspsXpDrops.osrsTotal("865")), "a number-only text is the total too");
+        require("Total level: 2475".equals(RspsXpDrops.osrsTotal("Total level: 2475")), "other text is left alone");
+        Component number = new Component();
+        number.slot = (548 << 16) | 38;
+        number.text = "42,096";
+        RspsXpDrops.drawn(number);
+        require("325,860,775".equals(number.text), "the fixed box's number text is rewritten when drawn (" + number.text + ")");
+        Component resizable = new Component();
+        resizable.slot = (746 << 16) | 201;
+        resizable.text = "960";
+        RspsXpDrops.drawn(resizable);
+        require("325,860,775".equals(resizable.text), "the resizable box's number text too (" + resizable.text + ")");
+        Component label = new Component();
+        label.slot = (548 << 16) | 39;
+        label.text = "XP:";
+        RspsXpDrops.drawn(label);
+        require("XP:".equals(label.text), "the label is left alone");
+
         // A logout forgets everything: the next login is a sync again.
         RspsXpDrops.reset();
         RspsXpDrops.stat(0, 99, 5_000L);
