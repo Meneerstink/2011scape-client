@@ -141,7 +141,7 @@ final class RspsHud {
                 RspsHudGroundItems.update(rest);
             } else if (kind.equals("gdelay")) {
                 RspsHudGroundItems.setDespawnTicks(Integer.parseInt(rest));
-            } else if (kind.equals("pvpf") || kind.equals("pvpclear")) {
+            } else if (kind.equals("pvpf") || kind.equals("pvpclear") || kind.equals("pvpdel") || kind.equals("pvplog")) {
                 RspsPvpPerformance.handle(kind, rest); // RUNELITE-PLUGINS-12/10: PvP Performance Tracker (server PvpPerformance)
             } else if (kind.equals("loot") || kind.equals("lootr") || kind.equals("lootclear")) {
                 RspsLootTracker.handle(kind, rest);

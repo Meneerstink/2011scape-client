@@ -88,13 +88,44 @@ final class RspsPvpPerformance {
         String opponent;
         int result; // 0 ongoing, 1 won, 2 lost, 3 ended
         Stats me, them;
+        boolean favourite; // RUNELITE-PLUGINS-12/59 (donor FightPerformance.isFavorite)
+
+        String key() {
+            return id + "|" + opponent;
+        }
     }
 
     private static final List<Fight> fights = new ArrayList<Fight>(); // oldest first
 
+    /** RUNELITE-PLUGINS-12/59: the name filter (donor PvpPerformanceTrackerPanel; '::fav' = favourites only), kept while the panel rebuilds. */
+    static String filter = "";
+    /** Right-click "Hide Fight (until reload)": fight keys hidden this session. */
+    static final java.util.Set<String> hidden = new java.util.HashSet<String>();
+    /** The Fight Log shown in the panel instead of the history: {key, entries}; null = the history. */
+    static String[] logView;
+
     static synchronized void handle(String kind, String rest) {
         if (kind.equals("pvpclear")) {
             fights.clear();
+            hidden.clear();
+            logView = null;
+        } else if (kind.equals("pvpdel")) {
+            for (int i = fights.size() - 1; i >= 0; i--) {
+                if (fights.get(i).key().equals(rest)) {
+                    fights.remove(i);
+                }
+            }
+            if (logView != null && logView[0].equals(rest)) {
+                logView = null;
+            }
+        } else if (kind.equals("pvplog")) {
+            String[] f = rest.split("\\|", 3);
+            if (f.length < 3) {
+                return;
+            }
+            logView = new String[]{f[0] + "|" + f[1], f[2]};
+            RspsSidebar.pvpRefreshLater();
+            return;
         } else {
             String[] f = rest.split("\\|", -1);
             if (f.length < 7) {
@@ -115,12 +146,15 @@ final class RspsPvpPerformance {
             boolean replaced = false;
             for (int i = 0; i < fights.size(); i++) {
                 if (fights.get(i).id == fight.id && fights.get(i).opponent.equals(fight.opponent)) {
+                    // A live update has no favourite field: it keeps the mark the fight had.
+                    fight.favourite = f.length >= 8 ? "1".equals(f[7]) : fights.get(i).favourite;
                     fights.set(i, fight);
                     replaced = true;
                     break;
                 }
             }
             if (!replaced) {
+                fight.favourite = f.length >= 8 && "1".equals(f[7]);
                 fights.add(fight);
             }
             int limit = Math.max(1, RspsHudConfig.integer(PLUGIN + ".fightHistoryLimit"));
@@ -362,13 +396,21 @@ final class RspsPvpPerformance {
         layout.setBackground(ColorScheme.DARK_GRAY_COLOR);
         root.add(layout, BorderLayout.NORTH);
 
-        List<Fight> all = snapshot();
+        String[] log = logView;
+        if (log != null) {
+            layout.add(logPanel(log));
+            return root;
+        }
+        boolean any = !snapshot().isEmpty();
+        List<Fight> all = filtered(snapshot());
+        layout.add(filterLine());
         layout.add(totals(all));
         if (!RspsHudConfig.bool(PLUGIN + ".showFightHistoryPanel")) {
             return root;
         }
         if (all.isEmpty()) {
-            JLabel none = new JLabel("<html><div style='text-align:center'>No fights yet. Attack a player to start tracking.</div></html>", SwingConstants.CENTER);
+            String text = any ? "No fights match the filter." : "No fights yet. Attack a player to start tracking.";
+            JLabel none = new JLabel("<html><div style='text-align:center'>" + text + "</div></html>", SwingConstants.CENTER);
             none.setName("pvpEmpty");
             none.setForeground(Color.GRAY);
             none.setFont(FontManager.getRunescapeSmallFont());
@@ -447,6 +489,204 @@ final class RspsPvpPerformance {
             double sa = (Double) line[4];
             double sb = (Double) line[5];
             panel.add(row((String) line[2], (String) line[3], colour(sa, sb), colour(sb, sa), (String) line[0], false));
+        }
+        if (f.favourite) {
+            panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 4, 0, ColorScheme.DARK_GRAY_COLOR),
+                BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 1, 1, 1, FAVOURITE), BorderFactory.createEmptyBorder(5, 5, 3, 5))));
+        }
+        panel.setComponentPopupMenu(menu(f));
+        inheritPopup(panel);
+        return panel;
+    }
+
+    /** The donor's favourite-fight gold. */
+    static final Color FAVOURITE = new Color(255, 200, 0);
+
+    private static void inheritPopup(java.awt.Container c) {
+        for (java.awt.Component child : c.getComponents()) {
+            if (child instanceof javax.swing.JComponent) {
+                ((javax.swing.JComponent) child).setInheritsPopupMenu(true);
+            }
+            if (child instanceof java.awt.Container) {
+                inheritPopup((java.awt.Container) child);
+            }
+        }
+    }
+
+    /** RUNELITE-PLUGINS-12/59: FightPerformancePanel's right-click menu (the entries the server can serve). */
+    static javax.swing.JPopupMenu menu(final Fight f) {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        menu.setName("pvpFightMenu");
+        final String arg = f.id + " " + f.opponent;
+        javax.swing.JMenuItem log = new javax.swing.JMenuItem("Display Fight Log");
+        log.addActionListener(e -> RspsHud.command("hud pvp log " + arg));
+        javax.swing.JMenuItem fav = new javax.swing.JMenuItem(f.favourite ? "Un-Favorite Fight" : "Favorite Fight");
+        fav.addActionListener(e -> RspsHud.command("hud pvp fav " + arg));
+        javax.swing.JMenuItem hide = new javax.swing.JMenuItem("Hide Fight (until reload)");
+        hide.addActionListener(e -> {
+            synchronized (RspsPvpPerformance.class) {
+                hidden.add(f.key());
+            }
+            RspsSidebar.pvpRefreshLater();
+        });
+        javax.swing.JMenuItem delete = new javax.swing.JMenuItem("Delete Fight Permanently");
+        delete.addActionListener(e -> {
+            int ok = javax.swing.JOptionPane.showConfirmDialog(null, "Are you sure you want to permanently delete this fight?",
+                "Delete Fight", javax.swing.JOptionPane.YES_NO_OPTION);
+            if (ok == javax.swing.JOptionPane.YES_OPTION) {
+                RspsHud.command("hud pvp delete " + arg);
+            }
+        });
+        menu.add(log);
+        menu.add(fav);
+        menu.add(hide);
+        menu.add(delete);
+        return menu;
+    }
+
+    /** The fights the panel shows: not hidden, and matching the filter ('::fav' = favourites, else part of the opponent's name). */
+    static synchronized List<Fight> filtered(List<Fight> all) {
+        String q = filter == null ? "" : filter.trim().toLowerCase(Locale.ENGLISH);
+        List<Fight> out = new ArrayList<Fight>();
+        for (Fight f : all) {
+            if (hidden.contains(f.key())) {
+                continue;
+            }
+            if (q.equals("::fav") ? !f.favourite : !f.opponent.toLowerCase(Locale.ENGLISH).contains(q)) {
+                continue;
+            }
+            out.add(f);
+        }
+        return out;
+    }
+
+    private static boolean filterFocused;
+    private static final javax.swing.Timer FILTER_DELAY = new javax.swing.Timer(250, e -> RspsSidebar.pvpRefreshLater());
+
+    static {
+        FILTER_DELAY.setRepeats(false);
+    }
+
+    private static JPanel filterLine() {
+        final javax.swing.JTextField field = new javax.swing.JTextField(filter);
+        field.setName("pvpFilter");
+        field.setToolTipText("<html>Filter fights by opponent name.<br>'::fav' shows only favorited fights.</html>");
+        field.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        field.setForeground(Color.WHITE);
+        field.setCaretColor(Color.WHITE);
+        field.setFont(FontManager.getRunescapeSmallFont());
+        field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void changed() {
+                synchronized (RspsPvpPerformance.class) {
+                    filter = field.getText();
+                }
+                FILTER_DELAY.restart();
+            }
+
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                changed();
+            }
+
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                changed();
+            }
+
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                changed();
+            }
+        });
+        field.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent e) {
+                filterFocused = true;
+            }
+
+            public void focusLost(java.awt.event.FocusEvent e) {
+                if (!e.isTemporary() && e.getOppositeComponent() != null) {
+                    filterFocused = false;
+                }
+            }
+        });
+        if (filterFocused) {
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                field.requestFocusInWindow();
+                field.setCaretPosition(field.getText().length());
+            });
+        }
+        JPanel line = new JPanel(new BorderLayout());
+        line.setBackground(ColorScheme.DARK_GRAY_COLOR);
+        line.setBorder(new EmptyBorder(0, 0, 6, 0));
+        JLabel name = label("Filter: ", NEUTRAL, false);
+        line.add(name, BorderLayout.WEST);
+        line.add(field, BorderLayout.CENTER);
+        return line;
+    }
+
+    /** One Fight Log row (server PvpPerformance.LogEntry): {timeText, attacker, style, range, accuracy, avg, offPray, dealt, ko}. */
+    static String[] logRow(String entry, String opponent) {
+        String[] p = entry.split(",");
+        if (p.length < 8) {
+            return null;
+        }
+        long ms = Long.parseLong(p[0]);
+        boolean mine = p[1].equals("1");
+        String style = p[2].equals("X") ? "Magic" : p[2].equals("R") ? "Ranged" : "Melee";
+        int max = Integer.parseInt(p[3]);
+        int acc = Integer.parseInt(p[4]);
+        String time = String.format(Locale.ENGLISH, "%d:%04.1f", ms / 60000, (ms % 60000) / 1000.0);
+        return new String[]{time, mine ? myName() : opponent, style, "0-" + max, acc + "%", round(acc * max / 200.0),
+            p[5].equals("1") ? "Yes" : "No", p[6], String.format(Locale.ENGLISH, "%.1f%%", Integer.parseInt(p[7]) / 100.0)};
+    }
+
+    /** RUNELITE-PLUGINS-12/59: the donor's Fight Log (FightLogFrame), in the side panel: one block per attack, newest last. */
+    private static JPanel logPanel(String[] log) {
+        String opponent = log[0].substring(log[0].indexOf('|') + 1);
+        JPanel panel = new JPanel();
+        panel.setName("pvpFightLog");
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBackground(ColorScheme.DARK_GRAY_COLOR);
+        JButton back = new JButton("Back to fight history");
+        back.setName("pvpLogBack");
+        back.setFont(FontManager.getRunescapeSmallFont());
+        back.setFocusable(false);
+        back.addActionListener(e -> {
+            synchronized (RspsPvpPerformance.class) {
+                logView = null;
+            }
+            RspsSidebar.pvpRefreshLater();
+        });
+        JPanel top = new JPanel(new BorderLayout());
+        top.setBackground(ColorScheme.DARK_GRAY_COLOR);
+        top.add(label("Fight Log: " + myName() + " vs " + opponent, Color.WHITE, true), BorderLayout.NORTH);
+        top.add(back, BorderLayout.SOUTH);
+        panel.add(top);
+        int n = 0;
+        if (!log[1].isEmpty()) {
+            for (String entry : log[1].split(";")) {
+                String[] r;
+                try {
+                    r = logRow(entry, opponent);
+                } catch (RuntimeException bad) {
+                    r = null;
+                }
+                if (r == null) {
+                    continue;
+                }
+                n++;
+                JPanel box = new JPanel(new GridLayout(3, 1));
+                box.setName("pvpLogEntry");
+                box.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+                box.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(4, 0, 0, 0, ColorScheme.DARK_GRAY_COLOR), BorderFactory.createEmptyBorder(3, 6, 3, 6)));
+                boolean offPray = r[6].equals("Yes");
+                box.add(row(r[0] + "  " + r[1], r[2] + " " + r[3], NEUTRAL, NEUTRAL, null, true));
+                box.add(row("Accuracy " + r[4] + "  Avg " + r[5], "Hit " + r[7], NEUTRAL, NEUTRAL, null, false));
+                box.add(row("Off-pray: " + r[6], "KO " + r[8], offPray ? SUCCESS : UNSUCCESS, NEUTRAL, null, false));
+                panel.add(box);
+            }
+        }
+        if (n == 0) {
+            panel.add(label("No fight log was kept for this fight.", Color.GRAY, false));
         }
         return panel;
     }

@@ -80,6 +80,29 @@ public final class RuneLitePluginsRegressionTest {
         require(ko.koChances == 3 && "3 (43.8%)".equals(RspsPvpPerformance.ko(ko, false)) && "3".equals(RspsPvpPerformance.ko(ko, true)),
             "KO chances panel/overlay text: " + RspsPvpPerformance.ko(ko, false));
         require(me.koChances == 0 && me.koChance == 0.0, "a fight without KO fields reads 0 KO chances");
+        // RUNELITE-PLUGINS-12/59: favourite field 8, live updates keep it, '::fav' / name filter, hide, delete, Fight Log rows.
+        RspsPvpPerformance.reset();
+        String stats = "1,1,150,24,1,1,50,0,0,0,0,0,0,0";
+        RspsPvpPerformance.handle("pvpf", "11|Bob|1|2|1|" + stats + "|" + stats + "|1");
+        RspsPvpPerformance.handle("pvpf", "12|Carol Two|3|4|2|" + stats + "|" + stats + "|0");
+        RspsPvpPerformance.handle("pvpf", "11|Bob|1|5|1|" + stats + "|" + stats);
+        require(RspsPvpPerformance.snapshot().get(0).favourite && !RspsPvpPerformance.snapshot().get(1).favourite, "favourite kept on a live update");
+        RspsPvpPerformance.filter = "::fav";
+        require(RspsPvpPerformance.filtered(RspsPvpPerformance.snapshot()).size() == 1, "'::fav' shows the favourite only");
+        RspsPvpPerformance.filter = "carol";
+        require(RspsPvpPerformance.filtered(RspsPvpPerformance.snapshot()).get(0).opponent.equals("Carol Two"), "name filter, any case");
+        RspsPvpPerformance.filter = "";
+        RspsPvpPerformance.hidden.add("12|Carol Two");
+        require(RspsPvpPerformance.filtered(RspsPvpPerformance.snapshot()).size() == 1, "a hidden fight is not shown");
+        RspsPvpPerformance.handle("pvpdel", "11|Bob");
+        require(RspsPvpPerformance.snapshot().size() == 1, "pvpdel removes the fight");
+        String[] logRow = RspsPvpPerformance.logRow("2400,0,R,20,25,1,0,150", "Bob");
+        require(logRow[0].equals("0:02.4") && logRow[1].equals("Bob") && logRow[2].equals("Ranged") && logRow[3].equals("0-20")
+            && logRow[4].equals("25%") && logRow[6].equals("Yes") && logRow[7].equals("0") && logRow[8].equals("1.5%"), "Fight Log row: " + String.join(",", logRow));
+        RspsPvpPerformance.handle("pvplog", "12|Carol Two|0,1,X,30,50,1,24,0");
+        require(RspsPvpPerformance.logView != null && RspsPvpPerformance.logView[0].equals("12|Carol Two"), "pvplog opens the Fight Log view");
+        RspsPvpPerformance.handle("pvpclear", "");
+        require(RspsPvpPerformance.logView == null && RspsPvpPerformance.hidden.isEmpty(), "Clear all fights closes the log and the hidden list");
         // RUNELITE-PLUGINS-12/39: orbs are placed on the whole canvas; one outside its minimap corner flips its own spot.
         require(!RspsOrbs.outsideCorner(new int[]{520, 30, 57, 34, 516, 0, 249, 168}), "an orb inside the corner");
         require(RspsOrbs.outsideCorner(new int[]{100, 200, 57, 34, 516, 0, 249, 168}), "an orb dragged into the game view");
