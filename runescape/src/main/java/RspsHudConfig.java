@@ -975,6 +975,9 @@ final class RspsHudConfig {
         values.put("tileindicators.enabled", "false");
         values.put("statusbars.enabled", "false");
         values.put("menuentryswapper.enabled", "false");
+        // RUNELITE-PLUGINS-12/55: Loot Beams Deluxe is a plugin-hub plugin, off by default (server ClientHudConfig too); on here,
+        // it replaced the Ground Items beams before the server's settings came in (and in the regression tests).
+        values.put("lootbeamsdeluxe.enabled", "false");
         values.put("xptracker.enabled", "true");
         highlighted.clear();
         hidden.clear();
