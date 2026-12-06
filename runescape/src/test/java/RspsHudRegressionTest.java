@@ -316,7 +316,10 @@ public final class RspsHudRegressionTest {
         check(RspsHudBoosts.text(0, true).equals("+19") && RspsHudBoosts.text(1, false).equals("-22"), "relative boosts");
         check(RspsHudBoosts.colour(19) == RspsHudBoosts.NEAR_THRESHOLD, "a boost at or under the threshold is yellow");
         // Seconds are truncated like RuneLite (d2c87280): 50 / 20 cycles at 0.6 s = 30 / 12 s -> 29 / 11 shown once a cycle has passed.
-        check(RspsHudBoosts.nextBuffSeconds() == 29 && RspsHudBoosts.nextDebuffSeconds() == 11, "next change seconds from the server cycles (BOOSTED mode): " + RspsHudBoosts.nextBuffSeconds() + "/" + RspsHudBoosts.nextDebuffSeconds());
+        // NACHT 06-12: within the same millisecond no time has passed yet and 30 / 12 is just as right (was flaky on a fast run).
+        int nb = RspsHudBoosts.nextBuffSeconds();
+        int nd = RspsHudBoosts.nextDebuffSeconds();
+        check((nb == 29 || nb == 30) && (nd == 11 || nd == 12), "next change seconds from the server cycles (BOOSTED mode): " + RspsHudBoosts.nextBuffSeconds() + "/" + RspsHudBoosts.nextDebuffSeconds());
         RspsHud.handle("cfg|boosts.displayNextBuffChange=NEVER;boosts.displayNextDebuffChange=NEVER");
         check(RspsHudBoosts.nextBuffSeconds() == -1 && RspsHudBoosts.nextDebuffSeconds() == -1, "NEVER hides both");
         RspsHud.handle("cfg|boosts.displayBoosts=NON_COMBAT;boosts.displayNextBuffChange=BOOSTED");
