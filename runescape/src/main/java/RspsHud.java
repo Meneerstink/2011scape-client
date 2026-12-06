@@ -123,6 +123,8 @@ final class RspsHud {
                 RspsStatusBars.handleHeals(rest); // RUNELITE-PLUGINS-12/17: Status Bars restore preview (server Food heals)
             } else if (kind.equals("agilo")) {
                 RspsAgility.handleObstacles(rest); // RUNELITE-PLUGINS-12/31: Agility obstacles (server AgilityHud)
+            } else if (kind.equals("agilo+")) {
+                RspsAgility.addObstacles(rest); // 06-12: the obstacle list comes in pieces (hud payloads are max 200 chars)
             } else if (kind.equals("agilap")) {
                 RspsAgility.handleLap(rest); // RUNELITE-PLUGINS-12/31: a lap
             } else if (kind.equals("pitem")) {

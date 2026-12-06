@@ -44,6 +44,15 @@ final class RspsAgility {
         }
     }
 
+    /** {@code agilo+|<more course ids>|<more shortcut ids>}: the next piece of the list (AgilityHud.chunks). */
+    static synchronized void addObstacles(String rest) {
+        String[] parts = rest.split(java.util.regex.Pattern.quote("|"), -1);
+        read(parts[0], obstacles);
+        if (parts.length > 1) {
+            read(parts[1], shortcuts);
+        }
+    }
+
     private static void read(String list, Set<Integer> into) {
         for (String s : list.split(",")) {
             try {
