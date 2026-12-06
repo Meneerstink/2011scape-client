@@ -48,6 +48,8 @@ final class RspsPvpPerformance {
 
     static final class Stats {
         int attacks, offPray, dealt, magicAttacks, magicHits, offensivePray, hpHealed;
+        /** RUNELITE-PLUGINS-12/19: range/melee hits THIS fighter took in a robe bottom / top / both (absent in older saved fights). */
+        int robeBottom, robeTop, robeBoth;
         double expected, magicExpected;
 
         static Stats parse(String s) {
@@ -62,6 +64,11 @@ final class RspsPvpPerformance {
             st.magicExpected = Long.parseLong(f[6]) / 100.0;
             st.offensivePray = Integer.parseInt(f[7]);
             st.hpHealed = Integer.parseInt(f[8]);
+            if (f.length >= 12) {
+                st.robeBottom = Integer.parseInt(f[9]);
+                st.robeTop = Integer.parseInt(f[10]);
+                st.robeBoth = Integer.parseInt(f[11]);
+            }
             return st;
         }
     }
@@ -191,7 +198,38 @@ final class RspsPvpPerformance {
         if (RspsHudConfig.bool(p + (overlay ? "HpHealed" : "HP_HEALED"))) {
             l.add(new Object[] {"HP healed", "HP", String.valueOf(a.hpHealed), String.valueOf(b.hpHealed), (double) a.hpHealed, (double) b.hpHealed});
         }
+        if (RspsHudConfig.bool(p + (overlay ? "RobeHits" : "ROBE_HITS"))) {
+            // Fewer hits on robes is better: the scores are negated so the lower ratio is green (TrackedStatistic.ROBE_HITS).
+            l.add(new Object[] {"Hits on robes", "rH", robe(a, b, shortText), robe(b, a, shortText),
+                -ratio(robeHits(a), b.attacks - b.magicAttacks), -ratio(robeHits(b), a.attacks - a.magicAttacks)});
+        }
         return l;
+    }
+
+    /** PvpPerformanceTrackerConfig.RobeHitFilter. */
+    static final String[] ROBE_FILTERS = {"BOTTOM", "TOP", "BOTH", "EITHER"};
+    static final String[] ROBE_FILTER_NAMES = {"Bottom", "Top", "Both", "Either"};
+
+    /** Fighter.getRobeHits under the robeHitFilter setting. */
+    static int robeHits(Stats s) {
+        String filter = RspsHudConfig.get(PLUGIN + ".robeHitFilter");
+        if ("BOTTOM".equals(filter)) {
+            return s.robeBottom;
+        }
+        if ("TOP".equals(filter)) {
+            return s.robeTop;
+        }
+        if ("BOTH".equals(filter)) {
+            return s.robeBoth;
+        }
+        return s.robeBottom + s.robeTop - s.robeBoth;
+    }
+
+    /** TrackedStatistic.ROBE_HITS: hits taken in robes of the opponent's range/melee attacks; "n (p%)" in the panel, "n" on the overlay. */
+    static String robe(Stats s, Stats opponent, boolean shortText) {
+        int hits = robeHits(s);
+        int total = opponent.attacks - opponent.magicAttacks;
+        return shortText ? String.valueOf(hits) : hits + " (" + pct(hits, total) + "%)";
     }
 
     private static double ratio(int part, int whole) {

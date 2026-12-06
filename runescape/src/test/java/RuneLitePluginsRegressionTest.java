@@ -52,6 +52,11 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsItemCharges.server[0] == 140 && RspsItemCharges.server[1] == 16 && RspsItemCharges.server[2] == 7 && RspsItemCharges.server[3] == 30, "chg parsed");
         require(RspsHudConfig.bool("itemcharges.showRingOfForgingCount") && RspsHudConfig.bool("itemcharges.showExplorerRingCharges"), "new settings default on");
         RspsItemCharges.resetServer();
+        // RUNELITE-PLUGINS-12/19 Hits on robes: fields 10-12 of a fighter (bottom, top, both); EITHER = bottom + top - both; fewer is green.
+        RspsPvpPerformance.Stats me = RspsPvpPerformance.Stats.parse("4,2,100,30,0,0,0,1,0,2,1,1");
+        RspsPvpPerformance.Stats them = RspsPvpPerformance.Stats.parse("5,3,120,40,1,1,50,0,0,0,0,0");
+        require(RspsPvpPerformance.robeHits(me) == 2 && "2 (50%)".equals(RspsPvpPerformance.robe(me, them, false)), "robe hits EITHER, of 4 range/melee attacks: " + RspsPvpPerformance.robe(me, them, false));
+        require(RspsPvpPerformance.Stats.parse("4,2,100,30,0,0,0,1,0").robeBottom == 0, "an older saved fight without robe fields still parses");
         require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
             "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");
 

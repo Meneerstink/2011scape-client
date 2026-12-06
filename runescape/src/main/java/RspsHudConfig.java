@@ -721,6 +721,10 @@ final class RspsHudConfig {
         bool(pv, "statisticLineEnabled_MAGIC_HITS", "Enable Magic Hits", "The Magic Hits statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
         bool(pv, "statisticLineEnabled_OFFENSIVE_PRAY", "Enable Offensive Pray", "The Offensive Pray statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
         bool(pv, "statisticLineEnabled_HP_HEALED", "Enable HP Healed", "The HP Healed statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
+        // RUNELITE-PLUGINS-12/19: Hits on robes (the server counts them per fighter, ranged defence <= 0 as the donor).
+        bool(pv, "statisticLineEnabled_ROBE_HITS", "Enable Robe Hits", "The Robe Hits statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
+        choice(pv, "robeHitFilter", "Hits on Robes Filter", "Which part of the robe to count hits on: bottom, top, both, or either.", "EITHER",
+            RspsPvpPerformance.ROBE_FILTERS, RspsPvpPerformance.ROBE_FILTER_NAMES, null);
         bool(pv, "showFightOverlay", "Show Fight Overlay", "Display an overlay of statistics while fighting.", true, "Overlay (5 lines max)");
         bool(pv, "showOverlayTitle", "Overlay: Show Title", "The overlay will have a title to display that it is PvP Performance.", false, "Overlay (5 lines max)");
         bool(pv, "showOverlayNames", "Overlay: Show Names", "The overlay will display names.", true, "Overlay (5 lines max)");
@@ -730,6 +734,7 @@ final class RspsHudConfig {
         bool(pv, "showOverlayMagicHits", "Overlay: Show Magic Hits", "The overlay will display successful magic hits & expected magic hits.", false, "Overlay (5 lines max)");
         bool(pv, "showOverlayOffensivePray", "Overlay: Show Offensive Pray", "The overlay will display offensive pray stats.", false, "Overlay (5 lines max)");
         bool(pv, "showOverlayHpHealed", "Overlay: Show HP Healed", "The overlay will display hitpoints healed.", false, "Overlay (5 lines max)");
+        bool(pv, "showOverlayRobeHits", "Overlay: Show Hits on Robes", "The overlay will display hits on robes ratio (melee & ranged attacks). Max. of 5 lines on the overlay", false, "Overlay (5 lines max)");
         bool(pv, "fightLogInChat", "Fight Log In Chat", "Display a basic fight log in the chat when a fight ends.", false, "Visibility toggles");
 
         // RUNELITE-PLUGINS-12/03: RuneLite MenuEntrySwapperConfig (generated; only the swaps RspsMenuEntrySwapper does).
