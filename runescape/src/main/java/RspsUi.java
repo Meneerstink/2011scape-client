@@ -171,6 +171,21 @@ public final class RspsUi {
                         pend("font|" + part);
                     }
                 }
+            } else if (line.startsWith("shadow|")) {
+                // QUEST-FILTER-KNOP (OSRS 'Disable quest list text shadows'): text shadow on (1) / off (0) per component
+                for (String part : line.substring(7).split(";")) {
+                    String[] v = part.split(",");
+                    if (v.length < 2) {
+                        continue;
+                    }
+                    Component c = InterfaceList.list(Integer.parseInt(v[0]));
+                    if (c != null) {
+                        c.textShadow = "1".equals(v[1]);
+                        InterfaceManager.redraw(c);
+                    } else {
+                        pend("shadow|" + part);
+                    }
+                }
             } else if (line.startsWith("tip|")) {
                 for (String part : line.substring(4).split(";")) {
                     int comma = part.indexOf(',');
