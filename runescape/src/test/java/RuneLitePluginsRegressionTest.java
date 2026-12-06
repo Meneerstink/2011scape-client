@@ -141,6 +141,41 @@ public final class RuneLitePluginsRegressionTest {
         require("Examine".equals(walk.get(0).op) && "Pickpocket".equals(walk.get(1).op) && "Talk-to".equals(walk.get(2).op), "npc options below Walk here in their own order, examine stays at the bottom");
         RspsHudConfig.put("menuentryswapper.npcShiftClickWalkHere", "false");
 
+        // RUNELITE-PLUGINS-12/14 customizable left/shift-click: Shift + right-click on a backpack item offers its ops; picking
+        // 'Left-click Drop' makes Drop the left-click without Shift, 'Shift-click Wield' the Shift-click; Reset puts it back.
+        System.setProperty("rsps.preferencesDir", new java.io.File(System.getProperty("java.io.tmpdir"), "rsps-mes-test-" + System.nanoTime()).getPath());
+        RspsMenuEntrySwapper.resetCustom();
+        int invHash = 679 << 16;
+        java.util.function.Supplier<List<MiniMenuEntryInner>> invMenu = () -> {
+            List<MiniMenuEntryInner> m = new java.util.ArrayList<MiniMenuEntryInner>();
+            m.add(new MiniMenuEntryInner("Cancel", "", -1, 1012, -1, 0L, 0, 0, true, false, 0L, true));
+            for (String op : new String[] {"Examine", "Drop", "Use", "Wield"}) {
+                m.add(new MiniMenuEntryInner(op, "<col=ff9040>Abyssal whip", -1, op.equals("Examine") ? 1002 : op.equals("Drop") ? 1002 : 20, 4151, 0L, 3, invHash, true, false, 0L, false));
+            }
+            return m;
+        };
+        List<MiniMenuEntryInner> plain = invMenu.get();
+        require(!RspsMenuEntrySwapper.customize(plain, false) && "Wield".equals(top(plain).op), "nothing stored: Wield stays");
+        List<MiniMenuEntryInner> offer = invMenu.get();
+        int before = MiniMenu.innerEntryCount;
+        require(RspsMenuEntrySwapper.customize(offer, true), "Shift: rows added");
+        MiniMenu.innerEntryCount = before;
+        int dropRow = -1;
+        for (int i = 0; i < offer.size(); i++) {
+            if ("Left-click Drop".equals(offer.get(i).op)) {
+                dropRow = i;
+            }
+        }
+        require(dropRow > 0 && "Cancel".equals(offer.get(0).op), "'Left-click Drop' row above Cancel (" + dropRow + " " + offer.stream().map(x -> x.op).collect(java.util.stream.Collectors.toList()) + ")");
+        MiniMenuEntryInner drop = offer.get(dropRow);
+        require(RspsMenuEntrySwapper.handle(drop.action, drop.v1), "row click handled");
+        require("Drop".equals(RspsMenuEntrySwapper.customOp(4151, false)), "stored Drop");
+        List<MiniMenuEntryInner> after = invMenu.get();
+        require(RspsMenuEntrySwapper.customize(after, false) && "Drop".equals(top(after).op) && top(after).action == 20, "Drop is now the left-click, as a normal op (" + top(after).op + ")");
+        RspsMenuEntrySwapper.handle(RspsMenuEntrySwapper.ACTION_RESET_LEFT, 4151L * 32L);
+        List<MiniMenuEntryInner> reset = invMenu.get();
+        require(!RspsMenuEntrySwapper.customize(reset, false) && "Wield".equals(top(reset).op), "Reset: Wield again");
+
         // RUNELITE-PLUGINS-12/14 bank shift-click: Withdraw-All of the same bank slot becomes the left-click with Shift (default Off).
         List<MiniMenuEntryInner> bankMenu = new java.util.ArrayList<MiniMenuEntryInner>();
         for (String op : new String[] {"Examine", "Placeholder", "Withdraw-All-but-1", "Withdraw-All", "Withdraw-X", "Withdraw-10", "Withdraw-5", "Withdraw-1"}) {

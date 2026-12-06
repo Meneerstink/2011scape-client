@@ -1,8 +1,15 @@
 import com.jagex.core.constants.MiniMenuAction;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import rs2.client.event.keyboard.KeyboardMonitor;
 
 /**
@@ -217,9 +224,10 @@ public final class RspsMenuEntrySwapper {
             entries.add(e);
         }
         boolean shift = shift();
-        boolean walked = walkHere(entries, shift);
+        boolean walked = customize(entries, shift);
+        walked |= walkHere(entries, shift);
         walked |= bankShift(entries, shift);
-        shiftTop = shift && walked;
+        shiftTop = shift && walked && shiftChoiceOnTop;
         if (!apply(entries, shift) && !walked) {
             return;
         }
@@ -280,6 +288,165 @@ public final class RspsMenuEntrySwapper {
         entries.clear();
         entries.addAll(sorted);
         return moved;
+    }
+
+    // ---- RUNELITE-PLUGINS-12/14: Customizable left-click / shift-click on items (MenuEntrySwapperConfig leftClickCustomization /
+    // shiftClickCustomization, default on). Shift + right-click a backpack item: 'Left-click <op>' / 'Shift-click <op>' (+ Reset)
+    // - RuneLite shows these in a 'Swap left click' / 'Swap shift click' sub-menu; the 667 menu has none, so they are plain rows
+    // above Cancel. The choice is kept per item id on this machine (as RuneLite's config: 'item_<id>' / 'item_<id>_shift'). ----
+
+    static final int ACTION_SWAP_LEFT = 1930;
+    static final int ACTION_SWAP_SHIFT = 1931;
+    static final int ACTION_RESET_LEFT = 1932;
+    static final int ACTION_RESET_SHIFT = 1933;
+    /** 667 backpack (679) and the OSRS-layout one some windows use (149). */
+    private static final int[] INVENTORY_INTERFACES = {679, 149};
+    /** The ops offered in the menu that is open now (index = v1 % 32 of the custom rows). */
+    private static final List<String> offered = new ArrayList<String>();
+    private static final Properties custom = new Properties();
+    private static boolean customLoaded;
+    /** True when the last Shift move put a choice on top that IS the Shift-click (not just extra rows). */
+    private static boolean shiftChoiceOnTop;
+
+    static boolean inventoryItem(MiniMenuEntryInner e) {
+        if (e.objId <= 0 || (e.action != MiniMenuAction.IF_BUTTONX1 && e.action != MiniMenuAction.IF_BUTTONX2)) {
+            return false;
+        }
+        int group = e.v3 >>> 16;
+        for (int id : INVENTORY_INTERFACES) {
+            if (id == group) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static String customOp(int item, boolean shift) {
+        loadCustom();
+        return custom.getProperty("item_" + item + (shift ? "_shift" : ""));
+    }
+
+    static boolean customize(List<MiniMenuEntryInner> entries, boolean shift) {
+        shiftChoiceOnTop = false;
+        boolean left = RspsHudConfig.bool(PLUGIN + ".leftClickCustomization");
+        boolean shiftCustom = RspsHudConfig.bool(PLUGIN + ".shiftClickCustomization");
+        if ((!left && !shiftCustom) || entries.size() < 2) {
+            return false;
+        }
+        MiniMenuEntryInner top = entries.get(entries.size() - 1);
+        if (!inventoryItem(top)) {
+            return false;
+        }
+        int item = top.objId;
+        boolean moved = false;
+        String chosen = (shift ? shiftCustom : left) ? customOp(item, shift) : null;
+        if (chosen != null) {
+            for (int i = entries.size() - 2; i >= 0; i--) {
+                MiniMenuEntryInner e = entries.get(i);
+                if (e.objId == item && e.v2 == top.v2 && e.v3 == top.v3 && clean(e.op).equalsIgnoreCase(chosen)) {
+                    entries.remove(i);
+                    if (e.action == MiniMenuAction.IF_BUTTONX2) {
+                        e.action = MiniMenuAction.IF_BUTTONX1; // as bankShift: a menu-only op can not be the left-click
+                    }
+                    entries.add(e);
+                    moved = true;
+                    shiftChoiceOnTop = shift;
+                    break;
+                }
+            }
+        }
+        if (shift) {
+            // the rows to choose with, the item's own ops (not Examine / Cancel), above Cancel (index 0)
+            offered.clear();
+            for (MiniMenuEntryInner e : entries) {
+                String op = e.op.replaceAll("<[^>]*>", "").trim(); // as shown (clean() lower-cases)
+                if (e.objId == item && e.v3 == top.v3 && e.v2 == top.v2 && !op.equalsIgnoreCase("Examine") && !offered.contains(op) && offered.size() < 32) {
+                    offered.add(op);
+                }
+            }
+            List<MiniMenuEntryInner> rows = new ArrayList<MiniMenuEntryInner>();
+            String name = top.opBase;
+            if (shiftCustom) {
+                if (customOp(item, true) != null) {
+                    rows.add(row("Reset shift-click", name, ACTION_RESET_SHIFT, item, 0));
+                }
+                for (int i = offered.size() - 1; i >= 0; i--) {
+                    rows.add(row("Shift-click " + offered.get(i), name, ACTION_SWAP_SHIFT, item, i));
+                }
+            }
+            if (left) {
+                if (customOp(item, false) != null) {
+                    rows.add(row("Reset left-click", name, ACTION_RESET_LEFT, item, 0));
+                }
+                for (int i = offered.size() - 1; i >= 0; i--) {
+                    rows.add(row("Left-click " + offered.get(i), name, ACTION_SWAP_LEFT, item, i));
+                }
+            }
+            int cancel = entries.isEmpty() || entries.get(0).action != 1012 ? 0 : 1;
+            entries.addAll(cancel, rows);
+            MiniMenu.innerEntryCount += rows.size();
+            moved |= !rows.isEmpty();
+        }
+        return moved;
+    }
+
+    private static MiniMenuEntryInner row(String op, String target, int action, int item, int index) {
+        return new MiniMenuEntryInner(op, target, -1, action, -1, (long) item * 32L + index, 0, 0, false, false, 0L, true);
+    }
+
+    /** MiniMenu.doAction: a click on one of the rows above. */
+    static boolean handle(int action, long v1) {
+        if (action < ACTION_SWAP_LEFT || action > ACTION_RESET_SHIFT) {
+            return false;
+        }
+        loadCustom();
+        int item = (int) (v1 / 32L);
+        int index = (int) (v1 % 32L);
+        String key = "item_" + item + (action == ACTION_SWAP_SHIFT || action == ACTION_RESET_SHIFT ? "_shift" : "");
+        if (action == ACTION_RESET_LEFT || action == ACTION_RESET_SHIFT) {
+            custom.remove(key);
+        } else if (index < offered.size()) {
+            custom.setProperty(key, offered.get(index));
+        }
+        saveCustom();
+        return true;
+    }
+
+    static File customFile() {
+        String preferences = System.getProperty("rsps.preferencesDir");
+        File dir = preferences != null ? new File(preferences) : new File(System.getProperty("user.home"), ".rsps78");
+        return new File(dir, "menuentryswapper.properties");
+    }
+
+    private static void loadCustom() {
+        if (customLoaded) {
+            return;
+        }
+        customLoaded = true;
+        File f = customFile();
+        if (f.isFile()) {
+            try (InputStream in = new FileInputStream(f)) {
+                custom.load(in);
+            } catch (IOException unreadable) {
+                // keep what we have
+            }
+        }
+    }
+
+    private static void saveCustom() {
+        File f = customFile();
+        f.getParentFile().mkdirs();
+        try (OutputStream out = new FileOutputStream(f)) {
+            custom.store(out, "RuneLite Menu Entry Swapper - custom left/shift-click per item");
+        } catch (IOException unwritable) {
+            // the choice still holds for this session
+        }
+    }
+
+    /** Test hook: forget the stored choices (unit test only). */
+    static void resetCustom() {
+        custom.clear();
+        customLoaded = true;
     }
 
     /** ShiftWithdrawMode / ShiftDepositMode (config values) and their menu option, normalised (lower case, no spaces/dashes). */

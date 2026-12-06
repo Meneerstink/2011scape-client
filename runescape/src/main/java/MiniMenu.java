@@ -1364,6 +1364,10 @@ public final class MiniMenu {
         if (RspsSpellFilters.handle(action, v1Long)) {
             return;
         }
+        // RUNELITE-PLUGINS-12/14: Menu Entry Swapper custom left/shift-click rows (client only).
+        if (RspsMenuEntrySwapper.handle(action, v1Long)) {
+            return;
+        }
         // RUNELITE-PLUGINS-12/02: Ground Markers Mark / Unmark Tile (client only).
         if (RspsGroundMarkers.handle(action, v1Long)) {
             return;

@@ -739,6 +739,9 @@ final class RspsHudConfig {
 
         // RUNELITE-PLUGINS-12/03: RuneLite MenuEntrySwapperConfig (generated; only the swaps RspsMenuEntrySwapper does).
         String e = "menuentryswapper";
+        // RUNELITE-PLUGINS-12/14: Customizable left-click / shift-click (MenuEntrySwapperConfig, default on, top of the list).
+        bool(e, "leftClickCustomization", "Customizable left-click", "Allows customization of left-clicks on items.", true, null);
+        bool(e, "shiftClickCustomization", "Customizable shift-click", "Allows customization of shift-clicks on items.", true, null);
         // RUNELITE-PLUGINS-12/14: bank shift-click (MenuEntrySwapperConfig uiSection, default Off).
         choice(e, "bankWithdrawShiftClick", "Bank withdraw shift-click", "Swaps the behavior of shift-click when withdrawing from bank.", "OFF",
             RspsMenuEntrySwapper.WITHDRAW_MODES, RspsMenuEntrySwapper.WITHDRAW_NAMES, "UI swaps");
