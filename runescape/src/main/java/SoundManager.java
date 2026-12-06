@@ -519,6 +519,9 @@ public final class SoundManager {
     @OriginalMember(owner = "client!pda", name = "a", descriptor = "(IIIB)V")
     public static void playMidiJingle(@OriginalArg(1) int id, @OriginalArg(2) int delay, @OriginalArg(0) int volume) {
         @Pc(12) int local12 = ClientOptions.instance.musicVolume.getValue() * volume >> 8;
+        // SPELER-20261205-5/03 (06-12): trace the jingle (death jingle 90) like SYNTH_SOUND, so 'no sound on death' can be measured.
+        AvTrace.log("packet MIDI_JINGLE id=" + id + " delay=" + delay + " volume=" + volume + " music=" + ClientOptions.instance.musicVolume.getValue()
+            + (local12 == 0 || id == -1 ? " -> not played (volume 0 or id -1)" : " -> playing"));
         if (local12 == 0 || id == -1) {
             return;
         }
