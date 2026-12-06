@@ -70,6 +70,14 @@ public final class RspsBank {
     /** Cache script 154: (inv, slot, component, child, drag mode, drag target; op1..op9) - one inventory item with its ops. */
     static final int SCRIPT_INVENTORY_ITEM = 154;
 
+    /** Cache script 153: (component, inv, columns, rows, drag mode, drag target; op1..op9) - a whole inventory grid (run by 150 / 151). */
+    static final int SCRIPT_INVENTORY_GRID = 153;
+
+    /** The deposit box's inventory grid (11:17), built by 150 with the server's Deposit ops. */
+    static final int DEPOSIT_BOX_GRID = (11 << 16) | 17;
+
+    private static ClientScript inventoryGrid;
+
     private static volatile int mode = MODE_ONE;
     private static volatile boolean alwaysPlaceholder;
 
@@ -110,6 +118,8 @@ public final class RspsBank {
                 }
                 return sideInventory != null ? sideInventory : (sideInventory = sideInventory(mode));
             }
+            case SCRIPT_INVENTORY_GRID:
+                return inventoryGrid != null ? inventoryGrid : (inventoryGrid = inventoryGrid());
             case SCRIPT_BUTTON:
                 return button();
             case SCRIPT_BUTTON_HOVER:
@@ -273,6 +283,76 @@ public final class RspsBank {
         c.land(end);
         c.op(RETURN);
         return c.build(BANK_SIDE_INVENTORY, 6, 2, 1, 0);
+    }
+
+    /**
+     * Script 153 instruction for instruction (cs2dis 153), plus one thing: in the deposit box grid ({@link #DEPOSIT_BOX_GRID}) op7 / op8
+     * are the item's own "Eat"/"Drink" and "Wear"/"Wield" (SPELER-20261205-2/07, OSRS Update:Eating in the Bank: "eat food, drink potions
+     * and equip items from your Inventory while the Bank or Deposit Box interfaces are open"), as {@link #sideInventory} does for the
+     * bank. Every other grid gets exactly the cache's ops. Int args 0-5, int locals 6 (x gap) 7 (y gap) 8 (slot) 9 (object); string
+     * args 0-8, string locals 9 / 10 (op7 / op8 of this slot).
+     */
+    static ClientScript inventoryGrid() {
+        Asm c = new Asm();
+        c.iload(0).op(CC_DELETEALL);
+        c.i(0).op(POP_INT_LOCAL, 6);
+        c.i(0).op(POP_INT_LOCAL, 7);
+        gap(c, 2, 36, IF_GETSCROLLWIDTH, IF_GETWIDTH, 6);
+        gap(c, 3, 32, IF_GETSCROLLHEIGHT, IF_GETHEIGHT, 7);
+        c.i(0).op(POP_INT_LOCAL, 8);
+        int top = c.mark();
+        c.iload(8).iload(2).iload(3).op(MULTIPLY);
+        int body = c.branch(BRANCH_LESS_THAN_OR_EQUALS);
+        int end = c.branch(BRANCH);
+        c.land(body);
+        c.iload(0).i(Component.TYPE_GRAPHIC).iload(8).op(CC_CREATE);
+        c.i(36).i(32).i(0).i(0).op(CC_IF_SETSIZE);
+        c.i(36).iload(6).op(ADD).iload(8).iload(2).op(MODULO).op(MULTIPLY);
+        c.iload(8).iload(2).op(DIVIDE).i(32).iload(7).op(ADD).op(MULTIPLY);
+        c.i(0).i(0).op(CC_IF_SETPOSITION);
+
+        c.sload(6).op(POP_STRING_LOCAL, 9);
+        c.sload(7).op(POP_STRING_LOCAL, 10);
+        c.iload(0).i(DEPOSIT_BOX_GRID);
+        int notDeposit = c.branch(BRANCH_NOT);
+        c.s("").op(POP_STRING_LOCAL, 9);
+        c.s("").op(POP_STRING_LOCAL, 10);
+        c.iload(1).iload(8).op(INV_GETOBJ).op(POP_INT_LOCAL, 9);
+        c.iload(9).i(-1);
+        int emptySlot = c.branch(BRANCH_EQUALS);
+        c.iload(9).i(1).op(OC_IOP).op(POP_STRING_LOCAL, 9);
+        keepIf(c, 9, "Eat", "Drink");
+        c.iload(9).i(2).op(OC_IOP).op(POP_STRING_LOCAL, 10);
+        keepIf(c, 10, "Wear", "Wield");
+        c.land(emptySlot);
+        c.land(notDeposit);
+
+        c.iload(1).iload(8).iload(0).iload(8).iload(4).iload(5);
+        c.sload(0).sload(1).sload(2).sload(3).sload(4).sload(5).sload(9).sload(10).sload(8);
+        c.op(GOSUB_WITH_PARAMS, SCRIPT_INVENTORY_ITEM);
+        c.iload(8).i(1).op(ADD).op(POP_INT_LOCAL, 8);
+        c.jumpTo(top);
+        c.land(end);
+        c.op(RETURN);
+        return c.build(SCRIPT_INVENTORY_GRID, 10, 11, 6, 9);
+    }
+
+    /** 153's gap between cells: (scroll size, else size, - cell * count) / (count - 1) when count > 1, into [into]. */
+    private static void gap(Asm c, int countLocal, int cell, int scrollOp, int sizeOp, int into) {
+        c.iload(countLocal).i(1);
+        int many = c.branch(BRANCH_GREATER_THAN);
+        int skip = c.branch(BRANCH);
+        c.land(many);
+        c.iload(0).op(scrollOp).i(0);
+        int scrolls = c.branch(BRANCH_GREATER_THAN);
+        int plain = c.branch(BRANCH);
+        c.land(scrolls);
+        c.iload(0).op(scrollOp).i(cell).iload(countLocal).op(MULTIPLY).op(SUB).iload(countLocal).i(1).op(SUB).op(DIVIDE).op(POP_INT_LOCAL, into);
+        int done = c.branch(BRANCH);
+        c.land(plain);
+        c.iload(0).op(sizeOp).i(cell).iload(countLocal).op(MULTIPLY).op(SUB).iload(countLocal).i(1).op(SUB).op(DIVIDE).op(POP_INT_LOCAL, into);
+        c.land(done);
+        c.land(skip);
     }
 
     /** String local [local] stays only when it is [a] or [b] (COMPARE = 0), else it becomes "". */
