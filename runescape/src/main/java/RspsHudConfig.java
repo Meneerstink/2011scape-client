@@ -739,6 +739,11 @@ final class RspsHudConfig {
 
         // RUNELITE-PLUGINS-12/03: RuneLite MenuEntrySwapperConfig (generated; only the swaps RspsMenuEntrySwapper does).
         String e = "menuentryswapper";
+        // RUNELITE-PLUGINS-12/14: bank shift-click (MenuEntrySwapperConfig uiSection, default Off).
+        choice(e, "bankWithdrawShiftClick", "Bank withdraw shift-click", "Swaps the behavior of shift-click when withdrawing from bank.", "OFF",
+            RspsMenuEntrySwapper.WITHDRAW_MODES, RspsMenuEntrySwapper.WITHDRAW_NAMES, "UI swaps");
+        choice(e, "bankDepositShiftClick", "Bank deposit shift-click", "Swaps the behavior of shift-click when depositing to bank.", "OFF",
+            RspsMenuEntrySwapper.DEPOSIT_MODES, RspsMenuEntrySwapper.DEPOSIT_NAMES, "UI swaps");
         // RUNELITE-PLUGINS-12/14: Shift-click Walk here (object/npc/ground item entries deprioritised while Shift is held).
         bool(e, "objectShiftClickWalkHere", "Shift-click Walk here", "Swaps Walk here on shift-click on all objects.", false, "Object swaps");
         bool(e, "npcShiftClickWalkHere", "Shift-click Walk here", "Swaps Walk here on shift-click on all NPCs.", false, "NPC swaps");

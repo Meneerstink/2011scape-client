@@ -141,6 +141,35 @@ public final class RuneLitePluginsRegressionTest {
         require("Examine".equals(walk.get(0).op) && "Pickpocket".equals(walk.get(1).op) && "Talk-to".equals(walk.get(2).op), "npc options below Walk here in their own order, examine stays at the bottom");
         RspsHudConfig.put("menuentryswapper.npcShiftClickWalkHere", "false");
 
+        // RUNELITE-PLUGINS-12/14 bank shift-click: Withdraw-All of the same bank slot becomes the left-click with Shift (default Off).
+        List<MiniMenuEntryInner> bankMenu = new java.util.ArrayList<MiniMenuEntryInner>();
+        for (String op : new String[] {"Examine", "Placeholder", "Withdraw-All-but-1", "Withdraw-All", "Withdraw-X", "Withdraw-10", "Withdraw-5", "Withdraw-1"}) {
+            bankMenu.add(new MiniMenuEntryInner(op, "<col=ff9040>Shark", -1, op.startsWith("Withdraw-") && op.length() <= 11 && !op.endsWith("X") ? 20 : 1002, 385, 1L, 1, (762 << 16) | 93, true, false, 0L, false));
+        }
+        require(!RspsMenuEntrySwapper.bankShift(bankMenu, true), "Off by default");
+        RspsHudConfig.put("menuentryswapper.bankWithdrawShiftClick", "WITHDRAW_ALL");
+        require(!RspsMenuEntrySwapper.bankShift(bankMenu, false) && "Withdraw-1".equals(top(bankMenu).op), "no Shift: Withdraw-1 stays");
+        require(RspsMenuEntrySwapper.bankShift(bankMenu, true) && "Withdraw-All".equals(top(bankMenu).op), "Shift: Withdraw-All (" + top(bankMenu).op + ")");
+        RspsMenuEntrySwapper.apply(bankMenu, true);
+        require("Withdraw-All".equals(top(bankMenu).op), "Shift: Withdraw-All stays after apply (" + top(bankMenu).op + ")");
+        RspsHudConfig.put("menuentryswapper.bankWithdrawShiftClick", "WITHDRAW_ALL_BUT_1");
+        List<MiniMenuEntryInner> bankMenu2 = new java.util.ArrayList<MiniMenuEntryInner>(bankMenu);
+        java.util.Collections.swap(bankMenu2, bankMenu2.size() - 1, 3);
+        require(RspsMenuEntrySwapper.bankShift(bankMenu2, true) && "Withdraw-All-but-1".equals(top(bankMenu2).op), "Shift: Withdraw-All-but-1 (" + top(bankMenu2).op + ")");
+        RspsHudConfig.put("menuentryswapper.bankWithdrawShiftClick", "OFF");
+        List<MiniMenuEntryInner> inv = new java.util.ArrayList<MiniMenuEntryInner>();
+        inv.add(new MiniMenuEntryInner("Deposit-All", "Shark", -1, 20, 385, 1L, 2, (763 << 16), true, false, 0L, false));
+        inv.add(new MiniMenuEntryInner("Deposit-1", "Shark", -1, 20, 385, 1L, 2, (763 << 16), true, false, 0L, false));
+        RspsHudConfig.put("menuentryswapper.bankDepositShiftClick", "DEPOSIT_ALL");
+        require(RspsMenuEntrySwapper.bankShift(inv, true) && "Deposit-All".equals(top(inv).op), "Shift: Deposit-All on the bank inventory");
+        RspsHudConfig.put("menuentryswapper.bankDepositShiftClick", "OFF");
+        List<MiniMenuEntryInner> notBank = new java.util.ArrayList<MiniMenuEntryInner>();
+        notBank.add(new MiniMenuEntryInner("Withdraw-All", "Shark", -1, 20, 385, 1L, 2, (149 << 16), true, false, 0L, false));
+        notBank.add(new MiniMenuEntryInner("Withdraw-1", "Shark", -1, 20, 385, 1L, 2, (149 << 16), true, false, 0L, false));
+        RspsHudConfig.put("menuentryswapper.bankWithdrawShiftClick", "WITHDRAW_ALL");
+        require(!RspsMenuEntrySwapper.bankShift(notBank, true), "only bank interfaces");
+        RspsHudConfig.put("menuentryswapper.bankWithdrawShiftClick", "OFF");
+
         List<MiniMenuEntryInner> other = menu("Bank", "Banker", "Talk-to", "Man");
         require(!RspsMenuEntrySwapper.apply(other, false), "only an option on the SAME target is swapped");
 

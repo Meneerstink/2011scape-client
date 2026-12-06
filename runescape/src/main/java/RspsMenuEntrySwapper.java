@@ -200,7 +200,15 @@ public final class RspsMenuEntrySwapper {
     }
 
     /** MiniMenu.update, right after its own sort, only while the menu is closed. */
+    /**
+     * True when the last swap() put a Shift-only choice on top (Shift-click Walk here, bank shift-click). The 667 client's own
+     * Shift rule (MiniMenu.update: Shift + more than 2 entries = left-click does the SECOND entry) then must not apply, otherwise
+     * Shift + left-click would do the entry just below the chosen one.
+     */
+    static boolean shiftTop;
+
     static void swap() {
+        shiftTop = false;
         if (MiniMenu.open || !RspsHudConfig.enabled(PLUGIN) || MiniMenu.innerEntryCount < 2) {
             return;
         }
@@ -210,6 +218,8 @@ public final class RspsMenuEntrySwapper {
         }
         boolean shift = shift();
         boolean walked = walkHere(entries, shift);
+        walked |= bankShift(entries, shift);
+        shiftTop = shift && walked;
         if (!apply(entries, shift) && !walked) {
             return;
         }
@@ -270,6 +280,82 @@ public final class RspsMenuEntrySwapper {
         entries.clear();
         entries.addAll(sorted);
         return moved;
+    }
+
+    /** ShiftWithdrawMode / ShiftDepositMode (config values) and their menu option, normalised (lower case, no spaces/dashes). */
+    static final String[] WITHDRAW_MODES = {"OFF", "WITHDRAW_1", "WITHDRAW_5", "WITHDRAW_10", "WITHDRAW_X", "WITHDRAW_ALL", "WITHDRAW_ALL_BUT_1", "WITHDRAW_PLACEHOLDER"};
+    static final String[] WITHDRAW_NAMES = {"Off", "Withdraw-1", "Withdraw-5", "Withdraw-10", "Withdraw-X", "Withdraw-All", "Withdraw-All-But-1", "Placeholder"};
+    private static final String[][] WITHDRAW_OPS = {{}, {"withdraw1"}, {"withdraw5"}, {"withdraw10"}, {"withdrawx"}, {"withdrawall"},
+        {"withdrawallbut1", "withdrawallbutone"}, {"placeholder"}};
+    static final String[] DEPOSIT_MODES = {"OFF", "DEPOSIT_1", "DEPOSIT_5", "DEPOSIT_10", "DEPOSIT_X", "DEPOSIT_ALL", "EXTRA_OP"};
+    static final String[] DEPOSIT_NAMES = {"Off", "Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "Deposit-All", "Eat/Wield/Etc."};
+    private static final String[][] DEPOSIT_OPS = {{}, {"deposit1", "store1"}, {"deposit5", "store5"}, {"deposit10", "store10"}, {"depositx", "storex"},
+        {"depositall", "storeall"}, {"eat", "wield", "wear", "drink", "equip"}};
+    /** Bank, bank inventory side, deposit box. */
+    private static final int[] BANK_INTERFACES = {762, 763, 11};
+
+    static String norm(String option) {
+        return clean(option).toLowerCase().replace(" ", "").replace("-", "");
+    }
+
+    /**
+     * RUNELITE-PLUGINS-12/14 Bank withdraw / deposit shift-click (MenuEntrySwapperPlugin.swapBank, bankWithdrawShiftClick /
+     * bankDepositShiftClick, default Off): with Shift held on a bank item whose left-click is Withdraw-n / Deposit-n, the chosen
+     * option of the SAME item becomes the left-click. Matched on the option text (the 667 and OSRS bank ops differ in number, not in
+     * name). True when anything moved.
+     */
+    static boolean bankShift(List<MiniMenuEntryInner> entries, boolean shift) {
+        if (!shift || entries.size() < 2) {
+            return false;
+        }
+        MiniMenuEntryInner top = entries.get(entries.size() - 1);
+        int iface = top.v3 >>> 16;
+        boolean bank = false;
+        for (int id : BANK_INTERFACES) {
+            bank |= id == iface;
+        }
+        if (!bank) {
+            return false;
+        }
+        String topOp = norm(top.op);
+        String[] wanted;
+        if (topOp.startsWith("withdraw")) {
+            wanted = WITHDRAW_OPS[indexOf(WITHDRAW_MODES, RspsHudConfig.get(PLUGIN + ".bankWithdrawShiftClick"))];
+        } else if (topOp.startsWith("deposit") || topOp.startsWith("store")) {
+            wanted = DEPOSIT_OPS[indexOf(DEPOSIT_MODES, RspsHudConfig.get(PLUGIN + ".bankDepositShiftClick"))];
+        } else {
+            return false;
+        }
+        for (int i = entries.size() - 2; i >= 0; i--) {
+            MiniMenuEntryInner e = entries.get(i);
+            if (e.v3 != top.v3 || e.v2 != top.v2) {
+                continue;
+            }
+            String op = norm(e.op);
+            for (String w : wanted) {
+                if (op.equals(w)) {
+                    entries.remove(i);
+                    // IF_BUTTONX2 (1002) = menu-only op: the client never runs it as a left-click and sorts it below the rest.
+                    // Same packet as IF_BUTTONX1 (MiniMenu.doAction -> ifButtonXSend), so like the donor (CC_OP_LOW_PRIORITY ->
+                    // CC_OP in bankModeSwap) it becomes a normal op.
+                    if (e.action == com.jagex.core.constants.MiniMenuAction.IF_BUTTONX2) {
+                        e.action = com.jagex.core.constants.MiniMenuAction.IF_BUTTONX1;
+                    }
+                    entries.add(e);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int indexOf(String[] values, String value) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(value)) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     /** onPostMenuSort / swapMenuEntry for every entry, bottom (index 0) to top. True when anything moved. */

@@ -1023,7 +1023,7 @@ public final class MiniMenu {
         @Pc(63) String text;
         if (InterfaceManager.targetMode && innerEntryCount < 2) {
             text = InterfaceManager.targetVerb + LocalisedText.MINISEPARATOR.localise(Client.language) + InterfaceManager.targetedVerb + " ->";
-        } else if (shiftClick && KeyboardMonitor.instance.isPressed(SimpleKeyboardMonitor.KEY_CODE_SHIFT) && innerEntryCount > 2) {
+        } else if (shiftClick && !RspsMenuEntrySwapper.shiftTop && KeyboardMonitor.instance.isPressed(SimpleKeyboardMonitor.KEY_CODE_SHIFT) && innerEntryCount > 2) {
             text = getLineText(activeEntry);
         } else {
             @Pc(55) MiniMenuEntryInner entry = activeEntry;
@@ -2108,7 +2108,8 @@ public final class MiniMenu {
             activeEntry = null;
             topEntry = null;
         } else {
-            if (shiftClick && KeyboardMonitor.instance.isPressed(SimpleKeyboardMonitor.KEY_CODE_SHIFT) && innerEntryCount > 2) {
+            // RUNELITE-PLUGINS-12/14: not when the Menu Entry Swapper put a Shift-only choice on top (that one IS the Shift-click).
+            if (shiftClick && !RspsMenuEntrySwapper.shiftTop && KeyboardMonitor.instance.isPressed(SimpleKeyboardMonitor.KEY_CODE_SHIFT) && innerEntryCount > 2) {
                 activeEntry = (MiniMenuEntryInner) innerEntryQueue.sentinel.prev.prev;
             } else {
                 activeEntry = (MiniMenuEntryInner) innerEntryQueue.sentinel.prev;
