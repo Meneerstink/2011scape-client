@@ -79,6 +79,12 @@ final class RspsModelOutline {
     /** NPCEntity render hook: the npc's models were just drawn with [matrix]. */
     static void npcRendered(NPCEntity npc, Model[] models, Matrix matrix) {
         Request request = RspsToaExtended.outlineFor(npc);
+        if (request == null) {
+            request = RspsNpcIndicators.outlineFor(npc); // RUNELITE-PLUGINS-12/28: NPC Indicators hull / outline
+        }
+        if (request == null) {
+            request = RspsSlayer.outlineFor(npc); // RUNELITE-PLUGINS-12/30: Slayer task targets
+        }
         if (request == null || models == null || matrix == null || Toolkit.active == null) {
             return;
         }

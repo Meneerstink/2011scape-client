@@ -43,6 +43,7 @@ public final class Static684 {
 
         @Pc(85) int baseZ = WorldMap.areaBaseZ;
         WorldMap.areaBaseZ = (Static525.areaCenterZ - (Static501.mapLength >> 4)) * 8;
+        RspsNpcAggroTimer.mapBuilt(); // RUNELITE-PLUGINS-12/29: the server's aggression clock restarts at every map build
 
         Static162.aClass2_Sub2_Sub13_2 = WorldMap.getMap(Static62.areaCenterX * 8, Static525.areaCenterZ * 8);
         Minimap.elements = null;

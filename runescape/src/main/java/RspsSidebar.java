@@ -1287,6 +1287,30 @@ final class RspsSidebar extends JPanel {
                 row.add(swatch, BorderLayout.EAST);
                 break;
             }
+            case RspsHudConfig.TEXT: {
+                // RUNELITE-PLUGINS-12/28+29: RuneLite's text box for a String config item, saved (client file) when it loses focus.
+                final JTextArea area = new JTextArea(RspsHudConfig.text(key));
+                area.setName(key);
+                area.setLineWrap(true);
+                area.setWrapStyleWord(true);
+                area.setRows(2);
+                area.setBorder(new EmptyBorder(4, 6, 4, 6));
+                area.addFocusListener(new FocusAdapter() {
+                    @Override
+                    public void focusLost(FocusEvent e) {
+                        RspsHudConfig.setText(key, area.getText());
+                    }
+                });
+                refreshers.put(key, () -> {
+                    if (!area.isFocusOwner()) {
+                        area.setText(RspsHudConfig.text(key));
+                    }
+                });
+                name.setPreferredSize(null);
+                row.add(name, BorderLayout.NORTH);
+                row.add(area, BorderLayout.SOUTH);
+                break;
+            }
             default: {
                 // RuneLite's multi-line text box ("item1, item2, item3"), saved when it loses focus.
                 final boolean hidden = key.endsWith("hiddenItems");

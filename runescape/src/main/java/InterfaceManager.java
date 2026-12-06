@@ -1109,6 +1109,7 @@ public final class InterfaceManager {
                                 }
                                 if (child.invObject != -1) {
                                     RspsItemCharges.draw(child, offsetX, offsetY); // RUNELITE-PLUGINS-12/06: RuneLite Item Charges
+                                    RspsSlayer.drawItem(child, offsetX, offsetY); // RUNELITE-PLUGINS-12/30: Slayer "Count on items"
                                 }
                             } else if (Component.redrawAll) {
                                 redraw(child);

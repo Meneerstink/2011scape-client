@@ -278,6 +278,7 @@ public final class Minimap {
         RspsQuestHelperHints.drawMinimap(component, clippingMask, screenX, screenY, selfX, selfZ);
         // RUNELITE-PLUGINS-12/16: Ground Markers "Draw tiles on minimap" (GroundMarkerMinimapOverlay).
         RspsGroundMarkers.drawMinimap(toolkit, component, clippingMask, screenX, screenY, selfX, selfZ);
+        RspsNpcIndicators.drawMinimap(toolkit, component, clippingMask, screenX, screenY, selfX, selfZ); // RUNELITE-PLUGINS-12/28
 
         if (Camera.mode != CameraMode.MODE_FOLLOWCOORD) {
             if (flagX != 0) {

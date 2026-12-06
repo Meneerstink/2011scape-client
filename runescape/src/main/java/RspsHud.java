@@ -121,6 +121,10 @@ final class RspsHud {
                 RspsWildyLines.handle(rest); // RUNELITE-PLUGINS-12/09: Wilderness Lines (server multi chunks)
             } else if (kind.equals("heal")) {
                 RspsStatusBars.handleHeals(rest); // RUNELITE-PLUGINS-12/17: Status Bars restore preview (server Food heals)
+            } else if (kind.equals("slay")) {
+                RspsSlayer.handle(rest); // RUNELITE-PLUGINS-12/30: Slayer task (server SlayerHud)
+            } else if (kind.equals("slayt")) {
+                RspsSlayer.handleTargets(rest); // RUNELITE-PLUGINS-12/30: the npcs in view that count for the task
             } else if (kind.equals("bosst")) {
                 RspsBossTimers.handle(rest); // RUNELITE-PLUGINS-12/07: Boss Timers (server BossTimers)
             } else if (kind.equals("gi")) {
@@ -179,6 +183,7 @@ final class RspsHud {
         if (resetBots) resetPhotoStudio();
         RspsHudTimers.reset();
         RspsBossTimers.reset();
+        RspsSlayer.reset();
         RspsWildyLines.reset();
         RspsHudGroundItems.reset();
         DeadmanSkullHud.reset();
@@ -264,6 +269,9 @@ final class RspsHud {
         RspsGroundMarkers.render(x, y); // RUNELITE-PLUGINS-12/02: RuneLite Ground Markers
         RspsTileIndicators.render(x, y); // RUNELITE-PLUGINS-12/01: RuneLite Tile Indicators
         RspsWildyLines.render(x, y); // RUNELITE-PLUGINS-12/09: Wilderness Lines (server multi chunks)
+        RspsNpcIndicators.render(x, y); // RUNELITE-PLUGINS-12/28: NPC Indicators tiles + names
+        RspsNpcAggroTimer.render(x, y); // RUNELITE-PLUGINS-12/29: NPC Aggression Timer area lines
+        RspsSlayer.render(x, y); // RUNELITE-PLUGINS-12/30: Slayer target tiles
         RspsQuestHelperHints.drawNpcHighlight(x, y);
         RspsToaExtended.render(x, y, width, height); // N610: RuneLite ToA Extended scene overlays
         RspsScriptOverlay.drawTarget(x, y); // v4 Bruine Bonen Technologia: box + name on your target
@@ -303,6 +311,8 @@ final class RspsHud {
             RspsHudTimers.addInfoboxes();
         }
         RspsBossTimers.addInfoboxes(); // RUNELITE-PLUGINS-12/07: its own plugin switch inside
+        RspsNpcAggroTimer.addInfoboxes(); // RUNELITE-PLUGINS-12/29: NPC Aggression Timer
+        RspsSlayer.addInfoboxes(); // RUNELITE-PLUGINS-12/30: Slayer task infobox
         if (RspsInfoBoxes.count() > 0) {
             // DMM-HUD-OSRS/04 (owner 2026-12-05 'exact osrs'): RuneLite InfoBoxOverlay = TOP_LEFT in the stack, also with the Deadman
             // HUD on screen (replaces N105 'beside the DMM-HUD').

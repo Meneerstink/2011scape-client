@@ -848,10 +848,13 @@ public final class MiniMenu {
         // Skully); the original only suppressed the "(level N)" suffix for exactly 0, so such npcs
         // showed a nonsense level. No suffix for any non-positive level (owner 2026-09-17: "haal
         // alle combat levels weg bij alle skullys").
+        String plainNpcName = npcName;
         if (npc.combatLevel > 0) {
             @Pc(67) String text = ModeGame.STELLAR_DAWN == Client.modeGame ? LocalisedText.RATING.localise(Client.language) : LocalisedText.LEVEL.localise(Client.language);
             npcName = npcName + colourCode(PlayerEntity.self.combatLevel, npc.combatLevel) + " (" + text + npc.combatLevel + ")";
         }
+        // RUNELITE-PLUGINS-12/28: NPC Indicators "Highlight menu style" / dead npc menu colour on the npc's own options.
+        String npcTarget = RspsNpcIndicators.menuTarget(npc, plainNpcName, npcName.substring(plainNpcName.length()), "<col=ffff00>" + npcName);
 
         if (InterfaceManager.targetMode && !differentLevel) {
             @Pc(113) ParamType param = InterfaceManager.targetParam != -1 ? ParamTypeList.instance.list(InterfaceManager.targetParam) : null;
@@ -864,6 +867,9 @@ public final class MiniMenu {
         if (differentLevel) {
             return;
         }
+
+        // RUNELITE-PLUGINS-12/28: Shift + right-click Tag / Tag-All under the npc's own options (added first = lowest).
+        RspsNpcIndicators.addMenuEntries(npc, npcTarget);
 
         @Pc(176) String[] ops = type.op;
         if (debugOps) {
@@ -912,7 +918,7 @@ public final class MiniMenu {
                     action += attackOffset;
                 }
 
-                addEntryInner(false, -1, npc.slot, 0, 0, ops[op], RspsToaExtended.menuAction(action, op, -1, type.id, ops[op], npcName), true, ops[op].equalsIgnoreCase(LocalisedText.ATTACK.localise(Client.language)) ? type.attackCursor : cursor, RspsHudOpponent.menuTarget(npc, ops[op], "<col=ffff00>" + npcName) + RspsDev.tag(type.id), npc.slot, false);
+                addEntryInner(false, -1, npc.slot, 0, 0, ops[op], RspsToaExtended.menuAction(action, op, -1, type.id, ops[op], npcName), true, ops[op].equalsIgnoreCase(LocalisedText.ATTACK.localise(Client.language)) ? type.attackCursor : cursor, RspsHudOpponent.menuTarget(npc, ops[op], npcTarget) + RspsDev.tag(type.id), npc.slot, false);
             }
         }
 
@@ -964,7 +970,7 @@ public final class MiniMenu {
                         cursor = type.cursor2;
                     }
 
-                    addEntryInner(false, -1, npc.slot, 0, 0, ops[op], RspsToaExtended.menuAction(action, op, -1, type.id, ops[op], npcName), true, ops[op].equalsIgnoreCase(LocalisedText.ATTACK.localise(Client.language)) ? type.attackCursor : cursor, RspsHudOpponent.menuTarget(npc, ops[op], "<col=ffff00>" + npcName) + RspsDev.tag(type.id), npc.slot, false);
+                    addEntryInner(false, -1, npc.slot, 0, 0, ops[op], RspsToaExtended.menuAction(action, op, -1, type.id, ops[op], npcName), true, ops[op].equalsIgnoreCase(LocalisedText.ATTACK.localise(Client.language)) ? type.attackCursor : cursor, RspsHudOpponent.menuTarget(npc, ops[op], npcTarget) + RspsDev.tag(type.id), npc.slot, false);
                 }
             }
         }
@@ -1360,6 +1366,10 @@ public final class MiniMenu {
         }
         // RUNELITE-PLUGINS-12/02: Ground Markers Mark / Unmark Tile (client only).
         if (RspsGroundMarkers.handle(action, v1Long)) {
+            return;
+        }
+        // RUNELITE-PLUGINS-12/28: NPC Indicators Tag / Tag-All (client only).
+        if (RspsNpcIndicators.handle(action, v1Long)) {
             return;
         }
         // N482: OSRS prayer filters (tab-stone op, Filters button, filter menu, Hide / Unhide).

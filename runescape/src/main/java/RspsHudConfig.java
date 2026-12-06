@@ -40,6 +40,73 @@ final class RspsHudConfig {
     static final int SCRIPTTOOLS = 12;
     /** v4: one script box (RspsScriptBox), default value = the script number. */
     static final int SCRIPTBOX = 13;
+    /**
+     * RUNELITE-PLUGINS-12/28+29 (nachtrun 06-12): RuneLite's free-text config items ("NPCs to highlight", "NPC names"). Kept by the
+     * client in plugintext.properties next to the Ground Markers file (RuneLite keeps its config locally too), never sent to the
+     * server: the server's settings are single words.
+     */
+    static final int TEXT = 15;
+
+    private static final java.util.Properties texts = new java.util.Properties();
+    private static boolean textsLoaded;
+
+    static java.io.File textFile() {
+        String preferences = System.getProperty("rsps.preferencesDir");
+        java.io.File dir = preferences != null ? new java.io.File(preferences) : new java.io.File(System.getProperty("user.home"), ".rsps78");
+        return new java.io.File(dir, "plugintext.properties");
+    }
+
+    private static synchronized void loadTexts() {
+        if (textsLoaded) {
+            return;
+        }
+        textsLoaded = true;
+        java.io.File f = textFile();
+        if (f.isFile()) {
+            try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+                texts.load(in);
+            } catch (java.io.IOException unreadable) {
+                // a broken file = the defaults
+            }
+        }
+    }
+
+    /** A TEXT item's value (its default until the player typed one). */
+    static synchronized String text(String key) {
+        loadTexts();
+        String value = texts.getProperty(key);
+        if (value != null) {
+            return value;
+        }
+        for (Setting s : SETTINGS) {
+            if (s.key.equals(key)) {
+                return s.defaultValue;
+            }
+        }
+        return "";
+    }
+
+    static synchronized void setText(String key, String value) {
+        loadTexts();
+        texts.setProperty(key, value == null ? "" : value.trim());
+        java.io.File f = textFile();
+        f.getParentFile().mkdirs();
+        try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+            texts.store(out, "78 Plugins text settings (RuneLite free-text config items)");
+        } catch (java.io.IOException notWritable) {
+            System.out.println("[78] plugin text settings: cannot save " + f + ": " + notWritable.getMessage());
+        }
+    }
+
+    /** Tests: forget the stored texts (no file). */
+    static synchronized void clearTextsForTest() {
+        texts.clear();
+        textsLoaded = true;
+    }
+
+    private static void text(String plugin, String key, String name, String description, String def, String section) {
+        add(plugin, key, TEXT, name, description, def, section, 0, null, null);
+    }
 
     /** One config item as the sidebar shows it. */
     static final class Setting {
@@ -114,6 +181,12 @@ final class RspsHudConfig {
         {"barrowsdoors", "Barrows Door Highlighter", "Highlights the unlocked and locked doors in the Barrows tunnels"},
         // RUNELITE-PLUGINS-12/11: plugin hub CoX Additions - CoX Timers (@PluginDescriptor name/description).
         {"coxtimers", "CoX Timers", "Time tracking for CoX rooms"},
+        // RUNELITE-PLUGINS-12/28 (nachtrun 06-12): RuneLite NpcIndicatorsPlugin @PluginDescriptor (enabled by default).
+        {"npcindicators", "NPC Indicators", "Highlight NPCs on-screen and/or on the minimap"},
+        // RUNELITE-PLUGINS-12/29: RuneLite NpcAggroAreaPlugin @PluginDescriptor (enabled by default).
+        {"npcunaggroarea", "NPC Aggression Timer", "Highlights the unaggressive area of NPCs nearby and timer until it becomes active"},
+        // RUNELITE-PLUGINS-12/30: RuneLite SlayerPlugin @PluginDescriptor (enabled by default).
+        {"slayer", "Slayer", "Show additional slayer task related information"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();
@@ -164,7 +237,7 @@ final class RspsHudConfig {
     /** True for the types the server stores (KEY included); INFO and GEARSETS live only in the client. */
     static boolean stored(int type) {
         return type != LIST && type != INFO && type != GEARSETS && type != PRESETITEMS && type != PRESETCARD && type != SPELLROW
-            && type != PROFILES && type != SCRIPTTOOLS && type != SCRIPTBOX;
+            && type != PROFILES && type != SCRIPTTOOLS && type != SCRIPTBOX && type != TEXT;
     }
 
     /** v4: shows the item added last on [plugin]'s page while its key keeps its own prefix (gearswitcher.* on pkhotkeys). */
@@ -753,6 +826,53 @@ final class RspsHudConfig {
         bool(ct, "showIcePopTime", "Time Ice demon pop-out", "Partial room timer for Ice Demon", true, null);
         bool(ct, "showOlmPhaseTimers", "Time Olm phases", "Phase timers for Olm", true, null);
         bool(ct, "showMuttadileTreeCutTime", "Time Muttadile tree cut", "Partial room timer for Muttadiles", true, null);
+
+        // RUNELITE-PLUGINS-12/28: RuneLite NpcIndicatorsConfig in position order (Color.CYAN, fill (0,255,255,20) @Alpha).
+        // "NPCs to highlight" is the client's list (Tag-All / Un-tag-All), shown read-only; no respawn timer yet.
+        String ni = RspsNpcIndicators.PLUGIN;
+        String style = "Render style";
+        SECTION_DESCRIPTIONS.put(style, "The render style of NPC highlighting.");
+        bool(ni, "highlightHull", "Highlight hull", "Configures whether or not NPC should be highlighted by hull.", true, style);
+        bool(ni, "highlightTile", "Highlight tile", "Configures whether or not NPC should be highlighted by tile.", false, style);
+        bool(ni, "highlightTrueTile", "Highlight true tile", "Configures whether or not NPC should be highlighted by true tile.", false, style);
+        bool(ni, "highlightSouthWestTile", "Highlight south west tile", "Configures whether or not NPC should be highlighted by south western tile.", false, style);
+        bool(ni, "highlightSouthWestTrueTile", "Highlight south west true tile", "Configures whether or not NPC should be highlighted by south western true tile.", false, style);
+        bool(ni, "highlightOutline", "Highlight outline", "Configures whether or not the model of the NPC should be highlighted by outline.", false, style);
+        colour(ni, "npcColor", "Highlight color", "Color of the NPC highlight border, menu, and text.", "ff00ffff", style);
+        colour(ni, "fillColor", "Fill color", "Color of the NPC highlight fill.", "1400ffff", style);
+        decimal(ni, "borderWidth", "Border width", "Width of the highlighted NPC border.", 2.0, style);
+        integer(ni, "outlineFeather", "Outline feather", "Specify between 0-4 how much of the model outline should be faded.", 0, 0, 4, style);
+        text(ni, "npcToHighlight", "NPCs to highlight", "List of NPC names to highlight. Format: npc1, npc2, npc3", "", null);
+        bool(ni, "drawNames", "Draw names above NPC", "Configures whether or not NPC names should be drawn above the NPC.", false, null);
+        bool(ni, "drawMinimapNames", "Draw names on minimap", "Configures whether or not NPC names should be drawn on the minimap.", false, null);
+        choice(ni, "highlightMenuStyle", "Highlight menu style", "Highlight style in the right-click menu.", "NONE", RspsNpcIndicators.MENU_STYLES, RspsNpcIndicators.MENU_STYLE_NAMES, null);
+        bool(ni, "ignoreDeadNpcs", "Ignore dead NPCs", "Prevents highlighting NPCs after they are dead.", true, null);
+        colour(ni, "deadNpcMenuColor", "Dead NPC menu color", "Color of the NPC menus for dead NPCs.", "00000000", null);
+        bool(ni, "ignorePets", "Ignore pets", "Excludes pets from being highlighted.", true, null);
+
+        // RUNELITE-PLUGINS-12/29: RuneLite NpcAggroAreaConfig (Aggressive 0x64FFFF00 @Alpha, Unaggressive 0xFFFF00; Notification OFF
+        // = a plain on/off here). "Show on slayer task" comes with the Slayer plugin.
+        String na = RspsNpcAggroTimer.PLUGIN;
+        bool(na, "npcUnaggroAlwaysActive", "Always active", "Always show this plugin's overlays. Otherwise, they will only be shown when any NPC name matches the list.", false, null);
+        text(na, "npcUnaggroNames", "NPC names", "Enter names of NPCs where you wish to use this plugin.", "", null);
+        bool(na, "npcUnaggroShowTimer", "Show timer", "Display a timer until NPCs become unaggressive.", true, null);
+        bool(na, "npcUnaggroShowAreaLines", "Show area lines", "Display lines, when walked past, the unaggressive timer resets.", false, null);
+        colour(na, "npcAggroAreaColor", "Aggressive color", "Choose color to use for marking NPC unaggressive area when NPCs are aggressive.", "64ffff00", null);
+        colour(na, "npcUnaggroAreaColor", "Unaggressive color", "Choose color to use for marking NPC unaggressive area after NPCs have lost aggression.", "ffffff00", null);
+        bool(na, "notifyExpire", "Notify expiration", "Send a notification when the unaggressive timer expires.", false, null);
+        bool(na, "hideIfOutOfCombat", "Hide when out of combat", "Hides unaggressive area lines when out of combat.", false, null);
+        bool(na, "showOnSlayerTask", "Show on slayer task", "Enable for current slayer task NPCs.", false, null);
+
+        // RUNELITE-PLUGINS-12/30: RuneLite SlayerConfig (statTimeout minutes, 0 = never; targetColor Color.RED). Not yet: superior
+        // notification, monster weakness, !task command.
+        String sl = RspsSlayer.PLUGIN;
+        bool(sl, "infobox", "Task infobox", "Display task information in an infobox.", true, null);
+        bool(sl, "itemoverlay", "Count on items", "Display task count remaining on slayer items.", true, null);
+        integer(sl, "statTimeout", "Infobox expiry", "Set the time until the infobox expires.", 5, 0, 60, null);
+        bool(sl, "highlightHull", "Highlight hull", "Configures whether the NPC hull should be highlighted.", false, null);
+        bool(sl, "highlightTile", "Highlight tile", "Configures whether the NPC tile should be highlighted.", false, null);
+        bool(sl, "highlightOutline", "Highlight outline", "Configures whether or not the NPC outline should be highlighted.", false, null);
+        colour(sl, "targetColor", "Target color", "Color of the highlighted targets.", "ffff0000", null);
     }
 
     static {
