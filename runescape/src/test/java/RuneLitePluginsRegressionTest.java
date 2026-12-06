@@ -175,14 +175,30 @@ public final class RuneLitePluginsRegressionTest {
         int before = MiniMenu.innerEntryCount;
         require(RspsMenuEntrySwapper.customize(offer, true), "Shift: rows added");
         MiniMenu.innerEntryCount = before;
-        int dropRow = -1;
-        for (int i = 0; i < offer.size(); i++) {
-            if ("Left-click Drop".equals(offer.get(i).op)) {
-                dropRow = i;
+        // SPELER-20261206-3: with Shift, Drop is on top (OSRS shift-click drop) and RuneLite's two sub-menu rows sit right below
+        // Examine: 'Swap left-click' / 'Swap shift-click', each opening the item's ops (its current choice left out).
+        require("Drop".equals(top(offer).op), "Shift: Drop on top (" + top(offer).op + ")");
+        java.util.List<String> shown = offer.stream().map(x -> x.op).collect(java.util.stream.Collectors.toList());
+        int exam = shown.indexOf("Examine");
+        require(exam == 3 && "Swap left-click".equals(shown.get(2)) && "Swap shift-click".equals(shown.get(1)) && "Cancel".equals(shown.get(0)), "rows below Examine " + shown);
+        MiniMenuEntry leftSub = RspsMenuEntrySwapper.submenu(offer.get(2));
+        MiniMenuEntry shiftSub = RspsMenuEntrySwapper.submenu(offer.get(1));
+        java.util.List<String> leftOps = new java.util.ArrayList<String>();
+        for (MiniMenuEntryInner c = (MiniMenuEntryInner) leftSub.innerEntries.first(); c != null; c = (MiniMenuEntryInner) leftSub.innerEntries.next()) {
+            leftOps.add(c.op);
+        }
+        java.util.List<String> shiftOps = new java.util.ArrayList<String>();
+        for (MiniMenuEntryInner c = (MiniMenuEntryInner) shiftSub.innerEntries.first(); c != null; c = (MiniMenuEntryInner) shiftSub.innerEntries.next()) {
+            shiftOps.add(c.op);
+        }
+        require(leftOps.equals(java.util.Arrays.asList("Use", "Drop")) && leftSub.size == 2, "left-click sub-menu without Wield " + leftOps);
+        require(shiftOps.equals(java.util.Arrays.asList("Wield", "Use")), "shift-click sub-menu without Drop " + shiftOps);
+        MiniMenuEntryInner drop = null;
+        for (MiniMenuEntryInner c = (MiniMenuEntryInner) leftSub.innerEntries.first(); c != null; c = (MiniMenuEntryInner) leftSub.innerEntries.next()) {
+            if ("Drop".equals(c.op)) {
+                drop = c;
             }
         }
-        require(dropRow > 0 && "Cancel".equals(offer.get(0).op), "'Left-click Drop' row above Cancel (" + dropRow + " " + offer.stream().map(x -> x.op).collect(java.util.stream.Collectors.toList()) + ")");
-        MiniMenuEntryInner drop = offer.get(dropRow);
         require(RspsMenuEntrySwapper.handle(drop.action, drop.v1), "row click handled");
         require("Drop".equals(RspsMenuEntrySwapper.customOp(4151, false)), "stored Drop");
         List<MiniMenuEntryInner> after = invMenu.get();
@@ -206,11 +222,14 @@ public final class RuneLitePluginsRegressionTest {
         MiniMenu.innerEntryCount = locBefore;
         MiniMenuEntryInner collect = null;
         for (MiniMenuEntryInner e : locOffer) {
-            if ("Left-click Collect".equals(e.op)) {
-                collect = e;
+            MiniMenuEntry sub = "Swap left-click".equals(e.op) ? RspsMenuEntrySwapper.submenu(e) : null;
+            for (MiniMenuEntryInner c = sub == null ? null : (MiniMenuEntryInner) sub.innerEntries.first(); c != null; c = (MiniMenuEntryInner) sub.innerEntries.next()) {
+                if ("Collect".equals(c.op)) {
+                    collect = c;
+                }
             }
         }
-        require(collect != null && RspsMenuEntrySwapper.handle(collect.action, collect.v1), "object: 'Left-click Collect' row");
+        require(collect != null && RspsMenuEntrySwapper.handle(collect.action, collect.v1), "object: 'Collect' in the 'Swap left-click' sub-menu");
         require("Collect".equals(RspsMenuEntrySwapper.customOp("object_26814", false)), "stored object_26814 = Collect");
         List<MiniMenuEntryInner> locAfter = locMenu.get();
         require(RspsMenuEntrySwapper.customize(locAfter, false) && "Collect".equals(top(locAfter).op), "object: Collect is the left-click");

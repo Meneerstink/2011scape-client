@@ -1936,6 +1936,9 @@ public final class MiniMenu {
                 count++;
                 drawEntryInner(toolkit, inner, menuX, menuY, menuWidth, menuHeight, mouseX, mouseY, textColour | 0xFF000000, spriteHighlightColour | 0xFF000000, innerY);
             }
+            if (openedEntry != null) {
+                drawOpenedWithSprites(toolkit, mouseX, mouseY);
+            }
         }
 
         InterfaceManager.flipDirtyRectWithin(x + offsetX, y + offsetY, width, height);
@@ -1992,6 +1995,9 @@ public final class MiniMenu {
                 @Pc(101) int innerY = ((innerEntryCount - count - 1) * ENTRY_HEIGHT) + offsetY + y + 31;
                 count++;
                 drawEntryInner(toolkit, inner, offsetX + x, y + offsetY, width, height, mouseX, mouseY, -1, -256, innerY);
+            }
+            if (openedEntry != null) {
+                drawOpenedPlain(toolkit, mouseX, mouseY);
             }
         }
 
@@ -2169,6 +2175,8 @@ public final class MiniMenu {
             if (!openEntry) {
                 if (x - 10 > mouseX || x + width + 10 < mouseX || y - 10 > mouseY || mouseY > height + y + 10) {
                     close();
+                } else if (!collapsed) {
+                    hoverSubmenu(mouseX, mouseY);
                 } else if (collapsed) {
                     @Pc(426) int openEntryIndex = -1;
                     @Pc(428) int openEntryY = -1;
@@ -2326,6 +2334,66 @@ public final class MiniMenu {
         }
     }
 
+    /**
+     * SPELER-20261206-3: the plain (not collapsed) menu with RuneLite sub-menu rows (RspsMenuEntrySwapper 'Swap left-click' /
+     * 'Swap shift-click'): the mouse on such a row opens its sub-menu beside the menu (the collapsed menu's openEntry), on any
+     * other row it closes.
+     */
+    private static void hoverSubmenu(int mouseX, int mouseY) {
+        if (x > mouseX || x + width < mouseX) {
+            return;
+        }
+        int count = 0;
+        for (MiniMenuEntryInner inner = (MiniMenuEntryInner) innerEntryQueue.first(); inner != null; inner = (MiniMenuEntryInner) innerEntryQueue.next()) {
+            int innerY = y + (useSprites ? SPRITE_TOP_HEIGHT : TOP_HEIGHT) + ((innerEntryCount - count - 1) * ENTRY_HEIGHT);
+            count++;
+            if (mouseY > innerY - 13 && mouseY < innerY + (useSprites ? 4 : 3)) {
+                MiniMenuEntry sub = RspsMenuEntrySwapper.submenu(inner);
+                if (sub == null) {
+                    closeOpenedEntry();
+                } else if (openedEntry != sub) {
+                    closeOpenedEntry();
+                    openEntry(sub, innerY - 13, mouseY);
+                }
+                return;
+            }
+        }
+    }
+
+    /** The open sub-menu of a plain menu, as the collapsed menu draws its open entry (sprite style). */
+    private static void drawOpenedWithSprites(Toolkit toolkit, int mouseX, int mouseY) {
+        drawTop(openedEntryWidth, openedEntryHeight, openedEntry.title, toolkit, openedEntryY, openedEntryX);
+        int count = 0;
+        for (MiniMenuEntryInner inner = (MiniMenuEntryInner) openedEntry.innerEntries.first(); inner != null; inner = (MiniMenuEntryInner) openedEntry.innerEntries.next()) {
+            int innerY = openedEntryY + (count * ENTRY_HEIGHT) + 13 + 20;
+            if (openedEntryX < mouseX && openedEntryX + openedEntryWidth > mouseX && mouseY > innerY - 13 && mouseY < innerY + 4 && inner.aBoolean552) {
+                toolkit.aa(openedEntryX, innerY - 12, openedEntryWidth, ENTRY_HEIGHT, 255 - spriteBodyOpacity << 24 | spriteBodyColour, 1);
+            }
+            count++;
+        }
+        drawBorder(openedEntryY, toolkit, openedEntryX, openedEntryWidth, openedEntryHeight);
+        count = 0;
+        for (MiniMenuEntryInner inner = (MiniMenuEntryInner) openedEntry.innerEntries.first(); inner != null; inner = (MiniMenuEntryInner) openedEntry.innerEntries.next()) {
+            int innerY = openedEntryY + (count * ENTRY_HEIGHT) + 20 + 13;
+            drawEntryInner(toolkit, inner, openedEntryX, openedEntryY, openedEntryWidth, openedEntryHeight, mouseX, mouseY, textColour | 0xFF000000, spriteHighlightColour | 0xFF000000, innerY);
+            count++;
+        }
+        InterfaceManager.flipDirtyRectWithin(openedEntryX, openedEntryY, openedEntryWidth, openedEntryHeight);
+    }
+
+    /** The open sub-menu of a plain menu, plain style (drawWithoutSprites). */
+    private static void drawOpenedPlain(Toolkit toolkit, int mouseX, int mouseY) {
+        drawFrame(toolkit, openedEntryX, openedEntryY, openedEntryWidth, openedEntryHeight);
+        Fonts.b12.render(openedEntry.title, openedEntryX + 3, openedEntryY + 14, -1, 0xFF5D5447);
+        int count = 0;
+        for (MiniMenuEntryInner inner = (MiniMenuEntryInner) openedEntry.innerEntries.first(); inner != null; inner = (MiniMenuEntryInner) openedEntry.innerEntries.next()) {
+            int innerY = (count * ENTRY_HEIGHT) + openedEntryY + 31;
+            count++;
+            drawEntryInner(toolkit, inner, openedEntryX, openedEntryY, openedEntryWidth, openedEntryHeight, mouseX, mouseY, -1, -256, innerY);
+        }
+        InterfaceManager.flipDirtyRectWithin(openedEntryX, openedEntryY, openedEntryWidth, openedEntryHeight);
+    }
+
     @OriginalMember(owner = "client!s", name = "b", descriptor = "(III)V")
     public static void openAt(@OriginalArg(2) int x, @OriginalArg(1) int y) {
         @Pc(11) int menuWidth = Fonts.b12Metrics.stringWidth(LocalisedText.CHOOSEOPTION.localise(Client.language));
@@ -2402,6 +2470,11 @@ public final class MiniMenu {
             if (lineWidth > entryWidth) {
                 entryWidth = lineWidth;
             }
+        }
+        // SPELER-20261206-3: the sub-menu's title (the target's name) is drawn in its top bar - it was cut off when wider than the lines
+        @Pc(24) int titleWidth = entry.title == null ? 0 : Fonts.b12Metrics.stringWidth(icons, entry.title);
+        if (titleWidth > entryWidth) {
+            entryWidth = titleWidth;
         }
         entryWidth += 8;
 

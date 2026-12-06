@@ -18,7 +18,29 @@ public final class RspsMenuHook {
         if (MiniMenu.collapsed) {
             return "err menu collapsed (grouped entries not supported)";
         }
-        final String needle = wanted.trim().toLowerCase();
+        String needle = wanted.trim().toLowerCase();
+        // SPELER-20261206-3: 'sub <text>' = a line of the open sub-menu (RuneLite 'Swap left-click' / 'Swap shift-click'), drawn
+        // beside the menu: baseline openedEntryY + 31 + index * 16 (MiniMenu.drawOpenedPlain / the collapsed menu's open entry).
+        if (needle.startsWith("sub ")) {
+            needle = needle.substring(4).trim();
+            final MiniMenuEntry sub = MiniMenu.openedEntry;
+            if (sub == null) {
+                return "err no sub-menu open (point at its row first)";
+            }
+            final StringBuilder seenSub = new StringBuilder();
+            int i = 0;
+            for (MiniMenuEntryInner e = (MiniMenuEntryInner) sub.innerEntries.first(); e != null; e = (MiniMenuEntryInner) sub.innerEntries.next()) {
+                final String line = strip(MiniMenu.getLineText(e));
+                if (line.toLowerCase().contains(needle)) {
+                    final int y = MiniMenu.openedEntryY + 31 + i * 16 - 5;
+                    final int x = MiniMenu.openedEntryX + Math.min(20, MiniMenu.openedEntryWidth / 2);
+                    return x + " " + y + " " + line;
+                }
+                seenSub.append(i == 0 ? "" : " | ").append(line);
+                i++;
+            }
+            return "err no sub-menu line with '" + needle + "' in: " + seenSub;
+        }
         final StringBuilder seen = new StringBuilder();
         final Node sentinel = MiniMenu.innerEntryQueue.sentinel;
         int index = 0;

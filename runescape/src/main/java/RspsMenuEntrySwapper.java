@@ -413,39 +413,113 @@ public final class RspsMenuEntrySwapper {
             }
         }
         if (shift) {
-            // the rows to choose with: the target's own ops (not Examine / Walk here / Cancel), above Cancel (index 0)
+            // SPELER-20261206-3 (eigenaar 06-12: 'de shift knop in combinatie met menu entry swapper precies osrs voor elke item'):
+            // with Shift held a backpack item's Shift-click is on top of the menu, as RuneLite's swap does - the stored choice, else
+            // Drop (OSRS shift-click drop, MenuEntrySwapperPlugin.defaultOp(item, true)). The 667 rule 'Shift = the second entry'
+            // never applies to a backpack item (an item without Drop keeps its left-click).
+            boolean item = inventoryItem(top);
+            String leftNow = leftKey == null ? null : customOp(leftKey, false);
+            if (leftNow == null) {
+                leftNow = clean(top.op);
+            }
+            String shiftNow = key == null ? null : customOp(key, true);
+            // the ops to choose from: the target's own (not Examine / Cancel), in the menu's own order top to bottom (before
+            // the Shift move, as RuneLite lists an item's actions in their own order)
             offered.clear();
             offeredKey = key != null ? key : leftKey;
-            for (MiniMenuEntryInner e : entries) {
+            for (int i = entries.size() - 1; i >= 0; i--) {
+                MiniMenuEntryInner e = entries.get(i);
                 String op = e.op.replaceAll("<[^>]*>", "").trim(); // as shown (clean() lower-cases)
                 if (sameTarget(e, top) && !op.equalsIgnoreCase("Examine") && !offered.contains(op) && offered.size() < 32) {
                     offered.add(op);
                 }
             }
-            List<MiniMenuEntryInner> rows = new ArrayList<MiniMenuEntryInner>();
+            if (item) {
+                if (!moved) {
+                    for (int i = entries.size() - 2; i >= 0; i--) {
+                        MiniMenuEntryInner e = entries.get(i);
+                        if (sameTarget(e, top) && clean(e.op).equals("drop")) {
+                            entries.remove(i);
+                            if (e.action == MiniMenuAction.IF_BUTTONX2) {
+                                e.action = MiniMenuAction.IF_BUTTONX1; // as above: a menu-only op can not be the left-click
+                            }
+                            entries.add(e);
+                            shiftNow = "drop";
+                            break;
+                        }
+                    }
+                }
+                moved = true;
+                shiftChoiceOnTop = true;
+            }
+            // RuneLite: 'Swap left-click <name>' / 'Swap shift-click <name>' right below Examine, each with a sub-menu of the ops
+            // (an item's current choice left out, as configureItems does) and Reset when a choice is stored.
             String name = top.opBase;
-            if (key != null) {
-                if (customOp(key, true) != null) {
-                    rows.add(row("Reset shift-click", name, ACTION_RESET_SHIFT, 0));
-                }
-                for (int i = offered.size() - 1; i >= 0; i--) {
-                    rows.add(row("Shift-click " + offered.get(i), name, ACTION_SWAP_SHIFT, i));
-                }
-            }
-            if (leftKey != null) {
-                if (customOp(leftKey, false) != null) {
-                    rows.add(row("Reset left-click", name, ACTION_RESET_LEFT, 0));
-                }
-                for (int i = offered.size() - 1; i >= 0; i--) {
-                    rows.add(row("Left-click " + offered.get(i), name, ACTION_SWAP_LEFT, i));
+            subLeft = leftKey == null ? null : submenu(name, leftNow, item, customOp(leftKey, false) != null, ACTION_SWAP_LEFT, ACTION_RESET_LEFT);
+            subShift = key == null ? null : submenu(name, shiftNow, item, customOp(key, true) != null, ACTION_SWAP_SHIFT, ACTION_RESET_SHIFT);
+            int at = -1;
+            for (int i = 0; i < entries.size(); i++) {
+                if (sameTargetOrExamine(entries.get(i), top) && clean(entries.get(i).op).equals("examine")) {
+                    at = i;
                 }
             }
-            int cancel = entries.isEmpty() || entries.get(0).action != 1012 ? 0 : 1;
-            entries.addAll(cancel, rows);
-            MiniMenu.innerEntryCount += rows.size();
-            moved |= !rows.isEmpty();
+            if (at < 0) {
+                at = entries.isEmpty() || entries.get(0).action != 1012 ? 0 : 1;
+            }
+            int added = 0;
+            if (subLeft != null) {
+                entries.add(at, row("Swap left-click", name, ACTION_SUB_LEFT, 0));
+                added++;
+            }
+            if (subShift != null) {
+                entries.add(at, row("Swap shift-click", name, ACTION_SUB_SHIFT, 0));
+                added++;
+            }
+            MiniMenu.innerEntryCount += added;
+            moved |= added > 0;
+        } else {
+            subLeft = null;
+            subShift = null;
         }
         return moved;
+    }
+
+    /** RuneLite's sub-menus: rows 'Swap left-click' / 'Swap shift-click' open these when the mouse is on them (MiniMenu). */
+    static final int ACTION_SUB_LEFT = 1934;
+    static final int ACTION_SUB_SHIFT = 1935;
+    private static MiniMenuEntry subLeft;
+    private static MiniMenuEntry subShift;
+
+    private static MiniMenuEntry submenu(String title, String current, boolean item, boolean stored, int swap, int reset) {
+        MiniMenuEntry sub = new MiniMenuEntry(title);
+        for (int i = 0; i < offered.size(); i++) {
+            if (item && offered.get(i).equalsIgnoreCase(current == null ? "" : current)) {
+                continue;
+            }
+            MiniMenuEntryInner child = row(offered.get(i), "", swap, i);
+            sub.innerEntries.add(child);
+            sub.size++;
+        }
+        if (stored) {
+            sub.innerEntries.add(row("Reset", "", reset, 0));
+            sub.size++;
+        }
+        return sub.size == 0 ? null : sub;
+    }
+
+    /** MiniMenu (mouse on a row of the open menu): the sub-menu that row opens, or null. */
+    static MiniMenuEntry submenu(MiniMenuEntryInner row) {
+        if (row == null) {
+            return null;
+        }
+        return row.action == ACTION_SUB_LEFT ? subLeft : row.action == ACTION_SUB_SHIFT ? subShift : null;
+    }
+
+    private static boolean sameTargetOrExamine(MiniMenuEntryInner e, MiniMenuEntryInner top) {
+        if (inventoryItem(top)) {
+            return e.objId == top.objId && e.v2 == top.v2 && e.v3 == top.v3;
+        }
+        return e.v1 == top.v1 && e.v2 == top.v2 && e.v3 == top.v3;
     }
 
     /** The stored-choice key of the menu that is open now (item_/npc_/object_<id>). */
@@ -457,6 +531,9 @@ public final class RspsMenuEntrySwapper {
 
     /** MiniMenu.doAction: a click on one of the rows above. */
     static boolean handle(int action, long v1) {
+        if (action == ACTION_SUB_LEFT || action == ACTION_SUB_SHIFT) {
+            return true; // the row only opens its sub-menu
+        }
         if (action < ACTION_SWAP_LEFT || action > ACTION_RESET_SHIFT) {
             return false;
         }
