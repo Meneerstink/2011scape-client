@@ -42,7 +42,9 @@ public final class StructType extends Node2 {
             case 888:
                 return grey ? 2355 : 2329;
             case 2766:
-                return grey ? 8787 : 8763;
+                // SPELER-20261206-5: 8763 is Drop Viewer art since 20-11 (N645); the OSRS colour icon 4865 is sprite 9291
+                // (RuinousPowersCacheTool.PROTECT_ITEM_COLOUR_SPRITE, mode pitem-colour).
+                return grey ? 8787 : 9291;
             default:
                 return value;
         }
