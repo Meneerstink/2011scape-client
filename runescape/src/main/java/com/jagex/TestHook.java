@@ -201,6 +201,50 @@ public final class TestHook {
                         });
                         return found.get() == null ? "err no component " + p[1] : "ok sidebar click " + p[1] + " (" + found.get() + ")";
                     }
+                    case "popup": {
+                        // RUNELITE-PLUGINS-12/59: 'sidebar popup <componentName> [item text...]' = show that component's right-click menu
+                        // (for a photo), or click the item with that text in it.
+                        final java.lang.reflect.Field inst = sidebar.getDeclaredField("instance");
+                        inst.setAccessible(true);
+                        final Object bar = inst.get(null);
+                        if (bar == null) return "err no sidebar";
+                        final java.lang.reflect.Method find = sidebar.getDeclaredMethod("find", String.class);
+                        find.setAccessible(true);
+                        final String item = p.length > 2 ? String.join(" ", java.util.Arrays.copyOfRange(p, 2, p.length)) : null;
+                        final java.util.concurrent.atomic.AtomicReference<String> res = new java.util.concurrent.atomic.AtomicReference<>();
+                        EventQueue.invokeAndWait(() -> {
+                            try {
+                                final Object c = find.invoke(bar, p[1]);
+                                final javax.swing.JPopupMenu menu = c instanceof javax.swing.JComponent ? ((javax.swing.JComponent) c).getComponentPopupMenu() : null;
+                                if (menu == null) {
+                                    res.set("err no popup on " + p[1]);
+                                    return;
+                                }
+                                final StringBuilder items = new StringBuilder();
+                                javax.swing.JMenuItem hit = null;
+                                for (java.awt.Component mc : menu.getComponents()) {
+                                    if (mc instanceof javax.swing.JMenuItem) {
+                                        final String t = ((javax.swing.JMenuItem) mc).getText();
+                                        items.append(" | ").append(t);
+                                        if (item != null && t.equalsIgnoreCase(item)) hit = (javax.swing.JMenuItem) mc;
+                                    }
+                                }
+                                if (item == null) {
+                                    menu.show((java.awt.Component) c, 30, 20);
+                                    res.set("ok popup shown" + items);
+                                } else if (hit == null) {
+                                    res.set("err no item '" + item + "'" + items);
+                                } else {
+                                    menu.setVisible(false);
+                                    SwingUtilities.invokeLater(hit::doClick);
+                                    res.set("ok popup click " + item);
+                                }
+                            } catch (Exception e) {
+                                res.set("error " + e);
+                            }
+                        });
+                        return res.get();
+                    }
                     case "windows": {
                         final StringBuilder sb = new StringBuilder("ok windows");
                         for (Window w : Window.getWindows()) {
