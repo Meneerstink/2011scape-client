@@ -92,6 +92,8 @@ final class RspsHudGroundItems {
         boolean highlighted;
         boolean beam;
         int beamColour;
+        /** RUNELITE-PLUGINS-12/27: Loot Beams Deluxe's beam for this tile (null = the Ground Items beam). */
+        RspsLootBeams.Beam deluxe;
         int row;
     }
 
@@ -385,6 +387,28 @@ final class RspsHudGroundItems {
         // in the highlight colour, else the most valuable item not on the hidden list when it is above the beam tier, in its tier's
         // colour. Under-value hiding and the label overlay do not matter.
         Label beam = null;
+        if (RspsLootBeams.active()) {
+            // RUNELITE-PLUGINS-12/27: Loot Beams Deluxe replaces the Ground Items beam (its own tiers, colours, styles, fanfares).
+            Label best = null;
+            Label lit = null;
+            for (Label label : tile) {
+                if (lit == null && (label.highlighted || RspsLootBeams.alsoHighlighted(label.name))) {
+                    lit = label;
+                }
+                if (!label.listedHidden && (best == null || label.value > best.value)) {
+                    best = label;
+                }
+            }
+            RspsLootBeams.Beam deluxe = RspsLootBeams.pick(lit != null, best == null ? 0L : best.value);
+            Label at = lit != null && RspsHudConfig.bool(RspsLootBeams.PLUGIN + ".showHighlightBeam") ? lit : best;
+            if (deluxe != null && at != null) {
+                at.deluxe = deluxe;
+                at.beam = true;
+                at.beamColour = 0xFF000000 | deluxe.colour;
+            }
+            beamHighlighted = false;
+            beamTier = Integer.MAX_VALUE;
+        }
         if (beamHighlighted) {
             for (Label label : tile) {
                 if (label.highlighted) {
@@ -713,6 +737,17 @@ final class RspsHudGroundItems {
                 int localX = label.x - WorldMap.areaBaseX;
                 int localZ = label.z - WorldMap.areaBaseZ;
                 if (localX < 0 || localZ < 0 || localX >= Static720.mapWidth || localZ >= Static501.mapLength) {
+                    continue;
+                }
+                if (label.deluxe != null) {
+                    int fx = (localX << 9) + 256;
+                    int fz = (localZ << 9) + 256;
+                    int[] base = project(label.level, fx, fz, 0, screenX, screenY);
+                    int[] top = project(label.level, fx, fz, BEAM_HEIGHT, screenX, screenY);
+                    if (base != null && top != null) {
+                        RspsLootBeams.draw(RspsLootBeams.tileKey(label.level, label.x, label.z), label.deluxe, base, top,
+                            project(label.level, fx, fz, BEAM_HEIGHT * 3, screenX, screenY));
+                    }
                     continue;
                 }
                 lootbeam(label.level, (localX << 9) + 256, (localZ << 9) + 256, label.beamColour, screenX, screenY);

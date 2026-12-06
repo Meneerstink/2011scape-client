@@ -187,6 +187,10 @@ final class RspsHudConfig {
         {"npcunaggroarea", "NPC Aggression Timer", "Highlights the unaggressive area of NPCs nearby and timer until it becomes active"},
         // RUNELITE-PLUGINS-12/30: RuneLite SlayerPlugin @PluginDescriptor (enabled by default).
         {"slayer", "Slayer", "Show additional slayer task related information"},
+        // RUNELITE-PLUGINS-12/27: plugin-hub Loot Beams Deluxe (runelite-plugin.properties displayName / description).
+        // RUNELITE-PLUGINS-12/31: RuneLite AgilityPlugin @PluginDescriptor (enabled by default).
+        {"agility", "Agility", "Show helpful information about agility courses and obstacles"},
+        {"lootbeamsdeluxe", "Loot Beams Deluxe", "Loot beams with eight value tiers, two-tone colors, extra styles, Ground Items list sync, and a configurable drop fanfare"},
     };
 
     static final List<Setting> SETTINGS = new ArrayList<Setting>();
@@ -873,6 +877,36 @@ final class RspsHudConfig {
         bool(sl, "highlightTile", "Highlight tile", "Configures whether the NPC tile should be highlighted.", false, null);
         bool(sl, "highlightOutline", "Highlight outline", "Configures whether or not the NPC outline should be highlighted.", false, null);
         colour(sl, "targetColor", "Target color", "Color of the highlighted targets.", "ffff0000", null);
+
+        // RUNELITE-PLUGINS-12/27: LootBeamsDeluxeConfig (names, descriptions, defaults); styles/fanfares drawn (RspsLootBeams).
+        // RUNELITE-PLUGINS-12/31: RuneLite AgilityConfig (only what this server's courses have).
+        String ag = RspsAgility.PLUGIN;
+        bool(ag, "showClickboxes", "Show clickboxes", "Show agility course and other obstacle clickboxes.", true, null);
+        bool(ag, "showLapCount", "Show lap count", "Enable/disable the lap counter.", true, null);
+        integer(ag, "lapTimeout", "Hide lap count", "Time until the lap counter hides/resets.", 5, 0, 60, null);
+        bool(ag, "lapsToLevel", "Show laps until goal", "Show number of laps remaining until next goal is reached.", true, null);
+        bool(ag, "lapsPerHour", "Show laps per hour", "Shows how many laps you can expect to complete per hour.", true, null);
+        colour(ag, "overlayColor", "Overlay color", "Color of agility overlay.", "ff00ff00", null);
+        bool(ag, "highlightShortcuts", "Highlight agility shortcuts", "Enable/disable the highlighting of agility shortcuts.", true, null);
+
+        String lb = RspsLootBeams.PLUGIN;
+        choice(lb, "defaultStyle", "Default style", "Beam style used by tiers set to 'Same as default'.", "MODERN", RspsLootBeams.STYLES, RspsLootBeams.STYLE_NAMES, null);
+        choice(lb, "fanfareStyle", "Default fanfare", "Entrance effect used by tiers set to 'Same as default'.", "LIGHTNING", RspsLootBeams.FANFARES, RspsLootBeams.FANFARE_NAMES, null);
+        text(lb, "additionalHighlights", "Also highlight", "Extra items that always get the highlight beam (comma separated, supports * wildcards and name>quantity).", "", null);
+        String hl = "Highlighted items";
+        bool(lb, "showHighlightBeam", "Show beam", "Show a beam for items on your highlight lists, regardless of value.", true, hl);
+        colour(lb, "highlightBeamColor", "Beam color", "Main beam color for highlighted items.", "ffaa00ff", hl);
+        colour(lb, "highlightSecondaryColor", "Secondary color", "Second color of the effect: the lattice (Modern), bands (Fire), bolts (Electric). Light and Cloud are single-color.", "ffcc66ff", hl);
+        choice(lb, "highlightStyle", "Style", "Beam style for highlighted items.", "DEFAULT", RspsLootBeams.TIER_STYLES, RspsLootBeams.TIER_STYLE_NAMES, hl);
+        choice(lb, "highlightFanfare", "Fanfare", "Entrance effect played on the tile when a highlighted item drops, before the beam starts.", "OFF", RspsLootBeams.TIER_FANFARES, RspsLootBeams.TIER_FANFARE_NAMES, hl);
+        for (int lbt = 1; lbt <= RspsLootBeams.TIERS; lbt++) {
+            String sec = lbt == 1 ? "Tier 1 (lowest)" : lbt == RspsLootBeams.TIERS ? "Tier " + lbt + " (highest)" : "Tier " + lbt;
+            integer(lb, "tier" + lbt + "Value", "Value", "Minimum total stack value for this tier. 0 disables the tier.", RspsLootBeams.TIER_VALUES[lbt - 1], 0, Integer.MAX_VALUE, sec);
+            colour(lb, "tier" + lbt + "BeamColor", "Beam color", "Main beam color for this tier.", RspsLootBeams.TIER_BEAM[lbt - 1], sec);
+            colour(lb, "tier" + lbt + "SecondaryColor", "Secondary color", "Second color of the effect: the lattice (Modern), bands (Fire), bolts (Electric). Light and Cloud are single-color.", RspsLootBeams.TIER_SECONDARY[lbt - 1], sec);
+            choice(lb, "tier" + lbt + "Style", "Style", "Beam style for this tier.", "DEFAULT", RspsLootBeams.TIER_STYLES, RspsLootBeams.TIER_STYLE_NAMES, sec);
+            choice(lb, "tier" + lbt + "Fanfare", "Fanfare", "Entrance effect played on the tile when loot of this tier drops, before the beam starts.", "DEFAULT", RspsLootBeams.TIER_FANFARES, RspsLootBeams.TIER_FANFARE_NAMES, sec);
+        }
     }
 
     static {

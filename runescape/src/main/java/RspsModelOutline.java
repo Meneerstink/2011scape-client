@@ -55,6 +55,9 @@ final class RspsModelOutline {
         if (request == null) {
             request = RspsBarrowsDoors.request(id); // RUNELITE-PLUGINS-12/12: Barrows Door Highlighter
         }
+        if (request == null) {
+            request = RspsAgility.outlineForLoc(id); // RUNELITE-PLUGINS-12/31: Agility obstacle clickboxes
+        }
         if (request == null || model == null || matrix == null || Toolkit.active == null) {
             return;
         }

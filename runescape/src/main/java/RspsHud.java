@@ -121,6 +121,10 @@ final class RspsHud {
                 RspsWildyLines.handle(rest); // RUNELITE-PLUGINS-12/09: Wilderness Lines (server multi chunks)
             } else if (kind.equals("heal")) {
                 RspsStatusBars.handleHeals(rest); // RUNELITE-PLUGINS-12/17: Status Bars restore preview (server Food heals)
+            } else if (kind.equals("agilo")) {
+                RspsAgility.handleObstacles(rest); // RUNELITE-PLUGINS-12/31: Agility obstacles (server AgilityHud)
+            } else if (kind.equals("agilap")) {
+                RspsAgility.handleLap(rest); // RUNELITE-PLUGINS-12/31: a lap
             } else if (kind.equals("slay")) {
                 RspsSlayer.handle(rest); // RUNELITE-PLUGINS-12/30: Slayer task (server SlayerHud)
             } else if (kind.equals("slayt")) {
@@ -184,6 +188,7 @@ final class RspsHud {
         RspsHudTimers.reset();
         RspsBossTimers.reset();
         RspsSlayer.reset();
+        RspsAgility.reset();
         RspsWildyLines.reset();
         RspsHudGroundItems.reset();
         DeadmanSkullHud.reset();
@@ -296,6 +301,8 @@ final class RspsHud {
         int fightHeight = RspsPkHud.fightHeight();
         stackY = panel(RspsPkHud.FIGHT_ID, RspsPkHud.fightWidth(), fightHeight, x, y, width, height, stackY);
         RspsInfoBoxes.clear();
+        // RUNELITE-PLUGINS-12/31: Agility lap counter (LapCounterOverlay, TOP_LEFT; Alt-drag moves it).
+        stackY = panel(RspsAgility.ID, RspsAgility.WIDTH, RspsAgility.height(), x, y, width, height, stackY);
         if (RspsHudConfig.enabled("boosts")) {
             RspsHudBoosts.checkThreshold();
             stackY = panel(RspsHudBoosts.ID, RspsHudBoosts.width(), RspsHudBoosts.height(), x, y, width, height, stackY);
@@ -389,6 +396,8 @@ final class RspsHud {
             RspsPkHud.drawFight(at[0], at[1]);
         } else if (id.equals(RspsHudBoosts.ID)) {
             RspsHudBoosts.draw(at[0], at[1], panelHeight);
+        } else if (id.equals(RspsAgility.ID)) {
+            RspsAgility.draw(at[0], at[1]);
         } else if (id.startsWith(XP_CANVAS)) {
             RspsXpTracker.drawCanvas(Integer.parseInt(id.substring(XP_CANVAS.length())), at[0], at[1]);
         } else {
