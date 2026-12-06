@@ -711,7 +711,7 @@ final class RspsHudConfig {
         choice(xp, "onScreenDisplayModeBottom", "On-screen tracker display mode (bottom)", "Configures the information displayed in the second line of on-screen XP overlays.", "XP_HOUR", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, "Overlay");
 
         // RUNELITE-PLUGINS-12/10: PvpPerformanceTrackerConfig (Matsyir). Not here: PvP-Hub upload, Gear & Ammo and Levels (the
-        // server measures every attack, nothing is guessed), colour presets, robe hits / KO chances / ghost barrages.
+        // server measures every attack, nothing is guessed), colour presets, ghost barrages (robe hits = /19, KO chances = /46).
         String pv = "pvpperformancetracker";
         bool(pv, "showFightHistoryPanel", "Show Fight History Panel", "Enables the side-panel which displays your most recent fight and their tracked statistics.", true, "Visual Styling");
         integer(pv, "fightHistoryLimit", "Max Saved Fights", "Maximum number of previous fights to be saved, included in total/avg stats.", 100, 1, 200, "Visual Styling");
@@ -725,6 +725,8 @@ final class RspsHudConfig {
         bool(pv, "statisticLineEnabled_ROBE_HITS", "Enable Robe Hits", "The Robe Hits statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
         choice(pv, "robeHitFilter", "Hits on Robes Filter", "Which part of the robe to count hits on: bottom, top, both, or either.", "EITHER",
             RspsPvpPerformance.ROBE_FILTERS, RspsPvpPerformance.ROBE_FILTER_NAMES, null);
+        // RUNELITE-PLUGINS-12/46: KO chances (the server knows each attack's accuracy, max hit and the target's hitpoints).
+        bool(pv, "statisticLineEnabled_KO_CHANCES", "Enable KO Chances", "The KO Chances statistic line will be shown on fight panels if this is checked.", true, "Hide Statistics");
         bool(pv, "showFightOverlay", "Show Fight Overlay", "Display an overlay of statistics while fighting.", true, "Overlay (5 lines max)");
         bool(pv, "showOverlayTitle", "Overlay: Show Title", "The overlay will have a title to display that it is PvP Performance.", false, "Overlay (5 lines max)");
         bool(pv, "showOverlayNames", "Overlay: Show Names", "The overlay will display names.", true, "Overlay (5 lines max)");
@@ -735,6 +737,7 @@ final class RspsHudConfig {
         bool(pv, "showOverlayOffensivePray", "Overlay: Show Offensive Pray", "The overlay will display offensive pray stats.", false, "Overlay (5 lines max)");
         bool(pv, "showOverlayHpHealed", "Overlay: Show HP Healed", "The overlay will display hitpoints healed.", false, "Overlay (5 lines max)");
         bool(pv, "showOverlayRobeHits", "Overlay: Show Hits on Robes", "The overlay will display hits on robes ratio (melee & ranged attacks). Max. of 5 lines on the overlay", false, "Overlay (5 lines max)");
+        bool(pv, "showOverlayKoChance", "Overlay: Show KO Chances", "The overlay will display the number of KO chances each fighter had. Max. of 5 lines on the overlay", false, "Overlay (5 lines max)");
         bool(pv, "fightLogInChat", "Fight Log In Chat", "Display a basic fight log in the chat when a fight ends.", false, "Visibility toggles");
 
         // RUNELITE-PLUGINS-12/03: RuneLite MenuEntrySwapperConfig (generated; only the swaps RspsMenuEntrySwapper does).
@@ -912,6 +915,8 @@ final class RspsHudConfig {
         bool(sl, "highlightTile", "Highlight tile", "Configures whether the NPC tile should be highlighted.", false, null);
         bool(sl, "highlightOutline", "Highlight outline", "Configures whether or not the NPC outline should be highlighted.", false, null);
         colour(sl, "targetColor", "Target color", "Color of the highlighted targets.", "ffff0000", null);
+        // RUNELITE-PLUGINS-12/54: SlayerConfig taskCommand; the server answers '!task' in public chat (SlayerHud.taskCommand).
+        bool(sl, "taskCommand", "Task Command", "Configures whether the slayer task command is enabled<br> !task", true, null);
         bool(sl, "weaknessPrompt", "Show monster weakness", "Show an overlay on a monster when it is weak enough to finish off (only lizards, gargoyles, rockslugs & zygomites).", true, null);
 
         // RUNELITE-PLUGINS-12/27: LootBeamsDeluxeConfig (names, descriptions, defaults); styles/fanfares drawn (RspsLootBeams).

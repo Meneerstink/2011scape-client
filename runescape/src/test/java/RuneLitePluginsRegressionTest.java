@@ -75,6 +75,11 @@ public final class RuneLitePluginsRegressionTest {
         RspsPvpPerformance.Stats them = RspsPvpPerformance.Stats.parse("5,3,120,40,1,1,50,0,0,0,0,0");
         require(RspsPvpPerformance.robeHits(me) == 2 && "2 (50%)".equals(RspsPvpPerformance.robe(me, them, false)), "robe hits EITHER, of 4 range/melee attacks: " + RspsPvpPerformance.robe(me, them, false));
         require(RspsPvpPerformance.Stats.parse("4,2,100,30,0,0,0,1,0").robeBottom == 0, "an older saved fight without robe fields still parses");
+        // RUNELITE-PLUGINS-12/46 KO chances: fields 13-14 (count, total chance x 10000); older fights without them read 0.
+        RspsPvpPerformance.Stats ko = RspsPvpPerformance.Stats.parse("4,2,100,30,0,0,0,1,0,2,1,1,3,4375");
+        require(ko.koChances == 3 && "3 (43.8%)".equals(RspsPvpPerformance.ko(ko, false)) && "3".equals(RspsPvpPerformance.ko(ko, true)),
+            "KO chances panel/overlay text: " + RspsPvpPerformance.ko(ko, false));
+        require(me.koChances == 0 && me.koChance == 0.0, "a fight without KO fields reads 0 KO chances");
         require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
             "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");
 

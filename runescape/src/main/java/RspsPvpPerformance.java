@@ -50,6 +50,12 @@ final class RspsPvpPerformance {
         int attacks, offPray, dealt, magicAttacks, magicHits, offensivePray, hpHealed;
         /** RUNELITE-PLUGINS-12/19: range/melee hits THIS fighter took in a robe bottom / top / both (absent in older saved fights). */
         int robeBottom, robeTop, robeBoth;
+        /**
+         * RUNELITE-PLUGINS-12/46 KO chances (donor TrackedStatistic.KO_CHANCES): attacks by THIS fighter that could have killed
+         * (accuracy x chance the roll reached the opponent's hitpoints, > 0) and the total chance one of them did, 1 - prod(1 - p).
+         */
+        int koChances;
+        double koChance;
         double expected, magicExpected;
 
         static Stats parse(String s) {
@@ -68,6 +74,10 @@ final class RspsPvpPerformance {
                 st.robeBottom = Integer.parseInt(f[9]);
                 st.robeTop = Integer.parseInt(f[10]);
                 st.robeBoth = Integer.parseInt(f[11]);
+            }
+            if (f.length >= 14) {
+                st.koChances = Integer.parseInt(f[12]);
+                st.koChance = Long.parseLong(f[13]) / 10000.0;
             }
             return st;
         }
@@ -203,6 +213,9 @@ final class RspsPvpPerformance {
             l.add(new Object[] {"Hits on robes", "rH", robe(a, b, shortText), robe(b, a, shortText),
                 -ratio(robeHits(a), b.attacks - b.magicAttacks), -ratio(robeHits(b), a.attacks - a.magicAttacks)});
         }
+        if (RspsHudConfig.bool(p + (overlay ? "KoChance" : "KO_CHANCES"))) {
+            l.add(new Object[] {"KO chances", "KO", ko(a, shortText), ko(b, shortText), a.koChance, b.koChance});
+        }
         return l;
     }
 
@@ -230,6 +243,14 @@ final class RspsPvpPerformance {
         int hits = robeHits(s);
         int total = opponent.attacks - opponent.magicAttacks;
         return shortText ? String.valueOf(hits) : hits + " (" + pct(hits, total) + "%)";
+    }
+
+    /** TrackedStatistic.KO_CHANCES: "n (p%)" in the panel (p = the total chance of a KO), "n" on the overlay. */
+    static String ko(Stats s, boolean shortText) {
+        if (shortText) {
+            return String.valueOf(s.koChances);
+        }
+        return s.koChances + " (" + String.format(Locale.ROOT, "%.1f", s.koChance * 100.0) + "%)";
     }
 
     private static double ratio(int part, int whole) {
