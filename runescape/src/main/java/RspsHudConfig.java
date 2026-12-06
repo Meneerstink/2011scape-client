@@ -803,6 +803,11 @@ final class RspsHudConfig {
         bool(ic, "showAbyssalBraceletCharges", "Abyssal bracelet charges", "Show abyssal bracelet item charges.", true, charges);
         bool(ic, "showPotionDoseCount", "Potion doses", "Show remaining potion doses.", false, charges);
         bool(ic, "showGuthixRestDoses", "Guthix rest doses", "Show guthix rest doses.", true, charges);
+        // RUNELITE-PLUGINS-12/24: ItemWithConfig items - RuneLite reads them from chat, here the server sends them (ItemChargeHud).
+        bool(ic, "showBindingNecklaceCharges", "Binding Necklace Charges", "Show Binding necklace item charges", true, charges);
+        bool(ic, "showExplorerRingCharges", "Explorer's Ring Alch Charges", "Show Explorer's ring alchemy charges", true, charges);
+        bool(ic, "showRingOfForgingCount", "Ring of Forging Charges", "Show Ring of forging item charges", true, charges);
+        bool(ic, "showBraceletOfClayCharges", "Bracelet of Clay Charges", "Show Bracelet of Clay item charges", true, charges);
 
         // RUNELITE-PLUGINS-12/09: Wilderness Lines. Hidden donor option multiAreaMismatchAlert left out (our multi map is the server's own).
         String w = RspsWildyLines.PLUGIN;

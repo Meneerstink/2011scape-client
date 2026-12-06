@@ -31,9 +31,51 @@ public final class RspsItemCharges {
         "showTeleportCharges", "showImpCharges", "showFungicideCharges", "showWateringCanCharges", "showWaterskinCharges",
         "showBellowCharges", "showBasketCharges", "showSackCharges", "showAbyssalBraceletCharges", "showPotionDoseCount",
         "showGuthixRestDoses",
+        // RUNELITE-PLUGINS-12/24: ItemWithConfig - the counters the server owns and sends ("chg|forging|binding|clay|explorer").
+        "showRingOfForgingCount", "showBindingNecklaceCharges", "showBraceletOfClayCharges", "showExplorerRingCharges",
     };
     static final int TELEPORT = 0, IMPBOX = 1, FUNGICIDE = 2, WATERCAN = 3, WATERSKIN = 4, BELLOWS = 5, BASKET = 6, SACK = 7,
-        ABYSSAL_BRACELET = 8, POTION = 9, GUTHIX_REST = 10;
+        ABYSSAL_BRACELET = 8, POTION = 9, GUTHIX_REST = 10, FORGING = 11, BINDING = 12, CLAY = 13, EXPLORER = 14;
+
+    /** The last server counters, index type - FORGING; -1 = not known yet (nothing is drawn). */
+    static final int[] server = {-1, -1, -1, -1};
+
+    /** RspsHud "chg": forging|binding|clay|explorer (ItemChargeHud). */
+    static synchronized void handleServer(String rest) {
+        String[] parts = rest.split("\\|");
+        for (int i = 0; i < server.length; i++) {
+            try {
+                server[i] = i < parts.length ? Integer.parseInt(parts[i].trim()) : -1;
+            } catch (NumberFormatException e) {
+                server[i] = -1;
+            }
+        }
+    }
+
+    static synchronized void resetServer() {
+        java.util.Arrays.fill(server, -1);
+    }
+
+    /** The type of an item whose charges the server sends (by name, both caches), or -1. */
+    static int serverType(String name) {
+        if (name == null) {
+            return -1;
+        }
+        String n = name.trim().toLowerCase();
+        if (n.equals("ring of forging")) {
+            return FORGING;
+        }
+        if (n.equals("binding necklace")) {
+            return BINDING;
+        }
+        if (n.equals("bracelet of clay")) {
+            return CLAY;
+        }
+        if (n.startsWith("explorer's ring") || n.startsWith("explorers ring")) {
+            return EXPLORER;
+        }
+        return -1;
+    }
 
     /** Base names (lower case) of ItemWithCharge entries per type; POTION = any other "(1)".."(4)" item with a Drink option. */
     private static final String[][] NAMES = {
@@ -83,11 +125,18 @@ public final class RspsItemCharges {
         if (font == null) {
             return;
         }
-        String text = String.valueOf(charge[1]);
+        int count = charge[1];
+        if (charge[0] >= FORGING) {
+            count = server[charge[0] - FORGING];
+            if (count < 0) {
+                return;
+            }
+        }
+        String text = String.valueOf(count);
         int tx = x - 1;
         int ty = y + 15;
         font.render(text, tx + 1, ty + 1, 0, 0xFF000000);
-        font.render(text, tx, ty, 0, colour(charge[1]));
+        font.render(text, tx, ty, 0, colour(count));
     }
 
     /** ItemChargePlugin.getColor. */
@@ -118,7 +167,8 @@ public final class RspsItemCharges {
         int[] result = NONE;
         ObjType type = ObjTypeList.instance == null ? null : ObjTypeList.instance.list(obj);
         if (type != null && type.certtemplate == -1) {
-            result = classify(type.name, hasDrink(type.iop));
+            int fromServer = serverType(type.name);
+            result = fromServer >= 0 ? new int[]{fromServer, 0} : classify(type.name, hasDrink(type.iop));
         }
         CACHE.put(obj, result);
         return result;

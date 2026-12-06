@@ -42,6 +42,16 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsItemCharges.classify("Super restore (3)", false)[0] < 0, "not drinkable and unknown = no charges");
         require(RspsItemCharges.classify("Abyssal whip", false)[0] < 0, "no '(n)' = no charges");
         require(RspsItemCharges.classify("Waterskin(0)", false)[0] == RspsItemCharges.WATERSKIN, "waterskin(0) counts too");
+        // RUNELITE-PLUGINS-12/24: ring of forging / binding necklace / bracelet of clay / explorer's ring - counts from the server.
+        require(RspsItemCharges.serverType("Ring of forging") == RspsItemCharges.FORGING && RspsItemCharges.serverType("Binding necklace") == RspsItemCharges.BINDING
+            && RspsItemCharges.serverType("Bracelet of clay") == RspsItemCharges.CLAY && RspsItemCharges.serverType("Explorer's ring 3") == RspsItemCharges.EXPLORER
+            && RspsItemCharges.serverType("Ring of wealth") < 0, "server-counted items found by name");
+        RspsItemCharges.resetServer();
+        require(RspsItemCharges.server[0] == -1, "unknown before the server sends");
+        RspsItemCharges.handleServer("140|16|7|30");
+        require(RspsItemCharges.server[0] == 140 && RspsItemCharges.server[1] == 16 && RspsItemCharges.server[2] == 7 && RspsItemCharges.server[3] == 30, "chg parsed");
+        require(RspsHudConfig.bool("itemcharges.showRingOfForgingCount") && RspsHudConfig.bool("itemcharges.showExplorerRingCharges"), "new settings default on");
+        RspsItemCharges.resetServer();
         require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
             "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");
 

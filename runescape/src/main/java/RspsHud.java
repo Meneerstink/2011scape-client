@@ -127,6 +127,8 @@ final class RspsHud {
                 RspsAgility.addObstacles(rest); // 06-12: the obstacle list comes in pieces (hud payloads are max 200 chars)
             } else if (kind.equals("agilap")) {
                 RspsAgility.handleLap(rest); // RUNELITE-PLUGINS-12/31: a lap
+            } else if (kind.equals("chg")) {
+                RspsItemCharges.handleServer(rest); // RUNELITE-PLUGINS-12/24: forging / binding / clay / explorer's ring charges
             } else if (kind.equals("pitem")) {
                 RspsProtectItem.handle(rest); // DOOD-HOUDEN-WENS/06: Guardian Angel attuned = Protect Item usable (normal icon)
             } else if (kind.equals("slay")) {
@@ -193,6 +195,7 @@ final class RspsHud {
         RspsBossTimers.reset();
         RspsSlayer.reset();
         RspsProtectItem.reset();
+        RspsItemCharges.resetServer();
         RspsAgility.reset();
         RspsWildyLines.reset();
         RspsHudGroundItems.reset();
