@@ -34,12 +34,35 @@ final class RspsOrbs {
     private static final int RUN = 2;
     private static final int SUMMONING = 3;
 
-    /** The summoning orb's default spot on the right of the minimap, as a shift from its 667 spot (fixed / resizable). */
-    // 667 frame: hp / prayer / run / summoning already stand in an arc on the RIGHT of the minimap (174,14 / 190,53 / 190,92 /
-    // 174,127 in the 249x168 minimap corner). The spec orb takes the summoning orb's spot under run (OSRS arc); the summoning orb
-    // goes to the free left side of the corner (2,80), between the XP button and the world map orb - keuze agent 06-12, eigenaar nakijken.
-    static int[] summonShiftFixed = {2 - 174, 80 - 127};
-    static int[] summonShiftResizable = {2 - 174, 80 - 127};
+    /*
+     * RUNELITE-PLUGINS-12/42 (eigenaar 06-12 03:5x, two OSRS pictures: 'alles links in de boog net als osrs ook summoning maar wel
+     * zelfde indeling als osrs'): the OSRS layout - compass top left on the rim with the XP button left of it, the orbs in an arc
+     * along the LEFT of the minimap (hp, prayer, run, special, summoning last), the number box LEFT of each orb, the world map orb
+     * bottom right. OSRS (cache 2686, interface 160 inside 548:25 at 516,4): XP 0,21 / hp 0,41 / prayer 0,75 / run 10,107 /
+     * spec 32,132, minimap 548:22 at 570,9 (centre 126,84 in the corner). A fifth orb does not fit OSRS's spacing in the 168 px
+     * corner, so the arc is a little tighter (28 px steps: an orb's visible part is 27 px of its 34 px frame) - keuze agent 06-12,
+     * eigenaar nakijken. Spots are inside the minimap corner (fixed 516,0 249x168; resizable 239x186), per NAMES index.
+     */
+    static final int[][] FIXED_SPOTS = {{0, 28}, {0, 56}, {0, 84}, {24, 134}};
+    static final int[] FIXED_SPEC = {8, 111};
+    static final int[][] RESIZABLE_SPOTS = {{11, 32}, {8, 62}, {16, 92}, {52, 146}};
+    static final int[] RESIZABLE_SPEC = {30, 120};
+    /** Fixed 548 children moved with the OSRS layout: minimap +15 (OSRS centre), compass + XP button top left, world map orb bottom right. */
+    // The frame picture 548:179 (sprite 12) is drawn OVER the minimap and the compass with holes at their spots, so it moves with
+    // them; the strip it leaves on the left is filled with the frame's own left edge (drawn()).
+    static final int MAP_SHIFT = 20;
+    private static final int FIXED_FRAME = 179;
+    private static final int[][] FIXED_MOVES = {
+        {176, MAP_SHIFT, 0},      // minimap (152x152 at 35,9) - centre 131,85 (OSRS 126,84)
+        {FIXED_FRAME, MAP_SHIFT, 0},
+        {177, MAP_SHIFT, 0},      // compass (11,8) -> 31,8, top left on the rim as OSRS
+        {178, MAP_SHIFT, 0},      // compass click layer
+        {190, 0, -46},            // XP button layer (0,46) -> 0,0, left of the compass
+        {180, 190, 2},            // world map orb (10,124) -> 200,126, bottom right on the rim
+    };
+    /** The 667 orb windows (hitpoints, prayer, run, summoning): 57x34, orb left + number right; OSRS has the number on the left. */
+    private static final int ORB_FRAME_SPRITE = 1206;
+    private static final int ORB_WIDTH = 57;
 
     static final int SPEC_WIDTH = 57;
     static final int SPEC_HEIGHT = 34;
@@ -85,15 +108,32 @@ final class RspsOrbs {
         return "orb." + NAMES[index % NAMES.length] + (index < NAMES.length ? ".fixed" : ".resizable");
     }
 
-    private static int[] defaultShift(int index) {
-        if (index % NAMES.length != SUMMONING) {
-            return new int[]{0, 0};
+    /** The orb's default spot (screen) in the OSRS arc; the XP total box keeps the game's own spot. */
+    static int[] defaultSpot(int index, int gameX, int gameY, int parentX, int parentY) {
+        int n = index % NAMES.length;
+        if (n > SUMMONING) {
+            return new int[]{gameX, gameY};
         }
-        return index < NAMES.length ? summonShiftFixed : summonShiftResizable;
+        int[] spot = (index < NAMES.length ? FIXED_SPOTS : RESIZABLE_SPOTS)[n];
+        return new int[]{parentX + spot[0], parentY + spot[1]};
     }
 
     /** InterfaceManager.reposition: remember the game's own spot and apply the orb's shift. */
     static void reposition(Component component) {
+        int iface = component.slot >>> 16;
+        if (InterfaceManager.topLevelInterface == FIXED) {
+            if (iface == FIXED && component.layer == ((FIXED << 16) | 66)) {
+                int child = component.slot & 0xFFFF;
+                for (int[] move : FIXED_MOVES) {
+                    if (move[0] == child) {
+                        component.x += move[1];
+                        component.y += move[2];
+                    }
+                }
+            } else if (iface >= 747 && iface <= 750) {
+                mirror(component, iface);
+            }
+        }
         int i = index(component.slot);
         if (i < 0) {
             return;
@@ -101,6 +141,21 @@ final class RspsOrbs {
         base[i] = new int[]{component.x, component.y};
         component.x += applied[i][0];
         component.y += applied[i][1];
+    }
+
+    /**
+     * Fixed mode: an orb window's own parts (frame, orb, icon, number) are mirrored inside its 57 px so the number box is LEFT of
+     * the orb, as in OSRS (resizable mode's 667 scripts already lay them out that way). Runs on every layout pass after the game
+     * set x from its own value, so it never mirrors twice.
+     */
+    private static void mirror(Component component, int iface) {
+        if (component.layer != (iface << 16) || component.width <= 0 || component.width > ORB_WIDTH) {
+            return;
+        }
+        component.x = ORB_WIDTH - component.x - component.width;
+        if (component.graphic == ORB_FRAME_SPRITE) {
+            component.horizontalFlip = true;
+        }
     }
 
     private static Rectangle bounds(Component c) {
@@ -140,10 +195,11 @@ final class RspsOrbs {
             int w = Math.min(c.width, r.width);
             int h = Math.min(c.height, r.height);
             if (i % NAMES.length == SUMMONING) {
-                specDefault = new int[]{gameX, gameY, r.x, r.y, r.width, r.height};
+                int[] spec = from == 0 ? FIXED_SPEC : RESIZABLE_SPEC;
+                specDefault = new int[]{r.x + spec[0], r.y + spec[1], r.x, r.y, r.width, r.height};
             }
-            int[] shift = defaultShift(i);
-            int[] at = RspsOverlayLayout.place(id(i), gameX + shift[0], gameY + shift[1], w, h, r.x, r.y, r.width, r.height);
+            int[] spot = defaultSpot(i, gameX, gameY, r.x, r.y);
+            int[] at = RspsOverlayLayout.place(id(i), spot[0], spot[1], w, h, r.x, r.y, r.width, r.height);
             int dx = at[0] - gameX;
             int dy = at[1] - gameY;
             if (dx != applied[i][0] || dy != applied[i][1]) {
@@ -204,6 +260,9 @@ final class RspsOrbs {
 
     /** InterfaceManager.draw: the run orb's slot is drawn - the spec orb comes with it (same layer, same visibility). */
     static void drawn(Component child) {
+        if (child.slot == ((FIXED << 16) | FIXED_FRAME) && InterfaceManager.topLevelInterface == FIXED) {
+            fillFrameStrip(child);
+        }
         int i = index(child.slot);
         if (i >= 0) {
             RspsOverlayLayout.decorate(id(i));
@@ -217,6 +276,25 @@ final class RspsOrbs {
             Toolkit.active.KA(0, 0, GameShell.canvasWid, GameShell.canvasHei);
             drawSpec(specX, specY);
             RspsOverlayLayout.decorate("orb.spec" + (i < NAMES.length ? ".fixed" : ".resizable"));
+        } finally {
+            Toolkit.active.KA(clip[0], clip[1], clip[2], clip[3]);
+        }
+    }
+
+    /** The minimap frame moved MAP_SHIFT px right: its own left MAP_SHIFT px drawn once more where it used to start. */
+    private static void fillFrameStrip(Component frame) {
+        Rectangle r = bounds(frame);
+        Sprite sprite = frame.graphic >= 0 ? RspsSprites.sprite(frame.graphic) : null;
+        if (r == null || sprite == null || Toolkit.active == null) {
+            return;
+        }
+        int x = r.x + frame.x - MAP_SHIFT;
+        int y = r.y + frame.y;
+        int[] clip = new int[4];
+        Toolkit.active.K(clip);
+        try {
+            Toolkit.active.T(x, y, x + MAP_SHIFT, y + frame.height);
+            sprite.render(x, y);
         } finally {
             Toolkit.active.KA(clip[0], clip[1], clip[2], clip[3]);
         }
