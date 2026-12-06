@@ -898,7 +898,7 @@ final class RspsHudConfig {
         bool(na, "showOnSlayerTask", "Show on slayer task", "Enable for current slayer task NPCs.", false, null);
 
         // RUNELITE-PLUGINS-12/30: RuneLite SlayerConfig (statTimeout minutes, 0 = never; targetColor Color.RED). Not yet: superior
-        // notification, monster weakness, !task command.
+        // notification (no superior monsters here), !task command.
         String sl = RspsSlayer.PLUGIN;
         bool(sl, "infobox", "Task infobox", "Display task information in an infobox.", true, null);
         bool(sl, "itemoverlay", "Count on items", "Display task count remaining on slayer items.", true, null);
@@ -907,6 +907,7 @@ final class RspsHudConfig {
         bool(sl, "highlightTile", "Highlight tile", "Configures whether the NPC tile should be highlighted.", false, null);
         bool(sl, "highlightOutline", "Highlight outline", "Configures whether or not the NPC outline should be highlighted.", false, null);
         colour(sl, "targetColor", "Target color", "Color of the highlighted targets.", "ffff0000", null);
+        bool(sl, "weaknessPrompt", "Show monster weakness", "Show an overlay on a monster when it is weak enough to finish off (only lizards, gargoyles, rockslugs & zygomites).", true, null);
 
         // RUNELITE-PLUGINS-12/27: LootBeamsDeluxeConfig (names, descriptions, defaults); styles/fanfares drawn (RspsLootBeams).
         // RUNELITE-PLUGINS-12/31: RuneLite AgilityConfig (only what this server's courses have).

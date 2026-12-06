@@ -74,6 +74,11 @@ final class RspsHudOpponent {
 
     /** v5 PK HUD: the server's player opponent (high-resolution index), -1 = none or an npc. */
     /** N606: the npc index shown (RspsHudBossBar hides this panel for the npc of the OSRS HP HUD), -1 for none or a player. */
+    /** RUNELITE-PLUGINS-12/36 (Slayer monster weakness): the npc opponent's exact health from the server, -1 for none or a player. */
+    static int npcHealth() {
+        return active && npc ? current : -1;
+    }
+
     static int npcIndex() {
         return active && npc ? index : -1;
     }

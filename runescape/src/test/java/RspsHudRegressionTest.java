@@ -47,6 +47,7 @@ public final class RspsHudRegressionTest {
         sections.put("crowdedGround", RspsHudRegressionTest::crowdedGround);
         sections.put("lootTracker", RspsHudRegressionTest::lootTracker);
         sections.put("chatbox", RspsHudRegressionTest::chatbox);
+        sections.put("slayerWeakness", RspsHudRegressionTest::slayerWeakness);
         java.util.List<String> only = java.util.Arrays.asList(args);
         for (String name : only) {
             if (!sections.containsKey(name)) {
@@ -920,6 +921,16 @@ public final class RspsHudRegressionTest {
             InterfaceManager.resizableScreen = savedResizable;
             RspsHudConfig.resetToDefaults();
         }
+    }
+
+    /** RUNELITE-PLUGINS-12/36: RuneLite Task enum weakness thresholds/items + the "Show monster weakness" setting (default on). */
+    private static void slayerWeakness() {
+        check(RspsSlayer.weaknessItem("Gargoyle") == 4162 && RspsSlayer.weaknessThreshold("Gargoyle") == 9, "gargoyle: rock hammer at 9 hp");
+        check(RspsSlayer.weaknessItem("Mutated zygomite") == 7431 && RspsSlayer.weaknessThreshold("Mutated zygomite") == 7, "zygomite: fungicide spray at 7 hp");
+        check(RspsSlayer.weaknessItem("Rockslug") == 4161 && RspsSlayer.weaknessThreshold("Rockslug") == 4, "rockslug: bag of salt at 4 hp");
+        check(RspsSlayer.weaknessItem("Lizard") == -1 && RspsSlayer.weaknessItem("Abyssal demon") == -1 && RspsSlayer.weaknessItem(null) == -1, "no weakness for other npcs (RuneLite: lizards have none)");
+        check(RspsHudConfig.bool(RspsSlayer.PLUGIN + ".weaknessPrompt"), "Show monster weakness is on by default");
+        check(RspsHudOpponent.npcHealth() == -1, "no opponent = no health");
     }
 
     private static void check(boolean condition, String message) {

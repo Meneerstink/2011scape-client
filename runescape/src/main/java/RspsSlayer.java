@@ -15,7 +15,12 @@ import java.util.Set;
  * </ul>
  * The server sends the task and which npcs in view count for it ({@code slay|...}, {@code slayt|...}, server SlayerHud: the same
  * check a kill uses), so nothing here guesses task monsters from names. The task icon is RuneLite's default, the slayer gem (the
- * per-task images of RuneLite's Task enum are a later point). Not built: superior notification, monster weakness, !task command.
+ * per-task images of RuneLite's Task enum are a later point).
+ * <li>TargetWeaknessOverlay ("Show monster weakness", RUNELITE-PLUGINS-12/36): the finishing item above a task monster that is weak
+ * enough to finish off - RuneLite Task enum: Gargoyles 9 hp (rock hammer), Mutated zygomites 7 (fungicide spray 0), Rockslugs 4
+ * (bag of salt); Lizards have no threshold there. The health is the server's exact opponent health (RspsHudOpponent), so it shows
+ * on the monster you fight.</li>
+ * Not built: superior notification (this server has no superior slayer monsters), !task command.
  */
 final class RspsSlayer {
 
@@ -154,6 +159,67 @@ final class RspsSlayer {
             }
             RspsSceneDraw.renderPolygon(poly, colour, (colour & 0xFFFFFF) | (50 << 24), 2.0);
         }
+    }
+
+    /** RuneLite Task enum weaknessThreshold / weaknessItem (667 ids: rock hammer 4162, fungicide spray 0 7431, bag of salt 4161). */
+    static int weaknessItem(String npcName) {
+        String n = npcName == null ? "" : npcName.toLowerCase();
+        if (n.equals("gargoyle")) {
+            return 4162;
+        }
+        if (n.equals("mutated zygomite") || n.equals("zygomite")) {
+            return 7431;
+        }
+        if (n.equals("rockslug")) {
+            return 4161;
+        }
+        return -1;
+    }
+
+    static int weaknessThreshold(String npcName) {
+        String n = npcName == null ? "" : npcName.toLowerCase();
+        if (n.equals("gargoyle")) {
+            return 9;
+        }
+        if (n.equals("mutated zygomite") || n.equals("zygomite")) {
+            return 7;
+        }
+        if (n.equals("rockslug")) {
+            return 4;
+        }
+        return -1;
+    }
+
+    /** RuneLite TargetWeaknessOverlay: the item at the npc's logical height + 40 (x4 here: 512 units a tile, OSRS 128). */
+    static void renderWeakness(int screenX, int screenY) {
+        PlayerEntity self = PlayerEntity.self;
+        if (self == null || !RspsHudConfig.enabled(PLUGIN) || !RspsHudConfig.bool(PLUGIN + ".weaknessPrompt") || left <= 0) {
+            return;
+        }
+        int index = RspsHudOpponent.npcIndex();
+        int health = RspsHudOpponent.npcHealth();
+        if (index < 0 || health < 0) {
+            return;
+        }
+        NPCEntityNode node = (NPCEntityNode) NPCList.local.get(index);
+        if (node == null || node.npc.level != self.level || !isTarget(node.npc)) {
+            return;
+        }
+        com.jagex.game.runetek6.config.npctype.NPCType type = RspsNpcIndicators.type(node.npc);
+        String name = type == null ? null : type.name;
+        int item = weaknessItem(name);
+        if (item < 0 || health > weaknessThreshold(name)) {
+            return;
+        }
+        com.jagex.graphics.Sprite icon = RspsSprites.itemIcon(com.jagex.graphics.Toolkit.active, item);
+        if (icon == null) {
+            return;
+        }
+        Static418.method7860(node.npc.level, node.npc.z, node.npc.getY() + 160, node.npc.x, 0);
+        if (OverlayManager.hitmarkpos[0] < 0) {
+            return;
+        }
+        icon.render(screenX + OverlayManager.hitmarkpos[0] - icon.getWidth() / 2, screenY + OverlayManager.hitmarkpos[1] - icon.getHeight() / 2);
     }
 
     static boolean isSlayerItem(int id) {

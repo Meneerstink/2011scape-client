@@ -285,6 +285,7 @@ final class RspsHud {
         RspsNpcIndicators.render(x, y); // RUNELITE-PLUGINS-12/28: NPC Indicators tiles + names
         RspsNpcAggroTimer.render(x, y); // RUNELITE-PLUGINS-12/29: NPC Aggression Timer area lines
         RspsSlayer.render(x, y); // RUNELITE-PLUGINS-12/30: Slayer target tiles
+        RspsSlayer.renderWeakness(x, y); // RUNELITE-PLUGINS-12/36: Slayer monster weakness
         RspsQuestHelperHints.drawNpcHighlight(x, y);
         RspsToaExtended.render(x, y, width, height); // N610: RuneLite ToA Extended scene overlays
         RspsScriptOverlay.drawTarget(x, y); // v4 Bruine Bonen Technologia: box + name on your target
