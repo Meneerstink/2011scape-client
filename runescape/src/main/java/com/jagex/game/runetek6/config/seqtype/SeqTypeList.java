@@ -73,8 +73,14 @@ public final class SeqTypeList {
 
         @Pc(30) js5 local30 = this.configClient;
         @Pc(43) byte[] data;
-        synchronized (this.configClient) {
-            data = this.configClient.getfile(fileId(id), groupId(id));
+        // SPELER-20261205-5/04 (06-12): id -1 ('no animation', e.g. the death reset) is never in the cache - skip the js5 lookup
+        // (it logged 'PROBLEM js5 missing id archive=20 group=33554431 file=127'); the result is the same empty seq as before.
+        if (id < 0) {
+            data = null;
+        } else {
+            synchronized (this.configClient) {
+                data = this.configClient.getfile(fileId(id), groupId(id));
+            }
         }
 
         type = new SeqType();
