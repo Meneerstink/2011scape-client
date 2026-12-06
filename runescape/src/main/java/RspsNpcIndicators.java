@@ -39,6 +39,18 @@ public final class RspsNpcIndicators {
     static final int ACTION_UNTAG = 1871;
     static final int ACTION_TAG_ALL = 1872;
     static final int ACTION_UNTAG_ALL = 1873;
+    // RUNELITE-PLUGINS-12/35: 'Tag color' / 'Tag style' rows (open a sub-menu) and their sub-menu rows.
+    static final int ACTION_SUB_COLOR = 1874;
+    static final int ACTION_SUB_STYLE = 1875;
+    static final int ACTION_SET_COLOR = 1876;
+    static final int ACTION_RESET_COLOR = 1877;
+    static final int ACTION_SET_STYLE = 1878;
+    static final int ACTION_RESET_STYLE = 1879;
+    /** NpcIndicatorsPlugin STYLE_* and the names of its 'Tag style' sub-menu, same order. */
+    static final String[] STYLES = {"hull", "tile", "truetile", "swtile", "swtruetile", "outline"};
+    static final String[] STYLE_NAMES = {"Hull", "Tile", "True tile", "South-west tile", "South-west true tile", "Outline"};
+    /** createTagColorMenu default colours: RED, GREEN, BLUE, YELLOW, MAGENTA (java.awt.Color). */
+    static final int[] DEFAULT_COLOURS = {0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFF00, 0xFFFF00FF};
     private static final int LOW = 2000;
     private static final int KEY_SHIFT = 81;
     /** Npc names are drawn this high above the npc's tile (RuneLite: npc.getLogicalHeight() + 40). */
@@ -153,8 +165,21 @@ public final class RspsNpcIndicators {
                 wildcardMatch = true;
             }
         }
-        // RuneLite createMenuEntry(-1), (-2): below the npc's options, Tag first, then Tag-All under it. The menu lists the
-        // entry added last on top, so Tag-All is added first.
+        boolean idTagged = tagged.contains(npc.slot);
+        // RuneLite createMenuEntry(-1), (-2), (-3), (-4): below the npc's options Tag, Tag-All, then - only for an npc that is tagged
+        // (by index, name or wildcard) - 'Tag color' and 'Tag style', each opening a sub-menu. The menu lists the entry added last
+        // on top, so they are added bottom-up.
+        NPCType t = type(npc);
+        menuNpcId = t == null ? -1 : npcId(npc);
+        if ((idTagged || nameMatch || wildcardMatch) && menuNpcId >= 0) {
+            subStyle = styleMenu(name);
+            subColour = colourMenu(name);
+            MiniMenu.addEntryInner(false, -1, npc.slot, 0, 0, "Tag style", ACTION_SUB_STYLE + LOW, true, -1, target, npc.slot, false);
+            MiniMenu.addEntryInner(false, -1, npc.slot, 0, 0, "Tag color", ACTION_SUB_COLOR + LOW, true, -1, target, npc.slot, false);
+        } else {
+            subStyle = null;
+            subColour = null;
+        }
         if (!wildcardMatch) {
             MiniMenu.addEntryInner(false, -1, npc.slot, 0, 0, nameMatch ? "Un-tag-All" : "Tag-All", (nameMatch ? ACTION_UNTAG_ALL : ACTION_TAG_ALL) + LOW,
                 true, -1, target, npc.slot, false);
@@ -179,7 +204,7 @@ public final class RspsNpcIndicators {
             return normal;
         }
         String style = RspsHudConfig.get(PLUGIN + ".highlightMenuStyle");
-        String colour = "<col=" + hex(RspsHudConfig.colour(PLUGIN + ".npcColor")) + ">";
+        String colour = "<col=" + hex(colour(npc)) + ">";
         boolean name = "NAME".equals(style) || "BOTH".equals(style);
         boolean level = "LEVEL".equals(style) || "BOTH".equals(style);
         if (!name && !level) {
@@ -196,6 +221,29 @@ public final class RspsNpcIndicators {
     static boolean handle(int action, long v1) {
         int index = (int) v1;
         switch (action) {
+            case ACTION_SUB_COLOR:
+            case ACTION_SUB_STYLE:
+                return true; // the row only opens its sub-menu
+            case ACTION_SET_COLOR:
+                if (menuNpcId >= 0 && index >= 0 && index < menuColours.length) {
+                    RspsHudConfig.setText(colourKey(menuNpcId), String.format("%08x", menuColours[index]));
+                }
+                return true;
+            case ACTION_RESET_COLOR:
+                if (menuNpcId >= 0) {
+                    RspsHudConfig.setText(colourKey(menuNpcId), "");
+                }
+                return true;
+            case ACTION_SET_STYLE:
+                if (menuNpcId >= 0 && index >= 0 && index < STYLES.length) {
+                    RspsHudConfig.setText(styleKey(menuNpcId), STYLES[index]);
+                }
+                return true;
+            case ACTION_RESET_STYLE:
+                if (menuNpcId >= 0) {
+                    RspsHudConfig.setText(styleKey(menuNpcId), "");
+                }
+                return true;
             case ACTION_TAG:
                 tagged.add(index);
                 return true;
@@ -240,12 +288,12 @@ public final class RspsNpcIndicators {
         if (!highlighted(npc)) {
             return null;
         }
-        int colour = RspsHudConfig.colour(PLUGIN + ".npcColor");
+        int colour = colour(npc);
         int width = (int) Math.max(1, Math.round(RspsHudConfig.decimal(PLUGIN + ".borderWidth", 2.0)));
-        if (RspsHudConfig.bool(PLUGIN + ".highlightHull")) {
+        if (drawsStyle(npc, 0)) {
             return new RspsModelOutline.Request(colour, width, 0, RspsHudConfig.colour(PLUGIN + ".fillColor"));
         }
-        if (RspsHudConfig.bool(PLUGIN + ".highlightOutline")) {
+        if (drawsStyle(npc, 5)) {
             return new RspsModelOutline.Request(colour, width, RspsHudConfig.integer(PLUGIN + ".outlineFeather"), 0);
         }
         return null;
@@ -257,15 +305,7 @@ public final class RspsNpcIndicators {
         if (self == null || RspsCinematic.active || !RspsHudConfig.enabled(PLUGIN) || Toolkit.active == null) {
             return;
         }
-        boolean tile = RspsHudConfig.bool(PLUGIN + ".highlightTile");
-        boolean trueTile = RspsHudConfig.bool(PLUGIN + ".highlightTrueTile");
-        boolean sw = RspsHudConfig.bool(PLUGIN + ".highlightSouthWestTile");
-        boolean swTrue = RspsHudConfig.bool(PLUGIN + ".highlightSouthWestTrueTile");
         boolean drawNames = RspsHudConfig.bool(PLUGIN + ".drawNames");
-        if (!tile && !trueTile && !sw && !swTrue && !drawNames) {
-            return;
-        }
-        int outline = RspsHudConfig.colour(PLUGIN + ".npcColor");
         int fill = RspsHudConfig.colour(PLUGIN + ".fillColor");
         double width = RspsHudConfig.decimal(PLUGIN + ".borderWidth", 2.0);
         for (int i = 0; i < NPCList.size; i++) {
@@ -277,6 +317,15 @@ public final class RspsNpcIndicators {
             if (npc.level != self.level || !highlighted(npc)) {
                 continue;
             }
+            // RUNELITE-PLUGINS-12/35 (highlightedNpc): a 'Tag style' of this npc id replaces the global style settings.
+            boolean tile = drawsStyle(npc, 1);
+            boolean trueTile = drawsStyle(npc, 2);
+            boolean sw = drawsStyle(npc, 3);
+            boolean swTrue = drawsStyle(npc, 4);
+            if (!tile && !trueTile && !sw && !swTrue && !drawNames) {
+                continue;
+            }
+            int outline = colour(npc);
             NPCType type = type(npc);
             int size = type == null ? 1 : Math.max(1, type.size);
             // npc.x / npc.z = the fine centre of its footprint (smooth movement); pathX[0] / pathZ[0] = its south-west server tile.
@@ -351,7 +400,6 @@ public final class RspsNpcIndicators {
         int radius = Math.min(component.width, component.height) / 2 - 4;
         Font font = Fonts.p11 != null ? Fonts.p11 : RspsHud.font();
         FontMetrics metrics = Fonts.p11Metrics != null ? Fonts.p11Metrics : RspsHud.metrics();
-        int colour = RspsHudConfig.colour(PLUGIN + ".npcColor") | 0xFF000000;
         for (int i = 0; i < NPCList.size; i++) {
             NPCEntityNode node = (NPCEntityNode) NPCList.local.get(NPCList.slots[i]);
             if (node == null || node.npc.level != self.level || !highlighted(node.npc)) {
@@ -367,9 +415,123 @@ public final class RspsNpcIndicators {
             }
             String name = name(npc);
             if (name != null) {
-                RspsHud.text(font, name, px - RspsHud.width(metrics, name) / 2, py - 2, colour, false);
+                RspsHud.text(font, name, px - RspsHud.width(metrics, name) / 2, py - 2, colour(npc) | 0xFF000000, false);
             }
         }
+    }
+
+    // ---- per npc id: 'Tag color' / 'Tag style' (RUNELITE-PLUGINS-12/35) ------------------------------------------------
+
+    /** The npc's id for the per-id settings (RuneLite npc.getId(): the base type, not a transformed one). */
+    static int npcId(NPCEntity npc) {
+        return npc == null || npc.type == null ? -1 : npc.type.id;
+    }
+
+    /** RuneLite config keys highlightcolor_<id> / tagstyle_<id>, kept beside "NPCs to highlight" (client text settings). */
+    static String colourKey(int npcId) {
+        return PLUGIN + ".highlightcolor_" + npcId;
+    }
+
+    static String styleKey(int npcId) {
+        return PLUGIN + ".tagstyle_" + npcId;
+    }
+
+    /** getNpcHighlightColor: the colour stored for [npcId] (ARGB), or 0 when none. */
+    static int storedColour(int npcId) {
+        String v = npcId < 0 ? "" : RspsHudConfig.text(colourKey(npcId));
+        if (v.isEmpty()) {
+            return 0;
+        }
+        try {
+            return (int) Long.parseLong(v, 16);
+        } catch (NumberFormatException bad) {
+            return 0;
+        }
+    }
+
+    /** getNpcTagStyle: the style index (STYLES) stored for [npcId], or -1. */
+    static int storedStyle(int npcId) {
+        String v = npcId < 0 ? "" : RspsHudConfig.text(styleKey(npcId));
+        for (int i = 0; i < STYLES.length; i++) {
+            if (STYLES[i].equals(v)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** MoreObjects.firstNonNull(getNpcHighlightColor(id), config.highlightColor()). */
+    static int colour(NPCEntity npc) {
+        int c = storedColour(npcId(npc));
+        return c != 0 ? c : RspsHudConfig.colour(PLUGIN + ".npcColor");
+    }
+
+    private static final String[] STYLE_KEYS = {"highlightHull", "highlightTile", "highlightTrueTile", "highlightSouthWestTile",
+        "highlightSouthWestTrueTile", "highlightOutline"};
+
+    /** highlightedNpc: style [style] (STYLES index) is drawn for [npc] - its own 'Tag style' if set, else the global setting. */
+    static boolean drawsStyle(NPCEntity npc, int style) {
+        int own = storedStyle(npcId(npc));
+        return own >= 0 ? own == style : RspsHudConfig.bool(PLUGIN + "." + STYLE_KEYS[style]);
+    }
+
+    /** The npc id of the menu that is open now (its sub-menus act on it), and the colours its 'Tag color' sub-menu offers. */
+    private static int menuNpcId = -1;
+    private static int[] menuColours = new int[0];
+    private static MiniMenuEntry subColour;
+    private static MiniMenuEntry subStyle;
+
+    /** createTagColorMenu: up to 5 colours used by npcs in view, filled up with the defaults; Reset when one is stored. */
+    private static MiniMenuEntry colourMenu(String title) {
+        java.util.List<Integer> colours = new ArrayList<Integer>();
+        for (int i = 0; i < NPCList.size && colours.size() < 5; i++) {
+            NPCEntityNode node = (NPCEntityNode) NPCList.local.get(NPCList.slots[i]);
+            int c = node == null ? 0 : storedColour(npcId(node.npc));
+            if (c != 0 && !colours.contains(c)) {
+                colours.add(c);
+            }
+        }
+        for (int c : DEFAULT_COLOURS) {
+            if (colours.size() < 5 && !colours.contains(c)) {
+                colours.add(c);
+            }
+        }
+        menuColours = new int[colours.size()];
+        MiniMenuEntry sub = new MiniMenuEntry(title);
+        for (int i = 0; i < colours.size(); i++) {
+            menuColours[i] = colours.get(i);
+            subRow(sub, "<col=" + hex(colours.get(i)) + ">Set color", ACTION_SET_COLOR, i);
+        }
+        if (storedColour(menuNpcId) != 0) {
+            subRow(sub, "Reset", ACTION_RESET_COLOR, 0);
+        }
+        return sub;
+    }
+
+    /** createTagStyleMenu: the six styles, Reset when one is stored. */
+    private static MiniMenuEntry styleMenu(String title) {
+        MiniMenuEntry sub = new MiniMenuEntry(title);
+        for (int i = 0; i < STYLE_NAMES.length; i++) {
+            subRow(sub, STYLE_NAMES[i], ACTION_SET_STYLE, i);
+        }
+        if (storedStyle(menuNpcId) >= 0) {
+            subRow(sub, "Reset", ACTION_RESET_STYLE, 0);
+        }
+        return sub;
+    }
+
+    private static void subRow(MiniMenuEntry sub, String op, int action, int index) {
+        sub.innerEntries.add(new MiniMenuEntryInner(op, "", -1, action, -1, index, 0, 0, false, false, 0L, true));
+        sub.size++;
+    }
+
+    /** MiniMenu (mouse on a row of the open menu): the sub-menu a 'Tag color' / 'Tag style' row opens, or null. */
+    static MiniMenuEntry submenu(MiniMenuEntryInner row) {
+        if (row == null) {
+            return null;
+        }
+        int a = row.action >= LOW ? row.action - LOW : row.action;
+        return a == ACTION_SUB_COLOR ? subColour : a == ACTION_SUB_STYLE ? subStyle : null;
     }
 
     // ---- the name list --------------------------------------------------------------------------------------------------

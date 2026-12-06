@@ -50,6 +50,7 @@ public final class RspsHudRegressionTest {
         sections.put("slayerWeakness", RspsHudRegressionTest::slayerWeakness);
         sections.put("itemChargeInfoboxes", RspsHudRegressionTest::itemChargeInfoboxes);
         sections.put("slayerTaskIcon", RspsHudRegressionTest::slayerTaskIcon);
+        sections.put("npcTagColourStyle", RspsHudRegressionTest::npcTagColourStyle);
         java.util.List<String> only = java.util.Arrays.asList(args);
         for (String name : only) {
             if (!sections.containsKey(name)) {
@@ -926,6 +927,20 @@ public final class RspsHudRegressionTest {
     }
 
     /** RUNELITE-PLUGINS-12/49: ItemChargeConfig 'Infoboxes' exists, is off by default (RuneLite), and adds nothing while off. */
+    /** RUNELITE-PLUGINS-12/35: 'Tag color' / 'Tag style' per npc id (RuneLite highlightcolor_<id> / tagstyle_<id>). */
+    private static void npcTagColourStyle() {
+        RspsNpcIndicators.clearForTest();
+        check(RspsNpcIndicators.storedColour(1610) == 0 && RspsNpcIndicators.storedStyle(1610) == -1, "nothing stored = global settings");
+        RspsHudConfig.setText(RspsNpcIndicators.colourKey(1610), "ff00ff00");
+        RspsHudConfig.setText(RspsNpcIndicators.styleKey(1610), "truetile");
+        check(RspsNpcIndicators.storedColour(1610) == 0xFF00FF00, "stored colour read back");
+        check(RspsNpcIndicators.storedStyle(1610) == 2, "stored style = True tile");
+        RspsHudConfig.setText(RspsNpcIndicators.colourKey(1610), "");
+        check(RspsNpcIndicators.storedColour(1610) == 0, "Reset = back to the global colour");
+        check(RspsNpcIndicators.STYLES.length == RspsNpcIndicators.STYLE_NAMES.length, "a name per style");
+        RspsNpcIndicators.clearForTest();
+    }
+
     /** RUNELITE-PLUGINS-12/36: the Task enum image per task (case-insensitive), the gem for a task without one. */
     private static void slayerTaskIcon() {
         check(RspsSlayer.taskIcon("Gargoyles") == 4147, "gargoyles = slayer guide gargoyle 4147");

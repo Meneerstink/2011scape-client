@@ -2350,6 +2350,9 @@ public final class MiniMenu {
             if (mouseY > innerY - 13 && mouseY < innerY + (useSprites ? 4 : 3)) {
                 MiniMenuEntry sub = RspsMenuEntrySwapper.submenu(inner);
                 if (sub == null) {
+                    sub = RspsNpcIndicators.submenu(inner); // RUNELITE-PLUGINS-12/35: 'Tag color' / 'Tag style'
+                }
+                if (sub == null) {
                     closeOpenedEntry();
                 } else if (openedEntry != sub) {
                     closeOpenedEntry();
