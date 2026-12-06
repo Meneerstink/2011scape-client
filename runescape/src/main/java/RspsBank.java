@@ -33,6 +33,9 @@ public final class RspsBank {
     /** The cache scripts this class replaces. */
     static final int BANK_ITEM_OPS = 1453;
     static final int BANK_SIDE_INVENTORY = 1540;
+    /** SPELER-20261205-2/09: the herb sack, open herb sack, seed box and open seed box (server Sacks.kt). */
+    static final int SACK_FIRST = 25472;
+    static final int SACK_LAST = 25475;
 
     static final int MODE_ONE = 0;
     static final int MODE_FIVE = 1;
@@ -257,6 +260,7 @@ public final class RspsBank {
         // "Wear"/"Wield" (iop2), empty for anything else. String locals 0/1, int local 5 = the object (-1 = empty slot).
         c.s("").op(POP_STRING_LOCAL, 0);
         c.s("").op(POP_STRING_LOCAL, 1);
+        c.s("").op(POP_STRING_LOCAL, 2);
         c.i(INV_INVENTORY).iload(3).op(INV_GETOBJ).op(POP_INT_LOCAL, 5);
         c.iload(5).i(-1);
         int emptySlot = c.branch(BRANCH_EQUALS);
@@ -264,6 +268,19 @@ public final class RspsBank {
         keepIf(c, 0, "Eat", "Drink");
         c.iload(5).i(2).op(OC_IOP).op(POP_STRING_LOCAL, 1);
         keepIf(c, 1, "Wear", "Wield");
+        // SPELER-20261205-2/09 (OSRS Wiki 'Herb sack' / 'Seed box': with the bank open Empty puts the contents in the bank): op9 =
+        // "Empty" for the herb sack / seed box (25472-25475; their Empty is iop4 / iop2, the other one of the two is Open/Close).
+        c.iload(5).i(SACK_FIRST);
+        int notSack = c.branch(BRANCH_LESS_THAN);
+        c.iload(5).i(SACK_LAST);
+        int notSack2 = c.branch(BRANCH_GREATER_THAN);
+        c.iload(5).i(2).op(OC_IOP).op(POP_STRING_LOCAL, 2);
+        keepIf(c, 2, "Empty", "Empty");
+        c.iload(5).i(4).op(OC_IOP).op(POP_STRING_LOCAL, 3);
+        keepIf(c, 3, "Empty", "Empty");
+        c.sload(2).sload(3).op(JOIN_STRING, 2).op(POP_STRING_LOCAL, 2);
+        c.land(notSack);
+        c.land(notSack2);
         c.land(emptySlot);
 
         c.i(INV_INVENTORY).iload(3).iload(0).iload(3).i(1).i(-1);
@@ -275,14 +292,14 @@ public final class RspsBank {
         c.s(mode == MODE_TEN ? "" : "Deposit-10");
         c.s("Deposit-X");
         c.s(mode == MODE_ALL ? "" : "Deposit-All");
-        c.sload(0).sload(1).s("");
+        c.sload(0).sload(1).sload(2);
         c.op(GOSUB_WITH_PARAMS, SCRIPT_INVENTORY_ITEM);
 
         c.iload(3).i(1).op(ADD).op(POP_INT_LOCAL, 3);
         c.jumpTo(top);
         c.land(end);
         c.op(RETURN);
-        return c.build(BANK_SIDE_INVENTORY, 6, 2, 1, 0);
+        return c.build(BANK_SIDE_INVENTORY, 6, 4, 1, 0);
     }
 
     /**
