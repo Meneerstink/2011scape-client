@@ -18,6 +18,44 @@ public final class StructType extends Node2 {
     @OriginalMember(owner = "client!ab", name = "A", descriptor = "Lclient!av;")
     public IterableHashTable params;
 
+    /** The struct's own id (StructTypeList.list sets it). */
+    public int rspsId = -1;
+
+    /**
+     * DOOD-HOUDEN-WENS/06 (owner 06-12): while the player's Sigil of the Guardian Angel is attuned (server 'pitem|1', RspsProtectItem)
+     * the three Protect Item cells (struct 668 normal book, 888 curses, 2766 Ruinous Powers) get their original icon and effect line
+     * back instead of the cache's red-ring icon and 'Does not work in Deadman Mode.' (ProtectItemDeadmanIconCacheTool.CELLS,
+     * ProtectItemHighRiskCacheTool.STRUCTS).
+     */
+    public static volatile boolean protectItemUsable;
+
+    private static final String DISABLED_LINE = "Does not work in Deadman Mode.";
+
+    private int protectItemIcon(int id, int value) {
+        if (!protectItemUsable || (id != 735 && id != 736)) {
+            return value;
+        }
+        boolean grey = id == 736;
+        switch (this.rspsId) {
+            case 668:
+                return grey ? 143 : 123;
+            case 888:
+                return grey ? 2355 : 2329;
+            case 2766:
+                return grey ? 8787 : 8763;
+            default:
+                return value;
+        }
+    }
+
+    private String protectItemLine(int id, String value) {
+        if (!protectItemUsable || id != 734 || value == null || !value.contains(DISABLED_LINE)) {
+            return value;
+        }
+        String line = this.rspsId == 2766 ? "Protect one additional item on death." : this.rspsId == 668 || this.rspsId == 888 ? "Keep 1 extra item if you die" : null;
+        return line == null ? value : value.replace(DISABLED_LINE, line);
+    }
+
     @OriginalMember(owner = "client!ab", name = "a", descriptor = "(ILclient!ge;I)V")
     public void decode(@OriginalArg(0) int code, @OriginalArg(1) Packet packet) {
         if (code == 249) {
@@ -50,7 +88,7 @@ public final class StructType extends Node2 {
             return dflt;
         } else {
             @Pc(17) IntNode param = (IntNode) this.params.get(id);
-            return param != null ? param.value : dflt;
+            return this.protectItemIcon(id, param != null ? param.value : dflt);
         }
     }
 
@@ -72,7 +110,7 @@ public final class StructType extends Node2 {
             return dflt;
         } else {
             @Pc(23) StringNode param = (StringNode) this.params.get(id);
-            return param != null ? param.value : dflt;
+            return this.protectItemLine(id, param != null ? param.value : dflt);
         }
     }
 }

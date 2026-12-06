@@ -231,6 +231,24 @@ public final class TestHook {
                         });
                         return res.get();
                     }
+                    case "exercise": {
+                        // NACHTRUN 06-12 blok 4: every setting of one plugin worked and put back (RspsSidebar.exercise).
+                        final java.lang.reflect.Field inst2 = sidebar.getDeclaredField("instance");
+                        inst2.setAccessible(true);
+                        final Object bar2 = inst2.get(null);
+                        if (bar2 == null) return "err no sidebar";
+                        final java.lang.reflect.Method ex = sidebar.getDeclaredMethod("exercise", String.class);
+                        ex.setAccessible(true);
+                        final java.util.concurrent.atomic.AtomicReference<String> out = new java.util.concurrent.atomic.AtomicReference<>("err exercise");
+                        EventQueue.invokeAndWait(() -> {
+                            try {
+                                out.set((String) ex.invoke(bar2, p[1]));
+                            } catch (Exception e) {
+                                out.set("err exercise " + e);
+                            }
+                        });
+                        return out.get();
+                    }
                     case "closedialogs": {
                         int n = 0;
                         for (Window w : Window.getWindows()) {

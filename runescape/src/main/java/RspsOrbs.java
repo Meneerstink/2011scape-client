@@ -35,8 +35,11 @@ final class RspsOrbs {
     private static final int SUMMONING = 3;
 
     /** The summoning orb's default spot on the right of the minimap, as a shift from its 667 spot (fixed / resizable). */
-    static int[] summonShiftFixed = {146, -38};
-    static int[] summonShiftResizable = {146, -38};
+    // 667 frame: hp / prayer / run / summoning already stand in an arc on the RIGHT of the minimap (174,14 / 190,53 / 190,92 /
+    // 174,127 in the 249x168 minimap corner). The spec orb takes the summoning orb's spot under run (OSRS arc); the summoning orb
+    // goes to the free left side of the corner (2,80), between the XP button and the world map orb - keuze agent 06-12, eigenaar nakijken.
+    static int[] summonShiftFixed = {2 - 174, 80 - 127};
+    static int[] summonShiftResizable = {2 - 174, 80 - 127};
 
     static final int SPEC_WIDTH = 57;
     static final int SPEC_HEIGHT = 34;
@@ -46,6 +49,7 @@ final class RspsOrbs {
     /** Per slot (index into NAMES, fixed 0..4, resizable 5..9): the game's own x / y and the shift applied to it. */
     private static final int[][] base = new int[10][];
     private static final int[][] applied = new int[10][2];
+    private static final String[] traced = new String[10];
     /** Where the spec orb is drawn (screen) and whether it was placed this frame. */
     private static int specX = -1;
     private static int specY = -1;
@@ -124,27 +128,35 @@ final class RspsOrbs {
                 continue;
             }
             // The game's own spot on screen = where it is now minus the shift applied.
-            int gameX = r.x - applied[i][0];
-            int gameY = r.y - applied[i][1];
+            String seen = r.x + "," + r.y + " " + r.width + "x" + r.height + " base=" + base[i][0] + "," + base[i][1] + " type=" + c.type;
+            if (!seen.equals(traced[i])) {
+                traced[i] = seen;
+                AvTrace.log("orbs " + id(i) + " at " + seen);
+            }
+            // The orb's rectangle is its parent layer's (the minimap corner, 516,0 249x168 in fixed): the orb itself sits at its
+            // own x / y inside it, and is clipped to it - so an orb is moved inside that corner.
+            int gameX = r.x + base[i][0];
+            int gameY = r.y + base[i][1];
+            int w = Math.min(c.width, r.width);
+            int h = Math.min(c.height, r.height);
             if (i % NAMES.length == SUMMONING) {
-                specDefault = new int[]{gameX, gameY};
+                specDefault = new int[]{gameX, gameY, r.x, r.y, r.width, r.height};
             }
             int[] shift = defaultShift(i);
-            int[] at = RspsOverlayLayout.place(id(i), gameX + shift[0], gameY + shift[1], r.width, r.height, 0, 0, canvasW, canvasH);
+            int[] at = RspsOverlayLayout.place(id(i), gameX + shift[0], gameY + shift[1], w, h, r.x, r.y, r.width, r.height);
             int dx = at[0] - gameX;
             int dy = at[1] - gameY;
             if (dx != applied[i][0] || dy != applied[i][1]) {
-                InterfaceManager.redrawWithin(r.x, r.y, r.width, r.height);
                 applied[i][0] = dx;
                 applied[i][1] = dy;
                 c.x = base[i][0] + dx;
                 c.y = base[i][1] + dy;
-                InterfaceManager.redrawWithin(gameX + dx, gameY + dy, r.width, r.height);
+                InterfaceManager.redrawWithin(r.x, r.y, r.width, r.height);
                 Component.redrawAll = true;
             }
         }
         if (specDefault != null) {
-            int[] at = RspsOverlayLayout.place("orb.spec" + (from == 0 ? ".fixed" : ".resizable"), specDefault[0], specDefault[1], SPEC_WIDTH, SPEC_HEIGHT, 0, 0, canvasW, canvasH);
+            int[] at = RspsOverlayLayout.place("orb.spec" + (from == 0 ? ".fixed" : ".resizable"), specDefault[0], specDefault[1], SPEC_WIDTH, SPEC_HEIGHT, specDefault[2], specDefault[3], specDefault[4], specDefault[5]);
             if (at[0] != specX || at[1] != specY) {
                 if (specX >= 0) {
                     InterfaceManager.redrawWithin(specX, specY, SPEC_WIDTH, SPEC_HEIGHT);

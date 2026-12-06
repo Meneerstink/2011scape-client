@@ -69,6 +69,7 @@ public final class StructTypeList {
         }
 
         type = new StructType();
+        type.rspsId = id; // DOOD-HOUDEN-WENS/06: StructType.protectItemUsable picks the Protect Item cells by id
         if (data != null) {
             type.decode(new Packet(data));
         }

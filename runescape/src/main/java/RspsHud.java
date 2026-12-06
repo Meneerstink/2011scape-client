@@ -125,6 +125,8 @@ final class RspsHud {
                 RspsAgility.handleObstacles(rest); // RUNELITE-PLUGINS-12/31: Agility obstacles (server AgilityHud)
             } else if (kind.equals("agilap")) {
                 RspsAgility.handleLap(rest); // RUNELITE-PLUGINS-12/31: a lap
+            } else if (kind.equals("pitem")) {
+                RspsProtectItem.handle(rest); // DOOD-HOUDEN-WENS/06: Guardian Angel attuned = Protect Item usable (normal icon)
             } else if (kind.equals("slay")) {
                 RspsSlayer.handle(rest); // RUNELITE-PLUGINS-12/30: Slayer task (server SlayerHud)
             } else if (kind.equals("slayt")) {
@@ -188,6 +190,7 @@ final class RspsHud {
         RspsHudTimers.reset();
         RspsBossTimers.reset();
         RspsSlayer.reset();
+        RspsProtectItem.reset();
         RspsAgility.reset();
         RspsWildyLines.reset();
         RspsHudGroundItems.reset();

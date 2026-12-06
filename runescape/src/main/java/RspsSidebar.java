@@ -1890,6 +1890,64 @@ final class RspsSidebar extends JPanel {
         return find(content, name);
     }
 
+    /**
+     * NACHTRUN 06-12 blok 4 ('alle 25 plugins knop voor knop'): TestHook 'sidebar exercise <plugin>' - on the open config page every
+     * setting of [plugin] is worked like a player would and put back: a checkbox clicked twice, a spinner to its minimum and maximum,
+     * a list through every choice. Colour and key buttons are only counted (they open a dialog: 'sidebar click' + 'pick'). Call on the
+     * event thread. Returns 'ok exercise <plugin> box=.. spin=.. list=.. colour=.. other=.. errors=..[ first error]'.
+     */
+    String exercise(String plugin) {
+        java.util.List<Component> found = new java.util.ArrayList<Component>();
+        collect(content, plugin + ".", found);
+        int box = 0, spin = 0, list = 0, colour = 0, other = 0, errors = 0;
+        String firstError = "";
+        for (Component c : found) {
+            try {
+                if (c instanceof JCheckBox) {
+                    ((JCheckBox) c).doClick();
+                    ((JCheckBox) c).doClick();
+                    box++;
+                } else if (c instanceof JSpinner) {
+                    JSpinner s = (JSpinner) c;
+                    Object was = s.getValue();
+                    if (s.getModel() instanceof SpinnerNumberModel) {
+                        SpinnerNumberModel m = (SpinnerNumberModel) s.getModel();
+                        if (m.getMinimum() != null) s.setValue(m.getMinimum());
+                        if (m.getMaximum() != null && !(m.getMaximum() instanceof Double && (Double) m.getMaximum() == Double.MAX_VALUE)) s.setValue(m.getMaximum());
+                    }
+                    s.setValue(was);
+                    spin++;
+                } else if (c instanceof JComboBox) {
+                    JComboBox<?> b = (JComboBox<?>) c;
+                    int was = b.getSelectedIndex();
+                    for (int i = 0; i < b.getItemCount(); i++) b.setSelectedIndex(i);
+                    b.setSelectedIndex(was);
+                    list++;
+                } else if (c instanceof JButton) {
+                    colour++;
+                } else {
+                    other++;
+                }
+            } catch (Throwable t) {
+                errors++;
+                if (firstError.isEmpty()) firstError = " first=" + c.getName() + ":" + t;
+            }
+        }
+        return "ok exercise " + plugin + " box=" + box + " spin=" + spin + " list=" + list + " colour=" + colour + " other=" + other + " errors=" + errors + firstError;
+    }
+
+    private static void collect(Component component, String prefix, java.util.List<Component> out) {
+        String name = component.getName();
+        if (name != null && name.startsWith(prefix)) {
+            out.add(component);
+        }
+        if (component instanceof java.awt.Container) {
+            for (Component child : ((java.awt.Container) component).getComponents()) {
+                collect(child, prefix, out);
+            }
+        }
+    }
+
     private static Component find(Component component, String name) {
         if (name.equals(component.getName())) {
             return component;
