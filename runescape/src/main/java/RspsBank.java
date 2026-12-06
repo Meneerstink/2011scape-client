@@ -36,6 +36,8 @@ public final class RspsBank {
     /** SPELER-20261205-2/09: the herb sack, open herb sack, seed box and open seed box (server Sacks.kt). */
     static final int SACK_FIRST = 25472;
     static final int SACK_LAST = 25475;
+    /** SPELER-20261205-2/11: the plank sack (server MahoganyHomes.PLANK_SACK). */
+    static final int PLANK_SACK = 25703;
 
     static final int MODE_ONE = 0;
     static final int MODE_FIVE = 1;
@@ -270,10 +272,14 @@ public final class RspsBank {
         keepIf(c, 1, "Wear", "Wield");
         // SPELER-20261205-2/09 (OSRS Wiki 'Herb sack' / 'Seed box': with the bank open Empty puts the contents in the bank): op9 =
         // "Empty" for the herb sack / seed box (25472-25475; their Empty is iop4 / iop2, the other one of the two is Open/Close).
+        // SPELER-20261205-2/11: also the plank sack (OSRS Wiki 'Plank sack' / 'Container items': empties into the bank; Empty = iop4).
+        c.iload(5).i(PLANK_SACK);
+        int plankSack = c.branch(BRANCH_EQUALS);
         c.iload(5).i(SACK_FIRST);
         int notSack = c.branch(BRANCH_LESS_THAN);
         c.iload(5).i(SACK_LAST);
         int notSack2 = c.branch(BRANCH_GREATER_THAN);
+        c.land(plankSack);
         c.iload(5).i(2).op(OC_IOP).op(POP_STRING_LOCAL, 2);
         keepIf(c, 2, "Empty", "Empty");
         c.iload(5).i(4).op(OC_IOP).op(POP_STRING_LOCAL, 3);
