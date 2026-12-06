@@ -626,6 +626,7 @@ public final class Component {
             return RspsSprites.sprite(this.graphic);
         }
 
+        RspsOrbs.frameSprite(this);
         boolean venom = venomOrb();
         @Pc(54) long key = ((long) this.graphic)
             + ((this.alpha ? 1L : 0L) << 35)

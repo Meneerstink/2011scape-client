@@ -43,8 +43,17 @@ final class RspsOrbs {
      * corner, so the arc is a little tighter (28 px steps: an orb's visible part is 27 px of its 34 px frame) - keuze agent 06-12,
      * eigenaar nakijken. Spots are inside the minimap corner (fixed 516,0 249x168; resizable 239x186), per NAMES index.
      */
-    static final int[][] FIXED_SPOTS = {{0, 28}, {0, 56}, {0, 84}, {24, 134}};
-    static final int[] FIXED_SPEC = {8, 111};
+    /*
+     * RUNELITE-PLUGINS-12/50 (eigenaar 06-12 'CIJFERS VALLEN BUITEN DE ORB SOMMIGE DINGEN OVERLAPPEN ELKAAR'): 27 px steps for hp /
+     * prayer / run, the special attack orb in the frame's empty round socket (the 667 world map orb's hole, 31..64 x 119..153
+     * since the frame moved MAP_SHIFT right) and summoning along the bottom of the ring, clear of the spec orb.
+     */
+    static final int[][] FIXED_SPOTS = {{0, 27}, {0, 54}, {0, 81}, {64, 134}};
+    static final int[] FIXED_SPEC = {7, 119};
+    /** Rows of the frame's left strip that hold the empty world-map-orb socket, refilled from a plain band of the same strip. */
+    private static final int STRIP_HOLE_Y = 113;
+    private static final int STRIP_HOLE_H = 44;
+    private static final int STRIP_PLAIN_Y = 50;
     static final int[][] RESIZABLE_SPOTS = {{11, 32}, {8, 62}, {16, 92}, {52, 146}};
     static final int[] RESIZABLE_SPEC = {30, 120};
     /** Fixed 548 children moved with the OSRS layout: minimap +15 (OSRS centre), compass + XP button top left, world map orb bottom right. */
@@ -73,6 +82,7 @@ final class RspsOrbs {
     private static final int[][] base = new int[10][];
     private static final int[][] applied = new int[10][2];
     private static final String[] traced = new String[10];
+    private static final java.util.Set<String> partsTraced = new java.util.HashSet<String>();
     /** Where the spec orb is drawn (screen) and whether it was placed this frame. */
     private static int specX = -1;
     private static int specY = -1;
@@ -134,6 +144,21 @@ final class RspsOrbs {
                 mirror(component, iface);
             }
         }
+        // RUNELITE-PLUGINS-12/50: the frame component is shared by both window modes. Fixed mode flips 1206 (number box left); the
+        // flag stayed on after a switch to resizable, where the game already uses 1207 (box left), so the box went under the orb
+        // and the number sat outside it. Resizable mode never flips.
+        if (iface >= 747 && iface <= 750 && InterfaceManager.topLevelInterface != FIXED
+            && (component.graphic == ORB_FRAME_SPRITE || component.graphic == ORB_FRAME_SPRITE + 1)) {
+            component.horizontalFlip = false;
+        }
+        if (AvTrace.ENABLED && iface >= 747 && iface <= 750) {
+            String seen = "orbpart " + (InterfaceManager.topLevelInterface == FIXED ? "fixed " : "resizable ") + iface + ":" + (component.slot & 0xFFFF)
+                + " layer=" + (component.layer & 0xFFFF) + " at " + component.x + "," + component.y + " " + component.width + "x" + component.height
+                + " type=" + component.type + " gfx=" + component.graphic + " flip=" + component.horizontalFlip + " hidden=" + component.hidden;
+            if (partsTraced.add(seen)) {
+                AvTrace.log(seen);
+            }
+        }
         int i = index(component.slot);
         if (i < 0) {
             return;
@@ -153,8 +178,23 @@ final class RspsOrbs {
             return;
         }
         component.x = ORB_WIDTH - component.x - component.width;
+        // RUNELITE-PLUGINS-12/50: a horizontalFlip on 1206 never showed (the box stayed under the orb, the number in the empty
+        // ring); 1207 is the same frame with the box on the left, the one resizable mode uses.
         if (component.graphic == ORB_FRAME_SPRITE) {
-            component.horizontalFlip = true;
+            component.graphic = ORB_FRAME_SPRITE + 1;
+            component.horizontalFlip = false;
+        }
+    }
+
+    /**
+     * Component.sprite: an orb window's frame is always 1207 (number box left, as OSRS). The game sets 1206 again from its own
+     * scripts (hitpoints / prayer refresh it every update, RUNELITE-PLUGINS-12/50), so it is swapped where it is drawn.
+     */
+    static void frameSprite(Component component) {
+        int iface = component.slot >>> 16;
+        if (component.graphic == ORB_FRAME_SPRITE && iface >= 747 && iface <= 750) {
+            component.graphic = ORB_FRAME_SPRITE + 1;
+            component.horizontalFlip = false;
         }
     }
 
@@ -295,6 +335,11 @@ final class RspsOrbs {
         try {
             Toolkit.active.T(x, y, x + MAP_SHIFT, y + frame.height);
             sprite.render(x, y);
+            // The strip repeats the frame's left MAP_SHIFT px, which cut through the old world map orb socket: without this the
+            // socket's left part showed as a black blob under the spec orb (RUNELITE-PLUGINS-12/50).
+            Toolkit.active.KA(clip[0], clip[1], clip[2], clip[3]);
+            Toolkit.active.T(x, y + STRIP_HOLE_Y, x + MAP_SHIFT, y + STRIP_HOLE_Y + STRIP_HOLE_H);
+            sprite.render(x, y + STRIP_HOLE_Y - STRIP_PLAIN_Y);
         } finally {
             Toolkit.active.KA(clip[0], clip[1], clip[2], clip[3]);
         }
