@@ -165,7 +165,8 @@ final class RspsOverlayLayout {
             return true;
         }
         if (!altHeld()) {
-            return false;
+            // RUNELITE-PLUGINS-12/33: a click on the OSRS special attack orb never reaches the game (it would walk).
+            return RspsOrbs.click(x, y, type == MouseLog.TYPE_PRESS_LEFT);
         }
         Entry entry = at(x, y);
         if (entry == null) {

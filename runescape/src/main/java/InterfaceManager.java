@@ -603,6 +603,7 @@ public final class InterfaceManager {
                 continue;
             }
             RspsXpDrops.drawn(child); // N207: is the 2011 XP total box on?
+            RspsOrbs.drawn(child); // RUNELITE-PLUGINS-12/33-34: OSRS special attack orb (with the run orb) + Alt outlines
 
             // Cinematic mode (RspsCinematic, the intro's guard scene): the game frame is not drawn.
             if (RspsCinematic.hide(child)) {
@@ -2842,6 +2843,8 @@ public final class InterfaceManager {
                 component.x = x;
             }
         }
+
+        RspsOrbs.reposition(component); // RUNELITE-PLUGINS-12/33-34: summoning orb on the right, Alt-dragged orbs
 
         if (testOpacity && (serverActiveProperties(component).events != 0 || component.type == Component.TYPE_LAYER)) {
             if (component.x < 0) {

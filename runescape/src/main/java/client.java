@@ -1078,6 +1078,7 @@ public final class client extends GameShell {
         }
 
         RspsOverlayLayout.tick();
+        RspsOrbs.tick(); // RUNELITE-PLUGINS-12/33-34: orb spots (summoning right, Alt-drag) + the special attack orb
         RspsIconDrag.tick();
         RspsDeferredOnLoad.tick();
         RspsUi.tick();

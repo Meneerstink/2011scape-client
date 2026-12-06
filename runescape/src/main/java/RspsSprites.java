@@ -57,6 +57,8 @@ final class RspsSprites {
         "btn-on-0", "btn-on-1", "btn-on-2", "btn-on-3", "btn-on-4", "btn-on-5", "btn-on-6", "btn-on-7", "btn-on-8",
         "border-0", "border-1", "border-2", "border-3", "border-4", "border-5", "border-6", "border-7", "border-8", "border-9", "border-10",
         "tradebacking-dark", "radio-tick", "radio-cross", "radio-neutral", "ruinous-tab",
+        // RUNELITE-PLUGINS-12/33: the OSRS special attack orb (orb_frame 1071/1072, orb_filler 1059/1607/1608, orb_icon 1610).
+        "orb-frame", "orb-frame-hover", "orb-empty", "orb-spec", "orb-spec-on", "orb-spec-icon",
     };
     static final int OSRS_BASE = -1100;
 
