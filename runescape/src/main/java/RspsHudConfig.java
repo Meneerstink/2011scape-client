@@ -789,6 +789,8 @@ final class RspsHudConfig {
         bool(e, "swapEssenceMineTeleport", "Essence mine teleport", "Swaps Talk-to with Teleport for NPCs which teleport you to the essence mine.", false, "NPC swaps");
         bool(e, "swapTan", "Tan", "Swap Tan 1 with Tan All.", false, "UI swaps");
         bool(e, "swapDepositItems", "Deposit items", "Swap Talk-to with Deposit-items.", false, "NPC swaps");
+        // RUNELITE-PLUGINS-12/48: MenuEntrySwapperConfig removeDeadNpcMenus (NPC swaps section, off).
+        bool(e, "removeDeadNpcMenus", "Remove dead NPC menus", "Remove menu options such as Attack and Talk-to from dead NPCs.", false, "NPC swaps");
         choice(e, "swapStairsLeftClick", "Stairs left-click", "Swap this option when left-clicking stairs. Also works on ladders.", "CLIMB", RspsMenuEntrySwapper.STAIRS, RspsMenuEntrySwapper.STAIRS, "Object swaps");
         choice(e, "swapStairsShiftClick", "Stairs shift-click", "Swap this option when shift-clicking stairs. Also works on ladders.", "CLIMB", RspsMenuEntrySwapper.STAIRS, RspsMenuEntrySwapper.STAIRS, "Object swaps");
 
@@ -885,6 +887,7 @@ final class RspsHudConfig {
         bool(ni, "ignoreDeadNpcs", "Ignore dead NPCs", "Prevents highlighting NPCs after they are dead.", true, null);
         colour(ni, "deadNpcMenuColor", "Dead NPC menu color", "Color of the NPC menus for dead NPCs.", "00000000", null);
         bool(ni, "ignorePets", "Ignore pets", "Excludes pets from being highlighted.", true, null);
+        bool(ni, "showRespawnTimer", "Show respawn timer", "Show respawn timer of tagged NPCs.", false, null);
 
         // RUNELITE-PLUGINS-12/29: RuneLite NpcAggroAreaConfig (Aggressive 0x64FFFF00 @Alpha, Unaggressive 0xFFFF00; Notification OFF
         // = a plain on/off here). "Show on slayer task" comes with the Slayer plugin.

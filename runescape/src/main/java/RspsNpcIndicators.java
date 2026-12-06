@@ -276,6 +276,141 @@ public final class RspsNpcIndicators {
         }
     }
 
+    // ---- respawn timer (RUNELITE-PLUGINS-12/56, NpcIndicatorsPlugin memorizeNpc / validateSpawnedNpcs, NpcRespawnOverlay) ----
+
+    /** MAX_RESPAWN_TIME_TICKS / MAX_ACTOR_VIEW_RANGE. */
+    static final int MAX_RESPAWN_TICKS = 500;
+    static final int VIEW_RANGE = 15;
+
+    /** MemorizedNpc: per npc index, its last world tile, size, the tick it died on (-1 = alive) and its learned respawn time. */
+    static final class Memorized {
+        int worldX, worldZ, level, size;
+        int diedOnTick = -1;
+        int respawnTime = -1;
+        long diedAtMillis;
+    }
+
+    static final java.util.Map<Integer, Memorized> memorized = new java.util.HashMap<Integer, Memorized>();
+    /** deadNpcsToDisplay: indexes whose respawn time is known and that are now dead. */
+    static final java.util.Map<Integer, Memorized> dead = new java.util.HashMap<Integer, Memorized>();
+
+    /** The server tick count (NPCList.clock counts the npc update packets, one per tick). */
+    static int tick() {
+        return NPCList.clock;
+    }
+
+    private static boolean inView(int worldX, int worldZ) {
+        PlayerEntity self = PlayerEntity.self;
+        if (self == null) {
+            return false;
+        }
+        int sx = self.pathX[0] + WorldMap.areaBaseX;
+        int sz = self.pathZ[0] + WorldMap.areaBaseZ;
+        return Math.max(Math.abs(sx - worldX), Math.abs(sz - worldZ)) < VIEW_RANGE;
+    }
+
+    /** onNpcSpawned + validateSpawnedNpcs: a highlighted npc (re)appears; learn the respawn time if it died in view. */
+    static void npcSpawned(NPCEntity npc) {
+        if (npc == null || npc.type == null || !highlighted(npc)) {
+            return;
+        }
+        Memorized mn = memorized.get(npc.slot);
+        if (mn == null) {
+            mn = new Memorized();
+            memorized.put(npc.slot, mn);
+        }
+        int wx = npc.pathX[0] + WorldMap.areaBaseX;
+        int wz = npc.pathZ[0] + WorldMap.areaBaseZ;
+        if (mn.diedOnTick != -1 && inView(wx, wz)) {
+            int respawn = tick() - mn.diedOnTick;
+            if ((mn.respawnTime == -1 || respawn < mn.respawnTime) && respawn > 0 && respawn <= MAX_RESPAWN_TICKS) {
+                mn.respawnTime = respawn;
+            }
+        }
+        mn.diedOnTick = -1;
+        mn.worldX = wx;
+        mn.worldZ = wz;
+        mn.level = npc.level;
+        mn.size = Math.max(1, npc.type.size);
+        dead.remove(npc.slot);
+    }
+
+    /** onNpcDespawned: a highlighted npc that disappears in view (died) starts its countdown when its respawn time is known. */
+    static void npcDespawned(NPCEntity npc) {
+        if (npc == null || npc.type == null) {
+            return;
+        }
+        // RuneLite onNpcDespawned looks at memorizedNpcs, not at the highlight: a dying npc is no longer 'highlighted' while
+        // 'Ignore dead NPCs' is on (the default), so check the tag / name list itself.
+        String name = name(npc);
+        if (!RspsHudConfig.enabled(PLUGIN) || !(tagged.contains(npc.slot) || memorized.containsKey(npc.slot) || (name != null && nameMatches(name)))) {
+            return;
+        }
+        int wx = npc.pathX[0] + WorldMap.areaBaseX;
+        int wz = npc.pathZ[0] + WorldMap.areaBaseZ;
+        if (!inView(wx, wz)) {
+            return;
+        }
+        // RuneLite memorizes an npc as soon as it is tagged / its name is listed (onMenuOptionClicked, rebuild); here at the
+        // latest when it dies, so the first kill after tagging already teaches the respawn time.
+        Memorized mn = memorized.get(npc.slot);
+        if (mn == null) {
+            mn = new Memorized();
+            mn.worldX = wx; // until it respawns somewhere: then the respawn tile (getPossibleRespawnLocations)
+            mn.worldZ = wz;
+            mn.level = npc.level;
+            mn.size = Math.max(1, npc.type.size);
+            memorized.put(npc.slot, mn);
+        }
+        mn.diedOnTick = tick();
+        mn.diedAtMillis = System.currentTimeMillis();
+        if (mn.respawnTime != -1) {
+            dead.put(npc.slot, mn);
+        }
+    }
+
+    /** NpcRespawnOverlay: the respawn tile and the seconds left ("#0.0"), white. */
+    static void renderRespawns(int screenX, int screenY) {
+        if (dead.isEmpty() || !RspsHudConfig.bool(PLUGIN + ".showRespawnTimer")) {
+            return;
+        }
+        PlayerEntity self = PlayerEntity.self;
+        int fill = RspsHudConfig.colour(PLUGIN + ".fillColor");
+        int outline = RspsHudConfig.colour(PLUGIN + ".npcColor");
+        double width = RspsHudConfig.decimal(PLUGIN + ".borderWidth", 2.0);
+        long now = System.currentTimeMillis();
+        for (java.util.Iterator<Memorized> it = dead.values().iterator(); it.hasNext(); ) {
+            Memorized mn = it.next();
+            // removeOldHighlightedRespawns
+            if (mn.diedOnTick + mn.respawnTime <= tick() + 1 && now - mn.diedAtMillis > mn.respawnTime * 600L) {
+                it.remove();
+                continue;
+            }
+            if (self == null || mn.level != self.level) {
+                continue;
+            }
+            int lx = mn.worldX - WorldMap.areaBaseX;
+            int lz = mn.worldZ - WorldMap.areaBaseZ;
+            if (lx < 0 || lz < 0 || lx >= Static720.mapWidth || lz >= Static501.mapLength) {
+                continue;
+            }
+            RspsSceneDraw.renderPolygon(RspsSceneDraw.tilePoly(mn.level, lx, lz, mn.size, screenX, screenY), outline, fill, width);
+            double left = Math.max(0.0, mn.respawnTime * 0.6 - (now - mn.diedAtMillis) / 1000.0);
+            String text = respawnText(left);
+            int[] p = RspsSceneDraw.project(mn.level, lx * 512 + mn.size * 256, lz * 512 + mn.size * 256, screenX, screenY);
+            if (p != null) {
+                FontMetrics metrics = RspsHud.metrics();
+                RspsHud.text(RspsHud.font(), text, p[0] - RspsHud.width(metrics, text) / 2, p[1] + 5, 0xFFFFFFFF, true);
+            }
+        }
+    }
+
+    /** TIME_LEFT_FORMATTER "#0.0" (Locale-independent: always a dot). */
+    static String respawnText(double seconds) {
+        long tenths = Math.round(seconds * 10);
+        return (tenths / 10) + "." + (tenths % 10);
+    }
+
     /** Called when an npc index is freed (RuneLite onNpcDespawned keeps tags only while the npc exists). */
     static void forget(int index) {
         tagged.remove(index);
@@ -346,6 +481,7 @@ public final class RspsNpcIndicators {
                 drawName(npc, outline, screenX, screenY);
             }
         }
+        renderRespawns(screenX, screenY);
     }
 
     /** A size x size square whose south-west corner is the fine point (fineX, fineZ), projected; null when a corner is off screen. */
@@ -579,6 +715,8 @@ public final class RspsNpcIndicators {
 
     /** Tests. */
     static void clearForTest() {
+        memorized.clear();
+        dead.clear();
         tagged.clear();
         names.clear();
         RspsHudConfig.clearTextsForTest();

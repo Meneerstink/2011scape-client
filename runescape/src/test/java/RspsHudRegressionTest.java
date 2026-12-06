@@ -51,6 +51,7 @@ public final class RspsHudRegressionTest {
         sections.put("itemChargeInfoboxes", RspsHudRegressionTest::itemChargeInfoboxes);
         sections.put("slayerTaskIcon", RspsHudRegressionTest::slayerTaskIcon);
         sections.put("npcTagColourStyle", RspsHudRegressionTest::npcTagColourStyle);
+        sections.put("npcRespawnTimer", RspsHudRegressionTest::npcRespawnTimer);
         java.util.List<String> only = java.util.Arrays.asList(args);
         for (String name : only) {
             if (!sections.containsKey(name)) {
@@ -939,6 +940,26 @@ public final class RspsHudRegressionTest {
         check(RspsNpcIndicators.storedColour(1610) == 0, "Reset = back to the global colour");
         check(RspsNpcIndicators.STYLES.length == RspsNpcIndicators.STYLE_NAMES.length, "a name per style");
         RspsNpcIndicators.clearForTest();
+    }
+
+    /** RUNELITE-PLUGINS-12/56: NpcIndicatorsConfig 'Show respawn timer' (off by default) and the "#0.0" countdown text. */
+    private static void npcRespawnTimer() {
+        check(!RspsHudConfig.bool(RspsNpcIndicators.PLUGIN + ".showRespawnTimer"), "Show respawn timer is off by default (RuneLite)");
+        check(RspsNpcIndicators.respawnText(12.34).equals("12.3") && RspsNpcIndicators.respawnText(0).equals("0.0")
+            && RspsNpcIndicators.respawnText(9.96).equals("10.0"), "countdown as #0.0");
+        check(RspsNpcIndicators.MAX_RESPAWN_TICKS == 500 && RspsNpcIndicators.VIEW_RANGE == 15, "RuneLite limits");
+        RspsNpcIndicators.npcSpawned(null);
+        RspsNpcIndicators.npcDespawned(null);
+        check(RspsNpcIndicators.dead.isEmpty(), "no npc = nothing remembered");
+        // RUNELITE-PLUGINS-12/48: Menu Entry Swapper 'Remove dead NPC menus' off by default, on only with the plugin on.
+        check(!RspsMenuEntrySwapper.removeDeadNpcMenus(), "Remove dead NPC menus is off by default");
+        RspsHud.handle("cfg|menuentryswapper.enabled=true;menuentryswapper.removeDeadNpcMenus=true");
+        check(RspsMenuEntrySwapper.removeDeadNpcMenus(), "on with the plugin and the setting on");
+        check(RspsMenuEntrySwapper.isDying(true, "Cow"), "health bar at 0 = dying (its menu is removed)");
+        check(!RspsMenuEntrySwapper.isDying(false, "Cow"), "health left = not dying");
+        check(!RspsMenuEntrySwapper.isDying(true, "Gargoyle") && !RspsMenuEntrySwapper.isDying(true, "Desert Lizard")
+            && !RspsMenuEntrySwapper.isDying(true, "Rockslug"), "0 hp but waiting for a finishing item keeps its menu (NpcUtil.isDying)");
+        RspsHudConfig.resetToDefaults();
     }
 
     /** RUNELITE-PLUGINS-12/36: the Task enum image per task (case-insensitive), the gem for a task without one. */

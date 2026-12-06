@@ -29,6 +29,29 @@ public final class RspsMenuEntrySwapper {
 
     static final String PLUGIN = "menuentryswapper";
 
+    /** RUNELITE-PLUGINS-12/48: 'Remove dead NPC menus' (plugin on + setting on). */
+    static boolean removeDeadNpcMenus() {
+        return RspsHudConfig.enabled(PLUGIN) && RspsHudConfig.bool(PLUGIN + ".removeDeadNpcMenus");
+    }
+
+    /**
+     * RuneLite NpcUtil.isDying: health bar at 0, except the npcs that wait at 0 hp for a finishing item (gargoyles: rock
+     * hammer, zygomites: fungicide, rockslugs: salt, desert lizards: ice cooler) - their options must stay.
+     */
+    static boolean isDying(NPCEntity npc) {
+        return isDying(RspsNpcIndicators.isDead(npc), RspsNpcIndicators.name(npc));
+    }
+
+    static boolean isDying(boolean healthBarEmpty, String name) {
+        if (!healthBarEmpty) {
+            return false;
+        }
+        if (name == null) {
+            return true;
+        }
+        return RspsSlayer.weaknessItem(name) == -1 && !name.toLowerCase().contains("lizard");
+    }
+
     private static final int KEY_SHIFT = 81;
 
     /** {option, target (null = any), swapped option, condition, S = strict / C = contains}. Condition: config key, key=VALUE, '+' = only with Shift. */

@@ -856,6 +856,11 @@ public final class MiniMenu {
         // RUNELITE-PLUGINS-12/28: NPC Indicators "Highlight menu style" / dead npc menu colour on the npc's own options.
         String npcTarget = RspsNpcIndicators.menuTarget(npc, plainNpcName, npcName.substring(plainNpcName.length()), "<col=ffff00>" + npcName);
 
+        // RUNELITE-PLUGINS-12/48: Menu Entry Swapper 'Remove dead NPC menus' (removeDeadNpcs: no entry of a dying npc).
+        if (RspsMenuEntrySwapper.removeDeadNpcMenus() && RspsMenuEntrySwapper.isDying(npc)) {
+            return;
+        }
+
         if (InterfaceManager.targetMode && !differentLevel) {
             @Pc(113) ParamType param = InterfaceManager.targetParam != -1 ? ParamTypeList.instance.list(InterfaceManager.targetParam) : null;
 

@@ -85,6 +85,7 @@ public final class NPCList {
                 if (npc.type.hasSounds()) {
                     SoundManager.removeSounds(npc);
                 }
+                RspsNpcIndicators.npcDespawned(npc); // RUNELITE-PLUGINS-12/56: respawn timer
                 npc.setupNewNPCType(null);
                 node.unlink();
                 removed = true;
@@ -250,6 +251,9 @@ public final class NPCList {
             }
 
             npc.clearPath(clearPath == 1, deltaX + PlayerEntity.self.pathZ[0], deltaZ + PlayerEntity.self.pathX[0], level, npc.getSize());
+            if (turn) {
+                RspsNpcIndicators.npcSpawned(npc); // RUNELITE-PLUGINS-12/56: respawn timer
+            }
 
             if (npc.type.hasSounds()) {
                 SoundManager.addSounds(npc.level, npc.pathX[0], npc.pathZ[0], null, npc, null, 0);
