@@ -711,10 +711,18 @@ public final class InterfaceManager {
                     local317++;
                 }
 
-                childY1 = y1 >= offsetY ? y1 : offsetY;
-                childX1 = offsetX > x1 ? offsetX : x1;
-                childX2 = x2 <= local317 ? x2 : local317;
-                childY2 = local323 < y2 ? local323 : y2;
+                // RUNELITE-PLUGINS-12/39: an orb dragged out of the minimap corner is clipped to the canvas, not to the corner.
+                int px1 = x1, py1 = y1, px2 = x2, py2 = y2;
+                if (RspsOrbs.free(child)) {
+                    px1 = 0;
+                    py1 = 0;
+                    px2 = GameShell.canvasWid;
+                    py2 = GameShell.canvasHei;
+                }
+                childY1 = py1 >= offsetY ? py1 : offsetY;
+                childX1 = offsetX > px1 ? offsetX : px1;
+                childX2 = px2 <= local317 ? px2 : local317;
+                childY2 = local323 < py2 ? local323 : py2;
             }
 
             if (childX2 > childX1 && childY2 > childY1) {
@@ -1625,10 +1633,12 @@ public final class InterfaceManager {
                     endY++;
                 }
 
-                x1 = startX > parentX1 ? startX : parentX1;
-                y1 = startY > parentY1 ? startY : parentY1;
-                x2 = endX < parentX2 ? endX : parentX2;
-                y2 = endY < parentY2 ? endY : parentY2;
+                // RUNELITE-PLUGINS-12/39: an orb dragged out of the minimap corner takes clicks where it is drawn.
+                boolean freeOrb = RspsOrbs.free(component);
+                x1 = startX > parentX1 || freeOrb ? startX : parentX1;
+                y1 = startY > parentY1 || freeOrb ? startY : parentY1;
+                x2 = endX < parentX2 || freeOrb ? endX : parentX2;
+                y2 = endY < parentY2 || freeOrb ? endY : parentY2;
             }
 
             if ((component.type == Component.TYPE_LAYER) || component.hasHook || (serverActiveProperties(component).events != 0) || (component == dragLayer) || (component.clientcode == ComponentClientCode.MINIMAP) || (component.clientcode == ComponentClientCode.WORLD_MAP_OPTIONS) || (component.clientcode == ComponentClientCode.SCENE) || (component.clientcode == ComponentClientCode.LOGIN_SCENE)) {

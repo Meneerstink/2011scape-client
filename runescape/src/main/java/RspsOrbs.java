@@ -82,6 +82,8 @@ final class RspsOrbs {
     private static final int[][] base = new int[10][];
     private static final int[][] applied = new int[10][2];
     private static final String[] traced = new String[10];
+    /** Per slot: where the orb was placed this frame (x, y, w, h) and its minimap corner (x, y, w, h) - RUNELITE-PLUGINS-12/39. */
+    private static final int[][] placed = new int[10][];
     private static final java.util.Set<String> partsTraced = new java.util.HashSet<String>();
     /** Where the spec orb is drawn (screen) and whether it was placed this frame. */
     private static int specX = -1;
@@ -126,6 +128,20 @@ final class RspsOrbs {
         }
         int[] spot = (index < NAMES.length ? FIXED_SPOTS : RESIZABLE_SPOTS)[n];
         return new int[]{parentX + spot[0], parentY + spot[1]};
+    }
+
+    /**
+     * RUNELITE-PLUGINS-12/39: true for an orb slot of the active gameframe - InterfaceManager clips it (drawing and clicks) to the
+     * canvas instead of the minimap corner, so an orb Alt-dragged anywhere on the screen stays visible and clickable.
+     */
+    static boolean free(Component c) {
+        int i = index(c.slot);
+        return i >= 0 && (i < NAMES.length) == (InterfaceManager.topLevelInterface == FIXED);
+    }
+
+    /** True when slot [i] was placed (partly) outside its minimap corner. */
+    static boolean outsideCorner(int[] p) {
+        return p != null && (p[0] < p[4] || p[1] < p[5] || p[0] + p[2] > p[4] + p[6] || p[1] + p[3] > p[5] + p[7]);
     }
 
     /** InterfaceManager.reposition: remember the game's own spot and apply the orb's shift. */
@@ -239,7 +255,9 @@ final class RspsOrbs {
                 specDefault = new int[]{r.x + spec[0], r.y + spec[1], r.x, r.y, r.width, r.height};
             }
             int[] spot = defaultSpot(i, gameX, gameY, r.x, r.y);
-            int[] at = RspsOverlayLayout.place(id(i), spot[0], spot[1], w, h, r.x, r.y, r.width, r.height);
+            // RUNELITE-PLUGINS-12/39 (eigenaar 06-12 'net zoals de hud'): the whole canvas, not only the minimap corner.
+            int[] at = RspsOverlayLayout.place(id(i), spot[0], spot[1], w, h, 0, 0, canvasW, canvasH);
+            placed[i] = new int[]{at[0], at[1], w, h, r.x, r.y, r.width, r.height};
             int dx = at[0] - gameX;
             int dy = at[1] - gameY;
             if (dx != applied[i][0] || dy != applied[i][1]) {
@@ -252,7 +270,7 @@ final class RspsOrbs {
             }
         }
         if (specDefault != null) {
-            int[] at = RspsOverlayLayout.place("orb.spec" + (from == 0 ? ".fixed" : ".resizable"), specDefault[0], specDefault[1], SPEC_WIDTH, SPEC_HEIGHT, specDefault[2], specDefault[3], specDefault[4], specDefault[5]);
+            int[] at = RspsOverlayLayout.place("orb.spec" + (from == 0 ? ".fixed" : ".resizable"), specDefault[0], specDefault[1], SPEC_WIDTH, SPEC_HEIGHT, 0, 0, canvasW, canvasH);
             if (at[0] != specX || at[1] != specY) {
                 if (specX >= 0) {
                     InterfaceManager.redrawWithin(specX, specY, SPEC_WIDTH, SPEC_HEIGHT);
@@ -306,6 +324,11 @@ final class RspsOrbs {
         int i = index(child.slot);
         if (i >= 0) {
             RspsOverlayLayout.decorate(id(i));
+            int[] p = placed[i];
+            // Software renderer: only dirty rectangles reach the screen - an orb outside the corner flips its own spot.
+            if (outsideCorner(p)) {
+                InterfaceManager.flipDirtyRectWithin(p[0], p[1], p[2], p[3]);
+            }
         }
         if (i < 0 || i % NAMES.length != RUN || !specShown() || Toolkit.active == null) {
             return;

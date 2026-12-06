@@ -80,6 +80,15 @@ public final class RuneLitePluginsRegressionTest {
         require(ko.koChances == 3 && "3 (43.8%)".equals(RspsPvpPerformance.ko(ko, false)) && "3".equals(RspsPvpPerformance.ko(ko, true)),
             "KO chances panel/overlay text: " + RspsPvpPerformance.ko(ko, false));
         require(me.koChances == 0 && me.koChance == 0.0, "a fight without KO fields reads 0 KO chances");
+        // RUNELITE-PLUGINS-12/39: orbs are placed on the whole canvas; one outside its minimap corner flips its own spot.
+        require(!RspsOrbs.outsideCorner(new int[]{520, 30, 57, 34, 516, 0, 249, 168}), "an orb inside the corner");
+        require(RspsOrbs.outsideCorner(new int[]{100, 200, 57, 34, 516, 0, 249, 168}), "an orb dragged into the game view");
+        require(!RspsOrbs.outsideCorner(null), "an orb not placed yet");
+        String orbs = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/RspsOrbs.java")), "UTF-8");
+        require(!orbs.contains("spot[1], w, h, r.x, r.y") && orbs.contains("spot[1], w, h, 0, 0, canvasW, canvasH") && orbs.contains("SPEC_HEIGHT, 0, 0, canvasW, canvasH"),
+            "orb and spec orb placed on the canvas, not clamped to the minimap corner");
+        String im = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/InterfaceManager.java")), "UTF-8");
+        require(im.contains("RspsOrbs.free(child)") && im.contains("RspsOrbs.free(component)"), "free orbs: canvas clip for drawing and clicks");
         require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
             "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");
 
