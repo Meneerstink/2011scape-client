@@ -172,8 +172,34 @@ public final class RuneLitePluginsRegressionTest {
         require("Drop".equals(RspsMenuEntrySwapper.customOp(4151, false)), "stored Drop");
         List<MiniMenuEntryInner> after = invMenu.get();
         require(RspsMenuEntrySwapper.customize(after, false) && "Drop".equals(top(after).op) && top(after).action == 20, "Drop is now the left-click, as a normal op (" + top(after).op + ")");
-        RspsMenuEntrySwapper.handle(RspsMenuEntrySwapper.ACTION_RESET_LEFT, 4151L * 32L);
+        RspsMenuEntrySwapper.handle(RspsMenuEntrySwapper.ACTION_RESET_LEFT, 0L);
         List<MiniMenuEntryInner> reset = invMenu.get();
+        // objects: same rows, stored as object_<loc id> (v1 >>> 32)
+        RspsHudConfig.put("menuentryswapper.objectLeftClickCustomization", "true");
+        java.util.function.Supplier<List<MiniMenuEntryInner>> locMenu = () -> {
+            List<MiniMenuEntryInner> m = new java.util.ArrayList<MiniMenuEntryInner>();
+            long v1 = (26814L << 32) | 0x40000000L;
+            m.add(new MiniMenuEntryInner("Cancel", "", -1, 1012, -1, 0L, 0, 0, true, false, 0L, true));
+            m.add(new MiniMenuEntryInner("Examine", "Bank booth", -1, 1002, -1, v1, 10, 20, true, false, 0L, false));
+            m.add(new MiniMenuEntryInner("Collect", "Bank booth", -1, com.jagex.core.constants.MiniMenuAction.OPLOC3, -1, v1, 10, 20, true, false, 0L, false));
+            m.add(new MiniMenuEntryInner("Bank", "Bank booth", -1, com.jagex.core.constants.MiniMenuAction.OPLOC2, -1, v1, 10, 20, true, false, 0L, false));
+            return m;
+        };
+        List<MiniMenuEntryInner> locOffer = locMenu.get();
+        int locBefore = MiniMenu.innerEntryCount;
+        require(RspsMenuEntrySwapper.customize(locOffer, true), "object: Shift rows");
+        MiniMenu.innerEntryCount = locBefore;
+        MiniMenuEntryInner collect = null;
+        for (MiniMenuEntryInner e : locOffer) {
+            if ("Left-click Collect".equals(e.op)) {
+                collect = e;
+            }
+        }
+        require(collect != null && RspsMenuEntrySwapper.handle(collect.action, collect.v1), "object: 'Left-click Collect' row");
+        require("Collect".equals(RspsMenuEntrySwapper.customOp("object_26814", false)), "stored object_26814 = Collect");
+        List<MiniMenuEntryInner> locAfter = locMenu.get();
+        require(RspsMenuEntrySwapper.customize(locAfter, false) && "Collect".equals(top(locAfter).op), "object: Collect is the left-click");
+
         require(!RspsMenuEntrySwapper.customize(reset, false) && "Wield".equals(top(reset).op), "Reset: Wield again");
 
         // RUNELITE-PLUGINS-12/14 bank shift-click: Withdraw-All of the same bank slot becomes the left-click with Shift (default Off).

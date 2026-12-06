@@ -1,3 +1,4 @@
+import com.jagex.game.runetek6.config.npctype.NPCType;
 import com.jagex.core.constants.MiniMenuAction;
 import java.io.File;
 import java.io.FileInputStream;
@@ -321,32 +322,88 @@ public final class RspsMenuEntrySwapper {
         return false;
     }
 
-    static String customOp(int item, boolean shift) {
+    /**
+     * The stored-choice key of what [e] targets, as RuneLite's config keys: item_<id> (backpack item), npc_<id> (npcLeftClick-
+     * Customization), object_<id> (objectLeftClickCustomization) - null when it is none of these or that switch is off.
+     */
+    static String targetKey(MiniMenuEntryInner e, boolean shift) {
+        if (inventoryItem(e)) {
+            boolean on = RspsHudConfig.bool(PLUGIN + (shift ? ".shiftClickCustomization" : ".leftClickCustomization"));
+            return on ? "item_" + e.objId : null;
+        }
+        int action = e.action >= 2000 ? e.action - 2000 : e.action;
+        if (indexOf(NPC_OPS, action) >= 0 && RspsHudConfig.bool(PLUGIN + ".npcLeftClickCustomization")) {
+            int id = npcType((int) e.v1);
+            return id < 0 ? null : "npc_" + id;
+        }
+        if (indexOf(LOC_OPS, action) >= 0 && RspsHudConfig.bool(PLUGIN + ".objectLeftClickCustomization")) {
+            return "object_" + (int) ((e.v1 >>> 32) & 0x7FFFFFFFL);
+        }
+        return null;
+    }
+
+    private static int indexOf(int[] values, int value) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == value) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** The (multi-npc resolved) type id of the local npc at [index], -1 when it is gone. */
+    private static int npcType(int index) {
+        try {
+            NPCEntityNode node = (NPCEntityNode) NPCList.local.get(index);
+            NPCType type = node == null ? null : RspsNpcIndicators.type(node.npc);
+            return type == null ? -1 : type.id;
+        } catch (RuntimeException | LinkageError notLoaded) { // unit test: no npc list
+            return -1;
+        }
+    }
+
+    /** Same target as [top]: the same item slot, npc or loc (their ops differ only in op and action). */
+    private static boolean sameTarget(MiniMenuEntryInner e, MiniMenuEntryInner top) {
+        if (inventoryItem(top)) {
+            return e.objId == top.objId && e.v2 == top.v2 && e.v3 == top.v3;
+        }
+        // only the npc's / loc's own ops (OPNPC1-5 / OPLOC1-5, also deprioritised) - not client rows like NPC Indicators' Tag
+        int action = e.action >= 2000 ? e.action - 2000 : e.action;
+        int[] ops = indexOf(NPC_OPS, top.action >= 2000 ? top.action - 2000 : top.action) >= 0 ? NPC_OPS : LOC_OPS;
+        return e.v1 == top.v1 && e.v2 == top.v2 && e.v3 == top.v3 && indexOf(ops, action) >= 0;
+    }
+
+    static String customOp(String key, boolean shift) {
         loadCustom();
-        return custom.getProperty("item_" + item + (shift ? "_shift" : ""));
+        return custom.getProperty(key + (shift ? "_shift" : ""));
+    }
+
+    static String customOp(int item, boolean shift) {
+        return customOp("item_" + item, shift);
     }
 
     static boolean customize(List<MiniMenuEntryInner> entries, boolean shift) {
         shiftChoiceOnTop = false;
-        boolean left = RspsHudConfig.bool(PLUGIN + ".leftClickCustomization");
-        boolean shiftCustom = RspsHudConfig.bool(PLUGIN + ".shiftClickCustomization");
-        if ((!left && !shiftCustom) || entries.size() < 2) {
+        if (entries.size() < 2) {
             return false;
         }
         MiniMenuEntryInner top = entries.get(entries.size() - 1);
-        if (!inventoryItem(top)) {
+        String key = targetKey(top, shift);
+        String leftKey = shift ? targetKey(top, false) : key;
+        if (key == null && leftKey == null) {
             return false;
         }
-        int item = top.objId;
         boolean moved = false;
-        String chosen = (shift ? shiftCustom : left) ? customOp(item, shift) : null;
+        String chosen = key == null ? null : customOp(key, shift);
         if (chosen != null) {
             for (int i = entries.size() - 2; i >= 0; i--) {
                 MiniMenuEntryInner e = entries.get(i);
-                if (e.objId == item && e.v2 == top.v2 && e.v3 == top.v3 && clean(e.op).equalsIgnoreCase(chosen)) {
+                if (sameTarget(e, top) && clean(e.op).equalsIgnoreCase(chosen)) {
                     entries.remove(i);
                     if (e.action == MiniMenuAction.IF_BUTTONX2) {
                         e.action = MiniMenuAction.IF_BUTTONX1; // as bankShift: a menu-only op can not be the left-click
+                    } else if (e.action >= 2000) {
+                        e.action -= 2000; // a deprioritised npc/loc op (MiniMenu.doAction strips the 2000 too)
                     }
                     entries.add(e);
                     moved = true;
@@ -356,30 +413,31 @@ public final class RspsMenuEntrySwapper {
             }
         }
         if (shift) {
-            // the rows to choose with, the item's own ops (not Examine / Cancel), above Cancel (index 0)
+            // the rows to choose with: the target's own ops (not Examine / Walk here / Cancel), above Cancel (index 0)
             offered.clear();
+            offeredKey = key != null ? key : leftKey;
             for (MiniMenuEntryInner e : entries) {
                 String op = e.op.replaceAll("<[^>]*>", "").trim(); // as shown (clean() lower-cases)
-                if (e.objId == item && e.v3 == top.v3 && e.v2 == top.v2 && !op.equalsIgnoreCase("Examine") && !offered.contains(op) && offered.size() < 32) {
+                if (sameTarget(e, top) && !op.equalsIgnoreCase("Examine") && !offered.contains(op) && offered.size() < 32) {
                     offered.add(op);
                 }
             }
             List<MiniMenuEntryInner> rows = new ArrayList<MiniMenuEntryInner>();
             String name = top.opBase;
-            if (shiftCustom) {
-                if (customOp(item, true) != null) {
-                    rows.add(row("Reset shift-click", name, ACTION_RESET_SHIFT, item, 0));
+            if (key != null) {
+                if (customOp(key, true) != null) {
+                    rows.add(row("Reset shift-click", name, ACTION_RESET_SHIFT, 0));
                 }
                 for (int i = offered.size() - 1; i >= 0; i--) {
-                    rows.add(row("Shift-click " + offered.get(i), name, ACTION_SWAP_SHIFT, item, i));
+                    rows.add(row("Shift-click " + offered.get(i), name, ACTION_SWAP_SHIFT, i));
                 }
             }
-            if (left) {
-                if (customOp(item, false) != null) {
-                    rows.add(row("Reset left-click", name, ACTION_RESET_LEFT, item, 0));
+            if (leftKey != null) {
+                if (customOp(leftKey, false) != null) {
+                    rows.add(row("Reset left-click", name, ACTION_RESET_LEFT, 0));
                 }
                 for (int i = offered.size() - 1; i >= 0; i--) {
-                    rows.add(row("Left-click " + offered.get(i), name, ACTION_SWAP_LEFT, item, i));
+                    rows.add(row("Left-click " + offered.get(i), name, ACTION_SWAP_LEFT, i));
                 }
             }
             int cancel = entries.isEmpty() || entries.get(0).action != 1012 ? 0 : 1;
@@ -390,8 +448,11 @@ public final class RspsMenuEntrySwapper {
         return moved;
     }
 
-    private static MiniMenuEntryInner row(String op, String target, int action, int item, int index) {
-        return new MiniMenuEntryInner(op, target, -1, action, -1, (long) item * 32L + index, 0, 0, false, false, 0L, true);
+    /** The stored-choice key of the menu that is open now (item_/npc_/object_<id>). */
+    private static String offeredKey;
+
+    private static MiniMenuEntryInner row(String op, String target, int action, int index) {
+        return new MiniMenuEntryInner(op, target, -1, action, -1, index, 0, 0, false, false, 0L, true);
     }
 
     /** MiniMenu.doAction: a click on one of the rows above. */
@@ -400,9 +461,11 @@ public final class RspsMenuEntrySwapper {
             return false;
         }
         loadCustom();
-        int item = (int) (v1 / 32L);
-        int index = (int) (v1 % 32L);
-        String key = "item_" + item + (action == ACTION_SWAP_SHIFT || action == ACTION_RESET_SHIFT ? "_shift" : "");
+        if (offeredKey == null) {
+            return true;
+        }
+        int index = (int) v1;
+        String key = offeredKey + (action == ACTION_SWAP_SHIFT || action == ACTION_RESET_SHIFT ? "_shift" : "");
         if (action == ACTION_RESET_LEFT || action == ACTION_RESET_SHIFT) {
             custom.remove(key);
         } else if (index < offered.size()) {
