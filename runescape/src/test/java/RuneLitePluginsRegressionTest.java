@@ -53,9 +53,12 @@ public final class RuneLitePluginsRegressionTest {
             "recoil notification off, forging on");
         RspsHud.lastNotification = null;
         RspsItemCharges.chatMessage(0, "Your bracelet of clay degrades into dust.");
-        require("Your bracelet of clay has crumbled to dust".equals(RspsHud.lastNotification), "clay break notifies");
+        require(RspsHud.lastNotification == null, "/53: not before the server's own line");
+        RspsItemCharges.flushNotify();
+        require("Your bracelet of clay has crumbled to dust".equals(RspsHud.lastNotification), "clay break notifies (next frame)");
         RspsHud.lastNotification = null;
         RspsItemCharges.chatMessage(2, "Your bracelet of clay degrades into dust.");
+        RspsItemCharges.flushNotify();
         require(RspsHud.lastNotification == null, "public chat never notifies");
         // RUNELITE-PLUGINS-12/24: ring of forging / binding necklace / bracelet of clay / explorer's ring - counts from the server.
         require(RspsItemCharges.serverType("Ring of forging") == RspsItemCharges.FORGING && RspsItemCharges.serverType("Binding necklace") == RspsItemCharges.BINDING

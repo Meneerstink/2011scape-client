@@ -90,7 +90,20 @@ public final class RspsItemCharges {
         }
         int t = breakType(message);
         if (t >= 0 && RspsHudConfig.bool(PLUGIN + "." + NOTIFY_KEYS[t])) {
-            RspsHud.notify(NOTIFY_TEXT[t]);
+            // RUNELITE-PLUGINS-12/53: this hook runs before the client adds the server's line; shown on the next frame, so the
+            // notification comes AFTER the message that caused it (RuneLite notifies after onChatMessage).
+            pendingNotify = NOTIFY_TEXT[t];
+        }
+    }
+
+    private static volatile String pendingNotify;
+
+    /** Every frame (RspsHud): the notification of the last break message, now that its chat line is there. */
+    static void flushNotify() {
+        String text = pendingNotify;
+        if (text != null) {
+            pendingNotify = null;
+            RspsHud.notify(text);
         }
     }
 

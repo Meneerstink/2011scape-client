@@ -330,6 +330,7 @@ final class RspsHud {
         RspsNpcAggroTimer.addInfoboxes(); // RUNELITE-PLUGINS-12/29: NPC Aggression Timer
         RspsSlayer.addInfoboxes(); // RUNELITE-PLUGINS-12/30: Slayer task infobox
         RspsItemCharges.addInfoboxes(); // RUNELITE-PLUGINS-12/49: Item Charges infoboxes
+        RspsItemCharges.flushNotify(); // RUNELITE-PLUGINS-12/53: break notification after its chat line
         if (RspsInfoBoxes.count() > 0) {
             // DMM-HUD-OSRS/04 (owner 2026-12-05 'exact osrs'): RuneLite InfoBoxOverlay = TOP_LEFT in the stack, also with the Deadman
             // HUD on screen (replaces N105 'beside the DMM-HUD').
