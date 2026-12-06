@@ -52,6 +52,48 @@ public final class RspsItemCharges {
         }
     }
 
+    /**
+     * RUNELITE-PLUGINS-12/45: ItemChargeConfig 'Notifications' - a notification when a charged jewellery item breaks, read from the
+     * game message as ItemChargePlugin.onChatMessage does. Only the items whose break message this server sends; the match ignores
+     * case and colour tags so both the OSRS wording and ours count. Index = NOTIFY_KEYS.
+     */
+    static final String[] NOTIFY_KEYS = {"recoilNotification", "bindingNotification", "ringOfForgingNotification", "braceletOfClayNotification"};
+    /** The notifier texts of ItemChargePlugin.onChatMessage, word for word. */
+    static final String[] NOTIFY_TEXT = {"Your Ring of Recoil has shattered", "Your Binding necklace has disintegrated.",
+        "Your ring of forging has melted.", "Your bracelet of clay has crumbled to dust"};
+
+    /** The NOTIFY_KEYS index of a break message, or -1. */
+    static int breakType(String message) {
+        if (message == null) {
+            return -1;
+        }
+        String m = message.replaceAll("<[^>]*>", "").trim().toLowerCase();
+        if (m.startsWith("your ring of recoil has shattered")) {
+            return 0;
+        }
+        if (m.startsWith("your binding necklace has disintegrated")) {
+            return 1;
+        }
+        if (m.startsWith("your ring of forging has") && (m.contains("melted") || m.contains("crumbled"))) {
+            return 2;
+        }
+        if (m.startsWith("your bracelet of clay") && (m.contains("crumble") || m.contains("dust"))) {
+            return 3;
+        }
+        return -1;
+    }
+
+    /** Game message hook (ServerConnectionReader, next to RspsToaExtended.chatMessage). */
+    static void chatMessage(int type, String message) {
+        if ((type != 0 && type != 109) || !RspsHudConfig.enabled(PLUGIN)) { // 109 = filtered game message
+            return;
+        }
+        int t = breakType(message);
+        if (t >= 0 && RspsHudConfig.bool(PLUGIN + "." + NOTIFY_KEYS[t])) {
+            RspsHud.notify(NOTIFY_TEXT[t]);
+        }
+    }
+
     static synchronized void resetServer() {
         java.util.Arrays.fill(server, -1);
     }

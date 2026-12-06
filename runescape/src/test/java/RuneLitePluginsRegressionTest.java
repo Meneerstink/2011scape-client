@@ -42,6 +42,21 @@ public final class RuneLitePluginsRegressionTest {
         require(RspsItemCharges.classify("Super restore (3)", false)[0] < 0, "not drinkable and unknown = no charges");
         require(RspsItemCharges.classify("Abyssal whip", false)[0] < 0, "no '(n)' = no charges");
         require(RspsItemCharges.classify("Waterskin(0)", false)[0] == RspsItemCharges.WATERSKIN, "waterskin(0) counts too");
+        // RUNELITE-PLUGINS-12/45: break notifications - OSRS wording and our server's both match, recoil off by default as RuneLite.
+        require(RspsItemCharges.breakType("Your binding necklace has disintegrated.") == 1, "our binding text");
+        require(RspsItemCharges.breakType("<col=7f007f>Your Ring of Forging has melted.</col>") == 2, "OSRS forging text");
+        require(RspsItemCharges.breakType("Your Ring of Forging has crumbled to dust.") == 2, "our forging text");
+        require(RspsItemCharges.breakType("Your bracelet of clay degrades into dust.") == 3, "our clay text");
+        require(RspsItemCharges.breakType("Your ring of recoil has shattered.") == 0, "recoil text");
+        require(RspsItemCharges.breakType("You have 5 charges remaining in your ring of forging.") < 0, "a charge check is no break");
+        require(!RspsHudConfig.bool("itemcharges.recoilNotification") && RspsHudConfig.bool("itemcharges.ringOfForgingNotification"),
+            "recoil notification off, forging on");
+        RspsHud.lastNotification = null;
+        RspsItemCharges.chatMessage(0, "Your bracelet of clay degrades into dust.");
+        require("Your bracelet of clay has crumbled to dust".equals(RspsHud.lastNotification), "clay break notifies");
+        RspsHud.lastNotification = null;
+        RspsItemCharges.chatMessage(2, "Your bracelet of clay degrades into dust.");
+        require(RspsHud.lastNotification == null, "public chat never notifies");
         // RUNELITE-PLUGINS-12/24: ring of forging / binding necklace / bracelet of clay / explorer's ring - counts from the server.
         require(RspsItemCharges.serverType("Ring of forging") == RspsItemCharges.FORGING && RspsItemCharges.serverType("Binding necklace") == RspsItemCharges.BINDING
             && RspsItemCharges.serverType("Bracelet of clay") == RspsItemCharges.CLAY && RspsItemCharges.serverType("Explorer's ring 3") == RspsItemCharges.EXPLORER

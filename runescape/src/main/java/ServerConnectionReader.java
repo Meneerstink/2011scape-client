@@ -1195,6 +1195,7 @@ public final class ServerConnectionReader {
                 debugconsole.set(message);
             } else if (nameUnfiltered.equals("") || !IgnoreList.contains(nameUnfiltered)) {
                 RspsToaExtended.chatMessage(type, message); // N610: RuneLite ChatMessage (GAMEMESSAGE)
+                RspsItemCharges.chatMessage(type, message); // RUNELITE-PLUGINS-12/45: break notifications
                 ChatHistory.add(type, flags, name, nameUnfiltered, name, message);
             } else {
                 context.currentProt = null;
