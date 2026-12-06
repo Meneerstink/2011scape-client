@@ -141,8 +141,8 @@ final class RspsHudConfig {
 
     /** Plugin id, name and description (RuneLite's plugin list). */
     static final String[][] PLUGINS = {
-        // PK Bots staff UI: visibility comes only from the server's botsstaff message.
-        {"botpanel", "PK Bots (staff)", "Staff only: spawn and steer the server's PK bots"},
+        // PK-BOTS-UIT-PANEEL (eigenaar 06-12): the PK Bots (staff) page is no longer in the 78 Plugins list; staff steer bots with
+        // the server's admin bot commands (bot_play_commands.plugin.kts).
         {"boosts", "Boosts Information", "Show combat and/or skill boost information"},
         {"opponent", "Opponent Information", "Show name and hitpoints information about the NPC you are fighting"},
         {"grounditems", "Ground Items", "Highlight ground items and/or show price information"},
