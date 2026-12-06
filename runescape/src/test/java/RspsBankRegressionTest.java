@@ -72,6 +72,10 @@ public final class RspsBankRegressionTest {
                 case INV_GETNUM: is.pop(); is.pop(); is.push(bankCount); break;
                 case INV_SIZE: is.pop(); is.push(28); break;
                 case OC_NAME: is.pop(); ss.push("Abyssal whip"); break;
+                // 06-12 (nachtsuite rood 'opcode 4202 is not modelled (script 1540)'): the bank side inventory now reads the item's
+                // own inventory options (SPELER-20261205-2, Wield/Eat from the bank): oc_iop(obj, option) -> the option text.
+                case COMPARE: { String b = ss.pop(); String a = ss.pop(); is.push(Integer.signum(a.compareTo(b))); break; }
+                case OC_IOP: { int option = is.pop(); is.pop(); ss.push(option == 2 ? "Wield" : ""); break; }
                 case TOSTRING: ss.push(Integer.toString(is.pop())); break;
                 case STRING_LENGTH: is.push(ss.pop().length()); break;
                 case JOIN_STRING: {
@@ -189,12 +193,13 @@ public final class RspsBankRegressionTest {
         Run r = run(RspsBank.sideInventory(RspsBank.MODE_FIVE), new int[] {763 << 16}, new String[0], 1, 0);
         equal(28, r.created, "28 slots");
         equal(28, r.gosubStrings.size(), "154 per slot");
-        equal(Arrays.asList("Deposit-5", "Deposit-1", "", "Deposit-10", "Deposit-X", "Deposit-All", "", "", ""), Arrays.asList(r.gosubStrings.get(0)), "default 5");
+        // SPELER-20261205-2 (equip/eat from the bank, OSRS script 154): the item's own Wield/Wear/Eat option follows the deposit options.
+        equal(Arrays.asList("Deposit-5", "Deposit-1", "", "Deposit-10", "Deposit-X", "Deposit-All", "", "Wield", ""), Arrays.asList(r.gosubStrings.get(0)), "default 5");
         equal(Arrays.toString(new int[] {93, 27, 763 << 16, 27, 1, -1}), Arrays.toString(r.gosubInts.get(27)), "154 ints of the last slot");
         Run x = run(RspsBank.sideInventory(RspsBank.MODE_X), new int[] {763 << 16}, new String[0], 1, 12);
         equal("Deposit-12", x.gosubStrings.get(0)[0], "default X");
         Run all = run(RspsBank.sideInventory(RspsBank.MODE_ALL), new int[] {763 << 16}, new String[0], 1, 0);
-        equal(Arrays.asList("Deposit-All", "Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "", "", "", ""), Arrays.asList(all.gosubStrings.get(0)), "default All");
+        equal(Arrays.asList("Deposit-All", "Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "", "", "Wield", ""), Arrays.asList(all.gosubStrings.get(0)), "default All");
     }
 
     /** The bottom-bar / title-row buttons: background sprite by state, label with its ops, hover hooks. */
