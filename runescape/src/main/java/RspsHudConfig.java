@@ -739,6 +739,10 @@ final class RspsHudConfig {
 
         // RUNELITE-PLUGINS-12/03: RuneLite MenuEntrySwapperConfig (generated; only the swaps RspsMenuEntrySwapper does).
         String e = "menuentryswapper";
+        // RUNELITE-PLUGINS-12/14: Shift-click Walk here (object/npc/ground item entries deprioritised while Shift is held).
+        bool(e, "objectShiftClickWalkHere", "Shift-click Walk here", "Swaps Walk here on shift-click on all objects.", false, "Object swaps");
+        bool(e, "npcShiftClickWalkHere", "Shift-click Walk here", "Swaps Walk here on shift-click on all NPCs.", false, "NPC swaps");
+        bool(e, "groundItemShiftClickWalkHere", "Shift-click Walk here", "Swaps Walk here on shift-click on all ground items.", false, "Ground item swaps");
         bool(e, "swapAdmire", "Admire", "Swap Admire with Teleport, Spellbook and Perks (max cape) for mounted skill capes.", true, "Object swaps");
         bool(e, "swapAssignment", "Assignment", "Swap Talk-to with Assignment for slayer masters. This will take priority over swapping Trade.", true, "NPC swaps");
         bool(e, "swapBanker", "Bank", "Swap Talk-to with Bank.", true, "NPC swaps");

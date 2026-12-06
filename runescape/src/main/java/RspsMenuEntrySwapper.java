@@ -1,3 +1,4 @@
+import com.jagex.core.constants.MiniMenuAction;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -207,7 +208,9 @@ public final class RspsMenuEntrySwapper {
         for (MiniMenuEntryInner e = (MiniMenuEntryInner) MiniMenu.innerEntryQueue.first(); e != null; e = (MiniMenuEntryInner) MiniMenu.innerEntryQueue.next()) {
             entries.add(e);
         }
-        if (!apply(entries, shift())) {
+        boolean shift = shift();
+        boolean walked = walkHere(entries, shift);
+        if (!apply(entries, shift) && !walked) {
             return;
         }
         for (MiniMenuEntryInner e : entries) {
@@ -216,6 +219,57 @@ public final class RspsMenuEntrySwapper {
         for (MiniMenuEntryInner e : entries) {
             MiniMenu.innerEntryQueue.addLast(e);
         }
+    }
+
+    private static final int[] LOC_OPS = {MiniMenuAction.OPLOC1, MiniMenuAction.OPLOC2, MiniMenuAction.OPLOC3, MiniMenuAction.OPLOC4, MiniMenuAction.OPLOC5};
+    private static final int[] NPC_OPS = {MiniMenuAction.OPNPC1, MiniMenuAction.OPNPC2, MiniMenuAction.OPNPC3, MiniMenuAction.OPNPC4, MiniMenuAction.OPNPC5};
+    private static final int[] OBJ_OPS = {MiniMenuAction.OPOBJ1, MiniMenuAction.OPOBJ2, MiniMenuAction.OPOBJ3, MiniMenuAction.OPOBJ4, MiniMenuAction.OPOBJ5};
+
+    private static boolean in(int[] set, int action) {
+        for (int a : set) {
+            if (a == action) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * RUNELITE-PLUGINS-12/14 Shift-click Walk here (MenuEntrySwapperPlugin.onMenuEntryAdded: objectShiftClickWalkHere,
+     * npcShiftClickWalkHere, groundItemShiftClickWalkHere -> menuEntry.setDeprioritized(true)). Deprioritised entries sort below every
+     * normal one (the 667 "+2000"); here, after the sort, they move to the bottom of the list (index 0) in their own order, so
+     * "Walk here" becomes the left-click. Examine (OPLOC6/OPNPC6/OPOBJ6) is not one of the donor's types. True when anything moved.
+     */
+    static boolean walkHere(List<MiniMenuEntryInner> entries, boolean shift) {
+        if (!shift) {
+            return false;
+        }
+        boolean locs = RspsHudConfig.bool(PLUGIN + ".objectShiftClickWalkHere");
+        boolean npcs = RspsHudConfig.bool(PLUGIN + ".npcShiftClickWalkHere");
+        boolean objs = RspsHudConfig.bool(PLUGIN + ".groundItemShiftClickWalkHere");
+        if (!locs && !npcs && !objs) {
+            return false;
+        }
+        // The bottom block (action >= 1000: examine, entries already deprioritised) stays at the bottom; the newly deprioritised
+        // entries go right above it, the rest above them.
+        List<MiniMenuEntryInner> bottom = new ArrayList<MiniMenuEntryInner>();
+        List<MiniMenuEntryInner> low = new ArrayList<MiniMenuEntryInner>();
+        List<MiniMenuEntryInner> rest = new ArrayList<MiniMenuEntryInner>();
+        for (MiniMenuEntryInner e : entries) {
+            int action = e.action >= 2000 ? e.action - 2000 : e.action;
+            boolean deprioritised = (locs && in(LOC_OPS, action)) || (npcs && in(NPC_OPS, action)) || (objs && in(OBJ_OPS, action));
+            (deprioritised ? low : e.action >= 1000 ? bottom : rest).add(e);
+        }
+        if (low.isEmpty()) {
+            return false;
+        }
+        List<MiniMenuEntryInner> sorted = new ArrayList<MiniMenuEntryInner>(bottom);
+        sorted.addAll(low);
+        sorted.addAll(rest);
+        boolean moved = !sorted.equals(entries);
+        entries.clear();
+        entries.addAll(sorted);
+        return moved;
     }
 
     /** onPostMenuSort / swapMenuEntry for every entry, bottom (index 0) to top. True when anything moved. */

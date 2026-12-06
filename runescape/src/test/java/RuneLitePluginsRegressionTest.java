@@ -128,6 +128,19 @@ public final class RuneLitePluginsRegressionTest {
         require(!RspsMenuEntrySwapper.apply(off, false) && "Talk-to".equals(top(off).op), "Bank swap off: Talk-to stays");
         RspsHudConfig.put("menuentryswapper.swapBanker", "true");
 
+        // RUNELITE-PLUGINS-12/14 Shift-click Walk here: with Shift the NPC entries drop below Walk here (off by default; examine stays).
+        List<MiniMenuEntryInner> walk = new java.util.ArrayList<MiniMenuEntryInner>();
+        walk.add(new MiniMenuEntryInner("Examine", "Man", -1, com.jagex.core.constants.MiniMenuAction.OPNPC6, 1, 1L, 0, 0, true, false, 0L, false));
+        walk.add(new MiniMenuEntryInner("Walk here", "", -1, com.jagex.core.constants.MiniMenuAction.WALK, 0, 0L, 0, 0, true, false, 0L, false));
+        walk.add(new MiniMenuEntryInner("Pickpocket", "Man", -1, com.jagex.core.constants.MiniMenuAction.OPNPC3, 1, 1L, 0, 0, true, false, 0L, false));
+        walk.add(new MiniMenuEntryInner("Talk-to", "Man", -1, com.jagex.core.constants.MiniMenuAction.OPNPC1, 1, 1L, 0, 0, true, false, 0L, false));
+        require(!RspsMenuEntrySwapper.walkHere(walk, true), "off by default: nothing moves");
+        RspsHudConfig.put("menuentryswapper.npcShiftClickWalkHere", "true");
+        require(!RspsMenuEntrySwapper.walkHere(walk, false) && "Talk-to".equals(top(walk).op), "without Shift Talk-to stays");
+        require(RspsMenuEntrySwapper.walkHere(walk, true) && "Walk here".equals(top(walk).op), "Shift: Walk here is the left-click (" + top(walk).op + ")");
+        require("Examine".equals(walk.get(0).op) && "Pickpocket".equals(walk.get(1).op) && "Talk-to".equals(walk.get(2).op), "npc options below Walk here in their own order, examine stays at the bottom");
+        RspsHudConfig.put("menuentryswapper.npcShiftClickWalkHere", "false");
+
         List<MiniMenuEntryInner> other = menu("Bank", "Banker", "Talk-to", "Man");
         require(!RspsMenuEntrySwapper.apply(other, false), "only an option on the SAME target is swapped");
 
