@@ -60,6 +60,7 @@ final class DeadmanWorldMapOverlay {
      * icons are drawn, inside the map viewport clip.
      */
     static void draw(Toolkit toolkit) {
+        legendX = Integer.MIN_VALUE;
         int sourceWidth = WorldMap.anInt5647 - WorldMap.anInt5652;
         int sourceHeight = WorldMap.anInt5645 - WorldMap.anInt5654;
         if (sourceWidth <= 0 || sourceHeight <= 0 || WorldMap.areaWidth <= 0 || WorldMap.areaHeight <= 0) return;
@@ -71,8 +72,17 @@ final class DeadmanWorldMapOverlay {
         double scaleZ = (bottom - top) / (double) sourceHeight;
         double originX = left - (WorldMap.areaX + WorldMap.anInt5652) * scaleX;
         double originZ = bottom + (WorldMap.areaZ + WorldMap.anInt5654) * scaleZ;
-        renderZones(toolkit, originX, scaleX, originZ, scaleZ, left, top, right, bottom, 2);
-        drawLegend(toolkit, left + 10, bottom - 74);
+        renderZones(toolkit, originX, scaleX, originZ, scaleZ, left, top, right, bottom, 2, false);
+        legendX = left + 10;
+        legendY = bottom - 74;
+    }
+
+    private static int legendX = Integer.MIN_VALUE;
+    private static int legendY;
+
+    /** The legend goes on top of the map icons/labels: WorldMap.draw calls this after renderElements. */
+    static void drawLegend(Toolkit toolkit) {
+        if (legendX != Integer.MIN_VALUE) drawLegend(toolkit, legendX, legendY);
     }
 
     /** Overview (mini) map: the same tints, 1-pixel outline. */
@@ -80,11 +90,11 @@ final class DeadmanWorldMapOverlay {
         if (WorldMap.areaWidth <= 0 || WorldMap.areaHeight <= 0) return;
         double scaleX = width / (double) WorldMap.areaWidth;
         double scaleZ = height / (double) WorldMap.areaHeight;
-        renderZones(toolkit, x - WorldMap.areaX * scaleX, scaleX, y + height + WorldMap.areaZ * scaleZ, scaleZ, x, y, x + width, y + height, 1);
+        renderZones(toolkit, x - WorldMap.areaX * scaleX, scaleX, y + height + WorldMap.areaZ * scaleZ, scaleZ, x, y, x + width, y + height, 1, true);
     }
 
     /** Screen x = originX + tileX * scaleX; screen y = originZ - tileZ * scaleZ. */
-    private static void renderZones(Toolkit toolkit, double originX, double scaleX, double originZ, double scaleZ, int left, int top, int right, int bottom, int outline) {
+    private static void renderZones(Toolkit toolkit, double originX, double scaleX, double originZ, double scaleZ, int left, int top, int right, int bottom, int outline, boolean overview) {
         // Only the map image itself is tinted, never the black border around a small map area.
         int l = Math.max(left, (int) Math.round(originX + WorldMap.areaX * scaleX));
         int r = Math.min(right, (int) Math.round(originX + (WorldMap.areaX + WorldMap.areaWidth) * scaleX));
@@ -144,6 +154,9 @@ final class DeadmanWorldMapOverlay {
             if (r > from) toolkit.U(from, row, r - from, DANGEROUS_FILL, 1);
         }
         if (plainStart >= 0) toolkit.aa(l, plainStart, r - l, b - plainStart, DANGEROUS_FILL, 1);
+
+        // Water keeps its own blue under the red danger tint (owner 2026-12-07, WERELDKAART-WATER-MAUVE).
+        WorldMap.repaintWater(toolkit, overview);
 
         // Green outline just inside every safe zone.
         for (int z = 0; z < ZONES.length; z++) {

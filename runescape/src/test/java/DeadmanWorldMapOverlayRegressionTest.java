@@ -22,6 +22,12 @@ public final class DeadmanWorldMapOverlayRegressionTest {
         double[] reversedX = { 10, 10, 20, 20 };
         double[] reversedY = { 10, 20, 20, 10 };
         check(DeadmanWorldMapOverlay.signedArea2(reversedX, reversedY) < 0, "the opposite winding flips the outward sign");
+        // WERELDKAART-WATER-MAUVE (owner 2026-12-07 'rode laag houden, water blauw'): water tiles are repainted
+        // after the red tint; water = blue-dominant overlay colour.
+        check(WorldMap.isWaterColour(0xFF60769A), "OSRS/667 water overlay 0x60769A counts as water");
+        check(!WorldMap.isWaterColour(0xFF4A7A2A), "grass is not water (keeps the red danger tint)");
+        check(!WorldMap.isWaterColour(0xFF8C7A5A), "sand/path is not water");
+        check(!WorldMap.isWaterColour(0x0060769A), "a transparent (no) overlay colour is never water");
         System.out.println("Deadman worldmap overlay regression checks passed: " + assertions);
     }
 

@@ -347,10 +347,13 @@ public final class WorldMap {
 
             method5062(x1 + areaX, y1 + areaZ, x2 + areaX, y2 + areaZ, childX, childY, childWidth + childX, childHeight + childY + 1);
             method5060(toolkit);
+            // WERELDKAART-WATER-MAUVE: tint (and repaint water) BEFORE icons and labels, so sea/river names and
+            // icons on water are not painted over and stay readable.
+            DeadmanWorldMapOverlay.draw(toolkit);
 
             @Pc(203) Deque local203 = method5081(toolkit);
             renderElements(local203, toolkit);
-            DeadmanWorldMapOverlay.draw(toolkit);
+            DeadmanWorldMapOverlay.drawLegend(toolkit);
             GraveWorldMapMarker.draw(toolkit);
             ChestWorldMapMarker.draw(toolkit);
             RspsQuestHelperHints.drawWorldMap(toolkit);
@@ -406,6 +409,7 @@ public final class WorldMap {
         if (overviewSprite == null || overviewSprite.getWidth() != width || overviewSprite.getHeight() != height) {
             method5062(areaX, areaZ, areaWidth + areaX, areaZ + areaHeight, newX, newY, newX + newWidth, newY - -newHeight);
             method5060(toolkit);
+            keepWaterForOverview();
             overviewSprite = toolkit.createSprite(newX, newY, newWidth, newHeight, false);
         }
 
@@ -720,10 +724,83 @@ public final class WorldMap {
         method5066(arg0, local15, local23);
     }
 
+    /*
+     * WERELDKAART-WATER-MAUVE (owner 2026-12-07: "rode laag houden, water blauw"): the Deadman danger tint
+     * (DeadmanWorldMapOverlay) lies over the whole map, so sea and rivers turned mauve. Every water tile drawn
+     * in a pass is recorded here and painted again in its own colour after the tint, so water stays blue
+     * while land keeps the red danger tint. Two lists: the main map (redrawn every frame) and the overview
+     * sprite (built once, see drawOverview).
+     */
+    private static final int WATER_FIELDS = 8;
+    private static int[] waterTiles = new int[WATER_FIELDS * 4096];
+    private static int waterCount;
+    private static int[] overviewWaterTiles = new int[0];
+    private static int overviewWaterCount;
+    private static byte[] waterOverlay; // per overlayColours index: 0 unknown, 1 water, 2 not water
+
+    /** Blue-dominant overlay colour = water (667/OSRS water overlays, e.g. 0x60769A). */
+    static boolean isWaterOverlay(int index) {
+        if (overlayColours == null || index >= overlayColours.length) return false;
+        if (waterOverlay == null || waterOverlay.length != overlayColours.length) waterOverlay = new byte[overlayColours.length];
+        if (waterOverlay[index] == 0) {
+            waterOverlay[index] = isWaterColour(overlayColours[index]) ? (byte) 1 : (byte) 2;
+        }
+        return waterOverlay[index] == 1;
+    }
+
+    static boolean isWaterColour(int argb) {
+        if ((argb & 0xFF000000) == 0) return false;
+        int r = argb >> 16 & 0xFF;
+        int g = argb >> 8 & 0xFF;
+        int b = argb & 0xFF;
+        return b >= r + 24 && b >= g + 8;
+    }
+
+    private static void recordWaterTile(int x, int y, int w, int h, int underlay, int overlay, int shape, boolean full) {
+        if (waterCount + WATER_FIELDS > waterTiles.length) {
+            waterTiles = java.util.Arrays.copyOf(waterTiles, waterTiles.length * 2);
+        }
+        int o = waterCount;
+        waterTiles[o] = x;
+        waterTiles[o + 1] = y;
+        waterTiles[o + 2] = w;
+        waterTiles[o + 3] = h;
+        waterTiles[o + 4] = underlay;
+        waterTiles[o + 5] = overlay;
+        waterTiles[o + 6] = shape;
+        waterTiles[o + 7] = full ? 1 : 0;
+        waterCount += WATER_FIELDS;
+    }
+
+    /** Called by the overview before it builds its sprite: what the next pass records belongs to the overview. */
+    static void keepWaterForOverview() {
+        overviewWaterTiles = java.util.Arrays.copyOf(waterTiles, waterCount);
+        overviewWaterCount = waterCount;
+    }
+
+    /** Paint the recorded water tiles again (tile only, no wall/loc lines) - after the Deadman tint. */
+    static void repaintWater(Toolkit toolkit, boolean overview) {
+        int[] list = overview ? overviewWaterTiles : waterTiles;
+        int count = overview ? overviewWaterCount : waterCount;
+        repaintingWater = true;
+        try {
+            for (int o = 0; o + WATER_FIELDS <= count; o += WATER_FIELDS) {
+                method5061(toolkit, list[o], list[o + 1], list[o + 2], list[o + 3], list[o + 4], list[o + 5], list[o + 6], null, null, list[o + 7] == 1);
+            }
+        } finally {
+            repaintingWater = false;
+        }
+    }
+
+    private static boolean repaintingWater;
+
     @OriginalMember(owner = "client!baa", name = "a", descriptor = "(Lclient!ha;IIIIIII[S[BZ)V")
     public static void method5061(@OriginalArg(0) Toolkit arg0, @OriginalArg(1) int arg1, @OriginalArg(2) int arg2, @OriginalArg(3) int arg3, @OriginalArg(4) int arg4, @OriginalArg(5) int arg5, @OriginalArg(6) int arg6, @OriginalArg(7) int arg7, @OriginalArg(8) short[] arg8, @OriginalArg(9) byte[] arg9, @OriginalArg(10) boolean arg10) {
         @Pc(20) int local20;
         @Pc(32) int local32;
+        if (!repaintingWater && arg6 > 0 && isWaterOverlay(arg6)) {
+            recordWaterTile(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg10);
+        }
         if (arg10 || arg5 != 0 || arg6 > 0) {
             if (arg6 == 0) {
                 arg0.aa(arg1, arg2, arg3, arg4, arg5, 0);
@@ -916,6 +993,7 @@ public final class WorldMap {
 
     @OriginalMember(owner = "client!baa", name = "a", descriptor = "(Lclient!ha;IIII)V")
     public static void method5066(@OriginalArg(0) Toolkit arg0, @OriginalArg(1) int arg1, @OriginalArg(2) int arg2) {
+        waterCount = 0; // WERELDKAART-WATER-MAUVE: a new pass records its own water tiles
         @Pc(3) int local3 = anInt5647 - anInt5652;
         @Pc(7) int local7 = anInt5645 - anInt5654;
         if (anInt5647 < areaWidth) {
