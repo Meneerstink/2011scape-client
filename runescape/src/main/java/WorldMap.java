@@ -743,9 +743,25 @@ public final class WorldMap {
         if (overlayColours == null || index >= overlayColours.length) return false;
         if (waterOverlay == null || waterOverlay.length != overlayColours.length) waterOverlay = new byte[overlayColours.length];
         if (waterOverlay[index] == 0) {
-            waterOverlay[index] = isWaterColour(overlayColours[index]) ? (byte) 1 : (byte) 2;
+            waterOverlay[index] = isWaterColour(overlayColours[index]) || isWaterBaseColour(baseOverlayColour(index - 1)) ? (byte) 1 : (byte) 2;
         }
         return waterOverlay[index] == 1;
+    }
+
+    /**
+     * The overlay's own colour (opcode 1) without its texture: a textured water overlay (River Lum = flo 111, colour
+     * 0x60769A, texture 669) is drawn on the map in the texture's average colour, which is not blue-dominant, so the
+     * drawn colour alone missed it (photo 07-12 16:34: lake blue, river still mauve).
+     */
+    static int baseOverlayColour(int id) {
+        if (id < 0 || floorOverlayTypeList == null) return 0;
+        com.jagex.game.runetek6.config.flotype.FloorOverlayType type = floorOverlayTypeList.list(id);
+        if (type == null || type.colour == -1) return 0;
+        return hslToArgb(type.colour);
+    }
+
+    static int hslToArgb(int hsl) {
+        return ColourUtils.HSV_TO_RGB[ColourUtils.hslToHsv(ColourUtils.method3066(hsl)) & 0xFFFF] | 0xFF000000;
     }
 
     static boolean isWaterColour(int argb) {
@@ -754,6 +770,18 @@ public final class WorldMap {
         int g = argb >> 8 & 0xFF;
         int b = argb & 0xFF;
         return b >= r + 24 && b >= g + 8;
+    }
+
+    /**
+     * The overlay's own colour after the client's HSL -> RGB table is greyer than the drawn colour (0x60769A comes back
+     * as 0x747C87), so the base colour needs a smaller blue margin; grey stone/slate (0x8A8A90) stays below it.
+     */
+    static boolean isWaterBaseColour(int argb) {
+        if ((argb & 0xFF000000) == 0) return false;
+        int r = argb >> 16 & 0xFF;
+        int g = argb >> 8 & 0xFF;
+        int b = argb & 0xFF;
+        return b >= r + 12 && b >= g + 8 && g >= r; // g >= r: blue-green water, not purple (flo 86 0x423F73)
     }
 
     private static void recordWaterTile(int x, int y, int w, int h, int underlay, int overlay, int shape, boolean full) {
