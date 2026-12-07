@@ -200,6 +200,16 @@ public final class RspsBankRegressionTest {
         equal("Deposit-12", x.gosubStrings.get(0)[0], "default X");
         Run all = run(RspsBank.sideInventory(RspsBank.MODE_ALL), new int[] {763 << 16}, new String[0], 1, 0);
         equal(Arrays.asList("Deposit-All", "Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "", "", "Wield", ""), Arrays.asList(all.gosubStrings.get(0)), "default All");
+
+        // SPELER-20261205-2/08: OSRS bank menu 'Inventory item options' off = only the deposit ops; an older server (2 fields) = on.
+        RspsBank.handle("state|" + RspsBank.MODE_FIVE + "|0|0");
+        check(!RspsBank.inventoryItemOptions(), "state field 3 = 0 turns the options off");
+        Run off = run(RspsBank.sideInventory(RspsBank.MODE_FIVE), new int[] {763 << 16}, new String[0], 1, 0);
+        equal(Arrays.asList("Deposit-5", "Deposit-1", "", "Deposit-10", "Deposit-X", "Deposit-All", "", "", ""), Arrays.asList(off.gosubStrings.get(0)), "no Wield while off");
+        RspsBank.handle("state|" + RspsBank.MODE_FIVE + "|0");
+        check(RspsBank.inventoryItemOptions(), "an older server's state keeps the OSRS default (on)");
+        RspsBank.handle("state|" + RspsBank.MODE_FIVE + "|0|1");
+        check(RspsBank.inventoryItemOptions(), "field 3 = 1 is on");
     }
 
     /** The bottom-bar / title-row buttons: background sprite by state, label with its ops, hover hooks. */

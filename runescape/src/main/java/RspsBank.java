@@ -89,6 +89,7 @@ public final class RspsBank {
     private static ClientScript itemOps;
     private static ClientScript sideInventory;
     private static int builtFor = Integer.MIN_VALUE;
+    private static boolean gridFor = true;
 
     private RspsBank() {
     }
@@ -100,11 +101,21 @@ public final class RspsBank {
                 int m = Integer.parseInt(parts[0].trim());
                 mode = m >= MODE_ONE && m <= MODE_ALL ? m : MODE_ONE;
                 alwaysPlaceholder = parts.length > 1 && "1".equals(parts[1].trim());
+                // SPELER-20261205-2/08: OSRS bank menu 'Inventory item options' (script 1428), default on; an older server sends no 3rd field.
+                inventoryItemOptions = parts.length <= 2 || !"0".equals(parts[2].trim());
             }
         } catch (RuntimeException malformed) {
             mode = MODE_ONE;
             alwaysPlaceholder = false;
+            inventoryItemOptions = true;
         }
+    }
+
+    /** OSRS 'Inventory item options': while on, the bank/deposit box inventory also shows Eat/Drink, Wear/Wield and Empty. */
+    private static volatile boolean inventoryItemOptions = true;
+
+    static boolean inventoryItemOptions() {
+        return inventoryItemOptions;
     }
 
     /** Called by {@link ClientScriptList#list}: a script of ours for [id], or null for the cache's own. */
@@ -112,10 +123,11 @@ public final class RspsBank {
         switch (id) {
             case BANK_ITEM_OPS:
             case BANK_SIDE_INVENTORY: {
-                int key = mode * 2 + (alwaysPlaceholder ? 1 : 0);
+                int key = mode * 4 + (alwaysPlaceholder ? 1 : 0) + (inventoryItemOptions ? 2 : 0);
                 if (key != builtFor) {
                     itemOps = null;
                     sideInventory = null;
+                    inventoryGrid = null; // the deposit box grid bakes 'Inventory item options' in too
                     builtFor = key;
                 }
                 if (id == BANK_ITEM_OPS) {
@@ -124,6 +136,10 @@ public final class RspsBank {
                 return sideInventory != null ? sideInventory : (sideInventory = sideInventory(mode));
             }
             case SCRIPT_INVENTORY_GRID:
+                if (gridFor != inventoryItemOptions) {
+                    inventoryGrid = null;
+                    gridFor = inventoryItemOptions;
+                }
                 return inventoryGrid != null ? inventoryGrid : (inventoryGrid = inventoryGrid());
             case SCRIPT_BUTTON:
                 return button();
@@ -264,7 +280,8 @@ public final class RspsBank {
         c.s("").op(POP_STRING_LOCAL, 1);
         c.s("").op(POP_STRING_LOCAL, 2);
         c.i(INV_INVENTORY).iload(3).op(INV_GETOBJ).op(POP_INT_LOCAL, 5);
-        c.iload(5).i(-1);
+        // SPELER-20261205-2/08: 'Inventory item options' off = always take the empty-slot branch (only Deposit ops + Examine).
+        if (inventoryItemOptions) c.iload(5).i(-1); else c.i(0).i(0);
         int emptySlot = c.branch(BRANCH_EQUALS);
         c.iload(5).i(1).op(OC_IOP).op(POP_STRING_LOCAL, 0);
         keepIf(c, 0, "Eat", "Drink");
@@ -341,7 +358,7 @@ public final class RspsBank {
         c.s("").op(POP_STRING_LOCAL, 9);
         c.s("").op(POP_STRING_LOCAL, 10);
         c.iload(1).iload(8).op(INV_GETOBJ).op(POP_INT_LOCAL, 9);
-        c.iload(9).i(-1);
+        if (inventoryItemOptions) c.iload(9).i(-1); else c.i(0).i(0); // SPELER-20261205-2/08, as in sideInventory
         int emptySlot = c.branch(BRANCH_EQUALS);
         c.iload(9).i(1).op(OC_IOP).op(POP_STRING_LOCAL, 9);
         keepIf(c, 9, "Eat", "Drink");
