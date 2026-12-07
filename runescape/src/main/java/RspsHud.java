@@ -198,6 +198,7 @@ final class RspsHud {
         RspsItemCharges.resetServer();
         RspsAgility.reset();
         RspsWildyLines.reset();
+        RspsNpcAggroTimer.resetForTest(); // AGRESSIE-TOLERANTIE-OSRS/02: a new login = a new server Player = fresh tolerance areas
         RspsHudGroundItems.reset();
         DeadmanSkullHud.reset();
         GraveWorldMapMarker.reset();
