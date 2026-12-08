@@ -81,6 +81,12 @@ public final class RspsBank {
     /** The deposit box's inventory grid (11:17), built by 150 with the server's Deposit ops. */
     static final int DEPOSIT_BOX_GRID = (11 << 16) | 17;
 
+    /**
+     * INTERFACES-OSRS-GROOTTE/11: the grid of the OSRS deposit box 192 ported as interface 1269 (OsrsUiWindowsPort.DEPOSIT_GRID 88,
+     * data/cfg/osrsui/interfaces.tsv 192 -> 1269), same ops as {@link #DEPOSIT_BOX_GRID}.
+     */
+    static final int DEPOSIT_BOX_GRID_OSRS = (1269 << 16) | 88;
+
     private static ClientScript inventoryGrid;
 
     private static volatile int mode = MODE_ONE;
@@ -326,7 +332,7 @@ public final class RspsBank {
     }
 
     /**
-     * Script 153 instruction for instruction (cs2dis 153), plus one thing: in the deposit box grid ({@link #DEPOSIT_BOX_GRID}) op7 / op8
+     * Script 153 instruction for instruction (cs2dis 153), plus one thing: in the deposit box grids ({@link #DEPOSIT_BOX_GRID}, {@link #DEPOSIT_BOX_GRID_OSRS}) op7 / op8
      * are the item's own "Eat"/"Drink" and "Wear"/"Wield" (SPELER-20261205-2/07, OSRS Update:Eating in the Bank: "eat food, drink potions
      * and equip items from your Inventory while the Bank or Deposit Box interfaces are open"), as {@link #sideInventory} does for the
      * bank. Every other grid gets exactly the cache's ops. Int args 0-5, int locals 6 (x gap) 7 (y gap) 8 (slot) 9 (object); string
@@ -354,7 +360,10 @@ public final class RspsBank {
         c.sload(6).op(POP_STRING_LOCAL, 9);
         c.sload(7).op(POP_STRING_LOCAL, 10);
         c.iload(0).i(DEPOSIT_BOX_GRID);
+        int isDeposit = c.branch(BRANCH_EQUALS);
+        c.iload(0).i(DEPOSIT_BOX_GRID_OSRS);
         int notDeposit = c.branch(BRANCH_NOT);
+        c.land(isDeposit);
         c.s("").op(POP_STRING_LOCAL, 9);
         c.s("").op(POP_STRING_LOCAL, 10);
         c.iload(1).iload(8).op(INV_GETOBJ).op(POP_INT_LOCAL, 9);
