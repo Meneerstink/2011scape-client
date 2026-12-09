@@ -42,9 +42,30 @@ public final class InterfaceScalingRegressionTest {
         check(!StretchedMode.active(), "no whole-frame stretch");
         check(GameShell.canvasWid == 1249 && GameShell.canvasHei == 659, "UI scale takes precedence");
 
+        // 100% = off: the whole-frame Stretched Mode the player switched on works again (the setting's default is 100 for everyone).
         System.setProperty("rsps.interfaceScale", "100");
         window(1874, 989, false);
+        // (Integer scaling on: Stretched Mode's 1249x659 layout is shown 1:1, so active() stays false - its layout is the proof.)
+        check(StretchedMode.interfaceScale() == null && GameShell.canvasWid == 1249 && GameShell.canvasHei == 659,
+            "100% is off, Stretched Mode lays the game out again");
+        StretchedMode.configure(false, false, false, false, 50);
+        window(1874, 989, false);
         check(!StretchedMode.active() && GameShell.canvasWid == 1874 && GameShell.canvasHei == 989, "100% identity");
+        System.clearProperty("rsps.interfaceScale");
+
+        // The player's setting (RspsHudConfig stretchedmode.interfaceScaling) without the test switch.
+        check(StretchedMode.configure(false, false, false, false, 50, 150), "a new Interface scaling is a change");
+        window(1874, 989, false);
+        check(GameShell.canvasWid == 1249 && GameShell.canvasHei == 659 && StretchedMode.interfaceScale() != null, "setting 150%");
+        check(!StretchedMode.configure(false, false, false, false, 50), "the five-value configure keeps the Interface scaling");
+        window(1874, 989, false);
+        check(GameShell.canvasWid == 1249, "setting kept");
+        StretchedMode.configure(false, false, false, false, 50, 999);
+        window(1874, 989, false);
+        check(GameShell.canvasWid == 953 && GameShell.canvasHei == 503, "setting capped at 400% then by the usable layout");
+        StretchedMode.configure(false, false, false, false, 50, 100);
+        window(1874, 989, false);
+        check(StretchedMode.interfaceScale() == null && GameShell.canvasWid == 1874, "setting back to 100% = off");
 
         System.setProperty("rsps.interfaceScale", "200");
         window(944, 581, false);

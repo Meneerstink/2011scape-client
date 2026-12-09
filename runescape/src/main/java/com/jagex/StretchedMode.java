@@ -45,14 +45,25 @@ public final class StretchedMode {
     private static int stretchedWidth;
     private static int stretchedHeight;
     private static volatile InterfaceScale interfaceScale;
+    /** INTERFACE-SCALING: the player's Interface scaling in percent (100 = off). The -Drsps.interfaceScale test switch goes first. */
+    private static int interfaceScalePercent = 100;
 
     private StretchedMode() {
     }
 
     /** New settings: true when anything changed (the caller then has the window laid out again). */
     public static boolean configure(boolean on, boolean keepAspect, boolean increasedPerformance, boolean integer, int scalingPercent) {
+        return configure(on, keepAspect, increasedPerformance, integer, scalingPercent, interfaceScalePercent);
+    }
+
+    /** INTERFACE-SCALING: the same plus the player's Interface scaling (100 = off; RspsHudConfig stretchedmode.interfaceScaling). */
+    public static boolean configure(boolean on, boolean keepAspect, boolean increasedPerformance, boolean integer, int scalingPercent,
+                                    int interfacePercent) {
         double factor = 1 + scalingPercent / 100D;
-        boolean changed = on != enabled || keepAspect != keepAspectRatio || increasedPerformance != fast || integer != integerScaling || factor != scalingFactor;
+        int uiPercent = Math.max(100, Math.min(400, interfacePercent));
+        boolean changed = on != enabled || keepAspect != keepAspectRatio || increasedPerformance != fast || integer != integerScaling || factor != scalingFactor
+            || uiPercent != interfaceScalePercent;
+        interfaceScalePercent = uiPercent;
         if (on != enabled) {
             softwareSwap = true;
         }
@@ -406,8 +417,8 @@ public final class StretchedMode {
     private static void layoutGameSizes(boolean fixed) {
         // Experimental OpenGL path. The full-frame Stretched Mode dimensions
         // stay at 1:1 while widgets lay out in a smaller coordinate space.
-        int percent = Integer.getInteger("rsps.interfaceScale", 0);
-        if (percent >= 100 && !fixed && GameShell.fsframe == null && glToolkit && windowCanvas()
+        int percent = Integer.getInteger("rsps.interfaceScale", interfaceScalePercent);
+        if (percent > 100 && !fixed && GameShell.fsframe == null && glToolkit && windowCanvas()
             && GameShell.canvasWid > 0 && GameShell.canvasHei > 0) {
             InterfaceScale scale = new InterfaceScale(GameShell.canvasWid, GameShell.canvasHei, percent);
             realWidth = stretchedWidth = scale.width;
