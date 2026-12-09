@@ -417,17 +417,18 @@ public final class StretchedMode {
         // stretched game is the 765x503 game times the scaling factor (0% = its own size, 50% = 1.5x), never larger than the window
         // - every step of the slider changes the picture until it fills the window. Resizable stays exactly RuneLite.
         if (fixed) {
-            parentWidth = Math.min(parentWidth, (int) Math.round(realWidth * scalingFactor));
-            parentHeight = Math.min(parentHeight, (int) Math.round(realHeight * scalingFactor));
+            parentWidth = (int) Math.min(parentWidth, Math.round(realWidth * scalingFactor));
+            parentHeight = (int) Math.min(parentHeight, Math.round(realHeight * scalingFactor));
         }
-        // getStretchedDimensions (RuneLite, exactly): the whole parent, then Keep aspect ratio, then Integer scaling per side.
+        // Fit the logical aspect before applying RuneLite's integer scaling per axis.
         if (keepAspectRatio) {
-            double aspectRatio = (double) realWidth / realHeight;
-            int tempNewWidth = (int) (parentHeight * aspectRatio);
-            if (tempNewWidth > parentWidth) {
-                parentHeight = (int) (parentWidth / aspectRatio);
+            long widthAtHeight = (long) parentHeight * realWidth;
+            long heightAtWidth = (long) parentWidth * realHeight;
+            // An exact 1:1 fit must not lose a pixel to floating-point rounding.
+            if (widthAtHeight > heightAtWidth) {
+                parentHeight = (int) (heightAtWidth / realWidth);
             } else {
-                parentWidth = tempNewWidth;
+                parentWidth = (int) (widthAtHeight / realHeight);
             }
         }
         if (integerScaling) {

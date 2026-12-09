@@ -66,6 +66,24 @@ public final class StretchedModeRegressionTest {
             previousFixed = StretchedMode.canvasWidth();
         }
 
+        for (boolean aspect : new boolean[] {false, true}) {
+            for (boolean integer : new boolean[] {false, true}) {
+                for (int[] size : new int[][] {{765, 503}, {944, 581}, {960, 1000}, {1890, 989}}) {
+                    StretchedMode.configure(true, aspect, false, integer, 999);
+                    window(size[0], size[1], 765, 503);
+                    StretchedMode.layout(true);
+                    int saturatedWidth = StretchedMode.canvasWidth();
+                    int saturatedHeight = StretchedMode.canvasHeight();
+
+                    StretchedMode.configure(true, aspect, false, integer, Integer.MAX_VALUE);
+                    window(size[0], size[1], 765, 503);
+                    StretchedMode.layout(true);
+                    check(StretchedMode.canvasWidth() == saturatedWidth && StretchedMode.canvasHeight() == saturatedHeight,
+                        "Fixed: the highest accepted percentage still fills the same area as 999%");
+                }
+            }
+        }
+
         // Resizable: the game is the window divided by the scaling factor (50% = 1.5), never below 765x503.
         StretchedMode.configure(true, false, false, false, 50);
         window(1500, 1050, 1500, 1050);
@@ -80,6 +98,12 @@ public final class StretchedModeRegressionTest {
         StretchedMode.layout(false);
         check(GameShell.canvasHei == 503 && GameShell.canvasWid >= 765, "Resizable 58% in 1254x761: game 503 high, not 502");
         check(StretchedMode.active() && StretchedMode.canvasHeight() == 761, "Resizable 58%: still drawn over the window");
+
+        StretchedMode.configure(true, true, false, true, 0);
+        window(765, 558, 765, 558);
+        StretchedMode.layout(false);
+        check(!StretchedMode.active() && StretchedMode.canvasWidth() == 765 && StretchedMode.canvasHeight() == 558,
+            "Resizable 0%: aspect and integer scaling leave a 1:1 frame intact");
         // Every Resizable scaling step fills the window (no black borders) and the game shrinks as the percentage grows.
         int previous = Integer.MAX_VALUE;
         for (int percent = 0; percent <= 100; percent++) {

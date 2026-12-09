@@ -2,6 +2,7 @@ package com.jagex;
 
 import com.jagex.game.runetek6.client.GameShell;
 import com.jagex.graphics.Toolkit;
+import com.jagex.graphics.awt.DesktopDisplay;
 
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
@@ -179,6 +180,25 @@ public final class TestHook {
                         open.invoke(null, p[1]);
                         return "ok sidebar open " + p[1];
                     }
+                    case "stretched": {
+                        if (p.length != 6) {
+                            return "err sidebar stretched <enabled> <aspect> <integer> <fast> <percent>";
+                        }
+                        final Class<?> config = Class.forName("RspsHudConfig");
+                        final java.lang.reflect.Method put = config.getDeclaredMethod("put", String.class, String.class);
+                        put.setAccessible(true);
+                        final String[] keys = {"enabled", "keepAspectRatio", "integerScaling", "increasedPerformance", "scalingFactor"};
+                        EventQueue.invokeAndWait(() -> {
+                            try {
+                                for (int n = 0; n < keys.length; n++) {
+                                    put.invoke(null, "stretchedmode." + keys[n], p[n + 1]);
+                                }
+                            } catch (ReflectiveOperationException e) {
+                                throw new IllegalStateException(e);
+                            }
+                        });
+                        return "ok sidebar " + rest;
+                    }
                     case "click": {
                         final java.lang.reflect.Field inst = sidebar.getDeclaredField("instance");
                         inst.setAccessible(true);
@@ -315,6 +335,19 @@ public final class TestHook {
                 return "ok canvas " + canvas.getWidth() + "x" + canvas.getHeight() + " at " + o.x + "," + o.y + " client "
                     + (w.getWidth() - in.left - in.right) + "x" + (w.getHeight() - in.top - in.bottom);
             }
+            case "window": {
+                if (GameShell.fsframe != null || p.length != 2) {
+                    return "err window <game width> <game height> requires windowed mode";
+                }
+                DesktopDisplay.restoreWindowSize(i(p, 0), i(p, 1));
+                EventQueue.invokeAndWait(() -> {});
+                return "ok window " + GameShell.loaderApplet.getWidth() + "x" + GameShell.loaderApplet.getHeight();
+            }
+            case "stretchlayout":
+                return "ok layout window=" + GameShell.frameWid + "x" + GameShell.frameHei
+                    + " logical=" + StretchedMode.realWidth() + "x" + StretchedMode.realHeight()
+                    + " drawn=" + StretchedMode.stretchedWidth() + "x" + StretchedMode.stretchedHeight()
+                    + " offset=" + StretchedMode.drawX() + "," + StretchedMode.drawY();
             case "move":
                 mouse(MouseEvent.MOUSE_MOVED, i(p, 0), i(p, 1), 0, 0);
                 return "ok";
@@ -837,7 +870,8 @@ public final class TestHook {
             g.translate(in.left, in.top);
         });
         final Point o = canvasOffset(canvas);
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, StretchedMode.fast()
+            ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         if (StretchedMode.windowCanvas()) {
             // A2 round 8: the canvas fills the window; the game frame sits in its drawn rectangle, the rest is black.
             g.setColor(java.awt.Color.BLACK);
