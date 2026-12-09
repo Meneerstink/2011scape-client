@@ -3087,7 +3087,7 @@ public final class InterfaceManager {
             applyMaxScreenSize();
             com.jagex.StretchedMode.layout(false);
         }
-        if (!com.jagex.StretchedMode.glPrerender(GameShell.canvasWid, GameShell.canvasHei)) {
+        if (!com.jagex.StretchedMode.glPrerender(com.jagex.StretchedMode.frameWidth(), com.jagex.StretchedMode.frameHeight())) {
             return false;
         }
         // The toolkit's surface takes that size; the stretch framebuffer is bound as its window (StretchedMode.glSync).

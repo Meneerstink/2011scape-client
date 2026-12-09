@@ -1,6 +1,9 @@
 import com.jagex.ParticleList;
 import com.jagex.IndexedImage;
 import com.jagex.Class67;
+import com.jagex.InterfaceScale;
+import com.jagex.StretchedMode;
+import com.jagex.game.runetek6.client.GameShell;
 import com.jagex.core.constants.PciVendorId;
 import com.jagex.graphics.Renderer;
 import com.jagex.DepthBuffer;
@@ -1417,7 +1420,23 @@ public final class GlToolkit extends Toolkit {
 
     @OriginalMember(owner = "client!qha", name = "A", descriptor = "(I)V")
     public void method6986() {
-        OpenGL.glViewport(this.anInt8007, this.anInt8014, this.anInt7869, this.anInt7956);
+        InterfaceScale scale = this.rspsInterfaceScale();
+        int width = scale == null ? this.anInt7869 : scale.width;
+        int height = scale == null ? this.anInt7956 : scale.height;
+        OpenGL.glViewport(this.anInt8007, this.anInt8014, width, height);
+    }
+
+    private InterfaceScale rspsInterfaceScale() {
+        return this.anInterface14_2 == null && this.aClass23_Sub2_1 == null && this.aCanvas11 == GameShell.canvas
+            ? StretchedMode.interfaceScale() : null;
+    }
+
+    private void rspsRestoreWindowViewport() {
+        InterfaceScale scale = this.rspsInterfaceScale();
+        this.anInt7869 = scale == null ? this.anInt7864 : scale.logicalWidth;
+        this.anInt7956 = scale == null ? this.anInt7904 : scale.logicalHeight;
+        this.method6981();
+        this.method6986();
     }
 
     @OriginalMember(owner = "client!qha", name = "a", descriptor = "(B)V")
@@ -1874,7 +1893,17 @@ public final class GlToolkit extends Toolkit {
     @OriginalMember(owner = "client!qha", name = "j", descriptor = "(B)V")
     public void method7000() {
         if (this.anInt8028 >= this.anInt8000 && this.anInt8012 >= this.anInt8032) {
-            OpenGL.glScissor(this.anInt8000 + this.anInt8007, this.anInt8014 - (-this.anInt7956 - -this.anInt8012), this.anInt8028 - this.anInt8000, this.anInt8012 - this.anInt8032);
+            InterfaceScale scale = this.rspsInterfaceScale();
+            if (scale == null) {
+                OpenGL.glScissor(this.anInt8000 + this.anInt8007, this.anInt8014 + this.anInt7956 - this.anInt8012,
+                    this.anInt8028 - this.anInt8000, this.anInt8012 - this.anInt8032);
+            } else {
+                int left = scale.physicalX(this.anInt8000);
+                int top = scale.physicalY(this.anInt8032);
+                int right = scale.physicalX(this.anInt8028);
+                int bottom = scale.physicalY(this.anInt8012);
+                OpenGL.glScissor(this.anInt8007 + left, this.anInt8014 + scale.height - bottom, right - left, bottom - top);
+            }
         } else {
             OpenGL.glScissor(0, 0, 0, 0);
         }
@@ -2127,9 +2156,7 @@ public final class GlToolkit extends Toolkit {
         }
         if (this.anInterface14_2 == null) {
             this.rspsStretchSync();
-            this.anInt7869 = this.anInt7864;
-            this.anInt7956 = this.anInt7904;
-            this.method6986();
+            this.rspsRestoreWindowViewport();
         }
         this.method6981();
         this.la();
@@ -2461,10 +2488,7 @@ public final class GlToolkit extends Toolkit {
             throw new RuntimeException("");
         }
         this.aClass23_Sub2_1 = null;
-        this.anInt7869 = this.anInt7864;
-        this.anInt7956 = this.anInt7904;
-        this.method6981();
-        this.method6986();
+        this.rspsRestoreWindowViewport();
         this.la();
     }
 
@@ -3429,8 +3453,10 @@ public final class GlToolkit extends Toolkit {
         @Pc(10) int[] local10 = new int[width * height];
         // A2 round 8 review: a multisampled offscreen frame (anti-aliasing) is resolved before glReadPixels can read it.
         boolean resolved = this.rspsResolveForRead();
+        InterfaceScale scale = this.rspsInterfaceScale();
+        int bottomRow = scale == null ? this.anInt7956 : scale.height - 1;
         for (@Pc(12) int local12 = 0; local12 < height; local12++) {
-            OpenGL.glReadPixelsi(x, this.anInt7956 - y - local12, width, 1, OpenGL.GL_BGRA, this.anInt8030, local10, local12 * width);
+            OpenGL.glReadPixelsi(x, bottomRow - y - local12, width, 1, OpenGL.GL_BGRA, this.anInt8030, local10, local12 * width);
         }
         if (resolved) {
             com.jagex.StretchedMode.glReadEnd();

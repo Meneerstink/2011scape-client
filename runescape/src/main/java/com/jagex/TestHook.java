@@ -830,8 +830,8 @@ public final class TestHook {
         }
         try {
             final Toolkit toolkit = Toolkit.active;
-            final int w = StretchedMode.active() ? StretchedMode.realWidth() : GameShell.canvasWid;
-            final int h = StretchedMode.active() ? StretchedMode.realHeight() : GameShell.canvasHei;
+            final int w = StretchedMode.frameWidth();
+            final int h = StretchedMode.frameHeight();
             frameWidth = w;
             frameHeight = h;
             request.complete(toolkit.na(0, 0, w, h));

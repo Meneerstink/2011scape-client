@@ -378,8 +378,8 @@ public final class RspsBugShot {
         }
         final String stem = last;
         final Canvas canvas = GameShell.canvas;
-        final int w = StretchedMode.active() ? StretchedMode.realWidth() : GameShell.canvasWid;
-        final int h = StretchedMode.active() ? StretchedMode.realHeight() : GameShell.canvasHei;
+        final int w = StretchedMode.frameWidth();
+        final int h = StretchedMode.frameHeight();
         final int[] pixels;
         try {
             pixels = Toolkit.active.na(0, 0, w, h);
