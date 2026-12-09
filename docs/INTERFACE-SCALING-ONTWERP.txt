@@ -176,3 +176,9 @@ Vervolg 09-12, ronde 2
   4 augustus 2021) en de Wiki noemen de drie modes. De Wiki-documentatie van
   uiquality geeft 0/1/2, maar onderbouwt geen fabriekswaarde. Bevestig die in
   de officiële desktopclient met nieuwe, geïsoleerde voorkeuren.
+- Lokaal gemeten bij een gamecanvas van 1260x700. DirectX en Java houden de
+  logische maat 1260x700 bij gevraagd 150%. OpenGL gebruikt bij 100% dezelfde
+  maat en bij 150% en 200% een logische maat van 905x503. In dit venster
+  begrenst de minimumhoogte 503 de effectieve schaal op ongeveer 139%.
+- De herhaalbare tl.py-scenario's staan onder docs/interface-scaling-scenarios.
+  De overzichtsfoto's staan onder C:/RSPS/screens/INTERFACE-SCALING.

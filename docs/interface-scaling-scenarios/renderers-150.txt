@@ -7,15 +7,16 @@ SETUP as ${SPELER} tele 3164 3485 0
 SETUP as ${SPELER} hud set stretchedmode.enabled false
 HOOK detail wm2
 HOOK window 1260 700
+WACHT 5
 HOOK detail dx
-WACHT 3
+WACHT 12
 HOOK stretchlayout
 FOTO 01-directx
 HOOK detail java
-WACHT 3
+WACHT 6
 HOOK stretchlayout
 FOTO 02-java
 HOOK detail gl
-WACHT 3
+WACHT 6
 HOOK stretchlayout
 FOTO 03-opengl

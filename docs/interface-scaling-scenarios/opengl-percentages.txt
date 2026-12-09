@@ -1,0 +1,21 @@
+# Start without an rsps.interfaceScale override. Resize only in windowed mode.
+NAAM interface-scaling-opengl-percentages
+SPELER teamtest2
+SETUP as ${SPELER} closeall
+SETUP as ${SPELER} tele 3164 3485 0
+SETUP as ${SPELER} hud set stretchedmode.enabled false
+HOOK detail wm2
+HOOK detail gl
+HOOK window 1260 700
+SETUP hud ${SPELER} cfg|stretchedmode.interfaceScaling=100
+WACHT 5
+HOOK stretchlayout
+FOTO 01-100
+SETUP hud ${SPELER} cfg|stretchedmode.interfaceScaling=150
+WACHT 2
+HOOK stretchlayout
+FOTO 02-150
+SETUP hud ${SPELER} cfg|stretchedmode.interfaceScaling=200
+WACHT 2
+HOOK stretchlayout
+FOTO 03-200
