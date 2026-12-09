@@ -639,10 +639,11 @@ public final class TestHook {
 
     private static Point canvasOffset(Canvas canvas) {
         final Window w = SwingUtilities.getWindowAncestor(canvas);
-        final Point c = canvas.getLocationOnScreen();
-        final Point ws = w.getLocationOnScreen();
+        // Use the same component coordinates as target() and the Swing screenshot.
+        // The heavyweight Canvas can report stale screen coordinates after a resize.
+        final Point c = SwingUtilities.convertPoint(canvas, 0, 0, w);
         final Insets in = w.getInsets();
-        return new Point(c.x - ws.x - in.left, c.y - ws.y - in.top);
+        return new Point(c.x - in.left, c.y - in.top);
     }
 
     /** The component under client-area point x,y (the game canvas or a sidebar control) and the point in its own space. */
