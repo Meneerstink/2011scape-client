@@ -1,0 +1,120 @@
+﻿INTERFACE SCALING — ontwerp en overdracht, 09-12-2026
+Basis 81b65f16, branch gpt-b/interface-scaling-0912. Registerpunten 01–10.
+
+Gedrag en bronnen
+- Clientfunctie voor de twee resizable-indelingen. Schaalkeuze in procenten,
+  eigen invoer via rechtsklik en reset naar de beeldschaal van het OS. De waarde
+  blijft bewaard per client. Een venster kan de effectieve schaal begrenzen.
+  Jagex 25-03-2026 (Mobile and Official Client Improvements):
+  https://secure.runescape.com/m=news/easter-2026--pvp-qol-improvements?oldschool=1
+- De Wiki noemt alleen resizable en Nearest-Neighbour, Linear, Bicubic. De
+  beschrijving noemt nog een schuif. De latere Jagex-update geeft de keuzelijst.
+  https://oldschool.runescape.wiki/w/Settings#Interfaces
+- Exacte desktopkeuzes, invoergrenzen en grootte per venster zijn onbevestigd.
+  De 400% uit het nieuws geldt voor Mobile. OpenRS2 2686 is een OSRS-cache
+  (build 240), zonder bewijs voor desktopgrenzen. De proefwaarden 100/150/200%
+  komen uit de kaart. Controleer de desktopkeuzelijst en de maximuminvoer in
+  de officiële client voor het definitieve paneel. Meet ook de XP-drops.
+- Voorgeschreven gedrag van 78legacy: bank, winkel, kaart, chatbox, tabs,
+  minimap, orbs, menu en tooltips volgen de UI-schaal. De scène houdt zijn
+  fysieke viewport. Posities van tegelmarkeringen en andere wereldannotaties
+  volgen de scène. Houd de Swing-zijbalk buiten de spelcanvasberekening.
+  Fixed (N460/04) blijft bij zijn huidige regels. Fullscreen valt buiten de proef.
+
+Bronnen voor code
+- donorzoek.py UIScalingMode / interface scaling / glBlitFramebuffer: 20
+  donors doorzocht. Zenyte-NR heeft RuneLite GPU en 117HD filters, Kronos-184
+  heeft RuneLite GPU; alleen lezen. OSRS-dumps-243 treft een settings-CS2;
+  tek5-client en 667-client-archief treffen blit/postprocessing. Geen directe
+  667-port aangetroffen. Eerder: SCHALING-VERSCHIL-0912.txt, R1–R4.
+- Publieke RuneLite GPU (BSD-2-Clause, 7715a1d2), GpuPlugin.java:1354–1386
+  kopieert het 2D-buffer naar een RGBA-textuur; :1414–1428 toont eerst de
+  scène-FBO en dan de UI vóór swap. :1461–1507 gebruikt premultiplied alpha,
+  UI-viewport, bron/doeldimensies en afzonderlijke filters. UIScalingMode.java
+  heeft nearest, bilinear, Mitchell, Catmull-Rom en meer.
+  https://github.com/runelite/runelite/blob/7715a1d26e6cbbfdce7ad266a39c8c3c611211a0/runelite-client/src/main/java/net/runelite/client/plugins/gpu/GpuPlugin.java#L1354
+
+Huidige route (regelnummers op 81b65f16; paden vanaf runescape/src/main/java)
+- InterfaceManager.applyMaxScreenSize:3602 gebruikt de vensterbinnenmaat.
+  Static712:50–84 en InterfaceManager:3237–3264 vragen StretchedMode.layout,
+  resizen toolkit/AWT en publiceren de canvasmaat. StretchedMode:345–449,
+  :537–545, :583–645 koppelt logische maat, fysieke canvas en muistransform.
+  InterfaceManager:3084–3097 en GameframeSwitch doen een GL-prerender tijdens
+  de overgang. Neem daar de fysieke uitvoermaat mee.
+- Client:804–866 roept InterfaceManager.method7930 (spel) of method680 (login)
+  aan. InterfaceManager.draw:729–744 tekent de SCENE-clientcode midden in de
+  boom, daarnaast MINIMAP/COMPASS/texturen. :1544–1595 tekent boom, slepen,
+  overlays, tooltip en MiniMenu; OrthoMode tekent zijn scène vooraf. Bereken
+  de wereldrect uit de SCENE-component en haar clip op de twee assen. Bewaar
+  volgorde van widgets boven de wereld; volg ook de LOGIN_SCENE-route.
+- Static294:64–81, :139–198 berekent viewport, camera en projectie, tekent
+  scène en leest schermprojecties voor HUD's. Static498:11–61 berekent viewport
+  en zoom uit breedte/hoogte. Static527 en MiniMenu consumeren projectie en
+  muis. World picking moet dezelfde ruimte delen met de scèneprojectie;
+  minimap, slepen en menu moeten in de logische UI-ruimte blijven.
+- OpenGL: GlToolkit:2119–2135 neemt de rendermaat; :1419–1420 viewport,
+  :1875–1880 scissor, :1952–1964 2D-ortho. :3353–3387 wisselt uit en resolveert.
+  StretchedMode:776–866 heeft een fullscreen kleur/diepte-FBO (soms MSAA), bij
+  eindpresentatie één blit van het hele frame. Het JAGGL-oppervlak mag binnen
+  de UI-schaalroute in fysieke pixels blijven. GlxToolkit/OrthoMode heeft een
+  afzonderlijke route die apart bewezen moet worden.
+- DirectX: D3DToolkit:497–525, :721–797 draait op venstergrote swapchain met
+  logische viewport. D3DPresent:77–134 kopieert het samengestelde frame via
+  StretchRect. Houd de wereld in de back buffer en maak een RGBA render-target
+  met depth voor UI-modellen. Blend de texture-quad met het gekozen filter.
+  Recreate bij device reset; ruim COM-references op, ook bij allocatiefouten.
+- Java: JavaToolkit:498, :1042 en :2450–2478 beheert software-raster, clip en
+  present; JavaDefaultSurface:39–70 exposeert het raster als AWT-afbeelding
+  en schaalt het hele frame via Graphics. Houd een fysiek raster met depth
+  voor de wereld. Voor echte UI-filters is een apart ARGB-raster nodig. Test
+  eerst of sprite-/vuloperaties alpha bewaren; herstel raster, clip en stride
+  bij wisselen. SSE gebruikt een eigen native pad; de Java-fallback moet
+  expliciet meeschakelen als deze renderer klaar is.
+
+Uitvoering
+1. Schrijf een regressie op de geometrie: beide fysieke afmetingen blijven
+   gelijk, logische maat krimpt, kliktransform en de halve-open clip komen
+   overeen. Hergebruik het minimum 765x503 uit StretchedMode. Houd gevraagde
+   schaal en effectieve vensterschaal apart. 100% en Fixed zijn identiteit.
+   Publiceer één geometrie voor tekenen, input en screenshots. Zet de
+   experimentele optie standaard uit. In resizable krijgt Interface scaling
+   voorrang op hele-frame Stretched Mode zolang de renderer haar ondersteunt.
+2. Eerste GL-stap: geef de layout onafhankelijke logische afmetingen. Teken
+   met logisch ortho en vertaal rechthoekranden/clip voor de fysieke GL-viewport.
+   De JAGGL-scène wordt fysiek gerasterd. Bewaar de cameraafstand en het
+   fysieke zoomgedrag en breng de projectie terug naar de ruimte die de
+   interface en world picking gebruiken. Dit geeft zichtbare geometrie en
+   wereldresolutie vóór de filterpass. Test AA, framebufferwissels (bloom,
+   modelpreview en login), klikranden en screencaptures.
+3. Voltooi GL UI-textuur: onderbreek de UI-pass bij SCENE of maak een
+   scene-prepass met dezelfde z-volgorde. Bind logische RGBA-textuur + depth
+   voor widgets, maak transparant leeg, teken boven de gaande wereld en blend
+   de tekstuur voor flip. JAGGL biedt glBlendFunc maar geen aparte alpha-factor
+   in Java. Gewone SRC_ALPHA op de alpha van een leeg target levert a²; bewijs
+   juiste premultiplied compositie vóór gebruik. Check ook additieve sprites
+   en transparante chat, cirkelclipping en typen UI-modellen. Filter alleen de
+   UI-textuur (nearest/linear sampler, bicubic shader) met identieke randen.
+   Geometrie, clip, renderstates, resolutie van readbacks en levensduur van
+   buffers moeten hetzelfde gedrag geven aan spelbeeld en TestHook/RspsBugShot.
+4. Hergebruik de bewezen scheiding in D3D en Java. Zet pas daarna UI scaling
+   aan voor die renderers. In compatibiliteitsmodus moet een ontbrekende
+   capability de bestaande layout/present samen herstellen.
+5. Paneel/prefs: RspsHudConfig:1114–1118 en RspsSidebar:1094–1124 zijn de
+   integratiepunten naast Stretched Mode. Bewaar alleen de gevraagde waarde
+   en mode, reset via het actuele monitordisplay. Controleer GraphicsConfiguration
+   getDefaultTransform tegen de JVM/Windows-DPI-instellingen van de launcher
+   om dubbele OS-schaal te vermijden. Voor het spelvenster noteert Claude
+   daarna de exacte settings-interface/script-id's en server/cacheactie.
+6. Overlays: Static294:174–184 mengt nu scene-overlays, infotegels en skull.
+   Houd tile markers en geprojecteerde positie in de wereldruimte en teken
+   losse panels in de UI-pass onder bank/GE. Controleer locators, XP-drops,
+   minimap en contextmenu apart op volgorde en klik.
+7. Test achter de overige vensters via TestHook en teamtest2. Maak per reeks
+   een _overzicht.png voor 944x581, ca. 960x1000 en 1874x989 (100/150/200%).
+   Resize, Fixed/resizable, relog/restart, wissel 100/200 terwijl bank, winkel
+   en kaart openstaan. Doe een sleepactie, randmenu, minimap- en wereldklik,
+   en test beide opties tegelijk. Vergelijk bij stilstaande camera objectranden
+   en oorsprong van de wereld. Drops, pets, Collection Log, winkels, examines,
+   teleports en dood/PvP hebben geen eigen gewijzigde serverroute; kaart,
+   vensterinteractie, previews en HUD blijven wel visuele proeven. Geluid raakt
+   deze renderroute niet.
