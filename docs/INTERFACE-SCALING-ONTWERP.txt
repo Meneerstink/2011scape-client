@@ -62,7 +62,10 @@ Huidige route (regelnummers op 81b65f16; paden vanaf runescape/src/main/java)
   logische viewport. D3DPresent:77–134 kopieert het samengestelde frame via
   StretchRect. Houd de wereld in de back buffer en maak een RGBA render-target
   met depth voor UI-modellen. Blend de texture-quad met het gekozen filter.
-  Recreate bij device reset; ruim COM-references op, ook bij allocatiefouten.
+  De gebruikte jagdx-binding heeft GetRenderTarget en StretchRect, maar geen
+  SetRenderTarget. Bewijs eerst een route naar een schrijfbaar doel (en dus
+  ook hoe depth wordt gebonden). Houd de D3D-optie uit zolang dat ontbreekt.
+  Herbouw doelen bij device reset en ruim COM-references op, ook bij fouten.
 - Java: JavaToolkit:498, :1042 en :2450–2478 beheert software-raster, clip en
   present; JavaDefaultSurface:39–70 exposeert het raster als AWT-afbeelding
   en schaalt het hele frame via Graphics. Houd een fysiek raster met depth
@@ -118,3 +121,38 @@ Uitvoering
    teleports en dood/PvP hebben geen eigen gewijzigde serverroute; kaart,
    vensterinteractie, previews en HUD blijven wel visuele proeven. Geluid raakt
    deze renderroute niet.
+
+Overdracht run 1 (b4eaf9aa)
+- Proef aan via -Drsps.interfaceScale=150, of via :client:run met
+  -Prsps.interfaceScale=150. Zonder die optie blijft de bestaande route actief.
+  Via RestartClient.ps1 kan ORG_GRADLE_PROJECT_rsps.interfaceScale op 150
+  worden gezet. Gebruik slot 2, lokale testserver, teamtest2, TL_SLOT=2 en
+  eigen testprefs. Start low detail en laat alleen TestHook de client bedienen.
+- InterfaceScale beheert layout, drawable en muis via pixelcentra. Keep-aspect
+  volgt het bestaande schaalplafond met minimum 765x503. In het spel is 150%
+  effectief ongeveer 116% bij 944x581 en 125% bij 960x1000. Bij 1874x989 haalt
+  de proef wel 150%. De optie krijgt in OpenGL voorrang op Stretched Mode.
+  Fixed, niet-OpenGL en fullscreen volgen de bestaande rendererroute.
+- GlToolkit projecteert UI en wereld op een drawable op vensterresolutie.
+  De UI-textuur met afzonderlijke filters is de eerstvolgende bouwstap.
+  Bewijs ook een identieke camera/projectie bij gelijke venstermaat en
+  schaalwissels, inclusief modelpreviews, AA en render-targetwissels.
+- InterfaceScalingRegressionTest werd rood op de oude route (150% logical
+  layout) en is groen op de branch. Ook stretchedModeRegression,
+  stretchedSwitchSurfaceRegression, stretchedFrameRegression en client:jar
+  slaagden lokaal. Gebruik --no-configuration-cache --priority low.
+- Testclient op 150%: drie maten (944x581, 960x1000, 1874x989), inventoryknop,
+  rechtsklikmenu aan de rand, tooltip, lopen via wereld/minimap, Fixed heen
+  en terug, en een blauwe ranging potion naar een leeg inventoryvak slepen.
+  Het venster is gemeten via 'HOOK state'. FOTO neemt ook de 30 px Swing-rail
+  mee. Het oude 'HOOK stretchlayout' rapporteert voor deze route de uitvoer-
+  maat als logical, dus gebruik dat veld nog niet als bewijs van de UI-maat.
+- De drie tl.py-scenario's staan onder docs/interface-scaling-scenarios.
+  Voer ze in de volgorde vensters, klikken, slotwissel uit. Slotwissel rekent
+  op een blauwe potion bovenin en een leeg doelvak, zoals bij de proefgear.
+  De overzichtsfoto's staan in C:/RSPS/screens/INTERFACE-SCALING/ onder
+  opengl-150, opengl-150-klikken en opengl-150-slotwissel.
+- Claude: bekijk de menuplaatsing, tooltip, Fixed-overgang en potionwissel.
+  Herhaal met 100/150/200% bij stilstaande camera, met de twee schaalopties
+  tegelijk, en met bank, winkel, kaart, relog, rendererwissels en overlays.
+  De offici?le desktopwaarden en settings-integratie staan open bij punt 11.
