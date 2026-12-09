@@ -1,0 +1,43 @@
+# Use OpenGL resizable with Stretched Mode off and the inventory tab open.
+NAAM interface-scaling-opengl-150-overlays
+SPELER teamtest2
+SETUP as ${SPELER} closeall
+SETUP as ${SPELER} empty
+SETUP as ${SPELER} tele 3164 3485 0
+SETUP as ${SPELER} hud set boosts.enabled true
+SETUP as ${SPELER} hud set boosts.displayPanel true
+SETUP as ${SPELER} hud set tileindicators.enabled true
+SETUP as ${SPELER} hud set tileindicators.highlightHoveredTile true
+SETUP as ${SPELER} hud set tileindicators.highlightHoveredColor ffff00ff
+SETUP as ${SPELER} hud set groundmarkers.enabled true
+SETUP as ${SPELER} hud set groundmarkers.markerColor ff00ffff
+SETUP as ${SPELER} item 23159 1
+SETUP as ${SPELER} item 526 1
+SETUP as ${SPELER} setxp prayer 14000000
+SETUP hud ${SPELER} cfg|stretchedmode.interfaceScaling=150
+WACHT 3
+HOOK stretchlayout
+HOOK move 670 440
+WACHT 1
+FOTO 01-hovered-tile
+HOOK keydown SHIFT
+KLIK 670 440 right
+FOTO 02-mark-menu
+HOOK keyup SHIFT
+KLIK 627 498
+HOOK move 740 445
+WACHT 1
+FOTO 03-ground-marker
+SETUP as ${SPELER} drink super combat
+WACHT 1
+FOTO 04-boosts
+KLIK 1092 263
+# XP is awarded two server ticks after the bury animation starts.
+WACHT 1.1
+FOTO 05-xp-drop
+HOOK keydown SHIFT
+KLIK 670 440 right
+HOOK keyup SHIFT
+KLIK 627 498
+HOOK move 740 445
+FOTO 06-marker-removed
