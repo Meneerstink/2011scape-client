@@ -345,9 +345,11 @@ public final class TestHook {
             }
             case "stretchlayout":
                 return "ok layout window=" + GameShell.frameWid + "x" + GameShell.frameHei
-                    + " logical=" + StretchedMode.realWidth() + "x" + StretchedMode.realHeight()
+                    + " logical=" + GameShell.canvasWid + "x" + GameShell.canvasHei
                     + " drawn=" + StretchedMode.stretchedWidth() + "x" + StretchedMode.stretchedHeight()
-                    + " offset=" + StretchedMode.drawX() + "," + StretchedMode.drawY();
+                    + " offset=" + StretchedMode.drawX() + "," + StretchedMode.drawY()
+                    + " renderer=" + (Toolkit.active == null ? "none" : Toolkit.active.getClass().getSimpleName())
+                    + " interfaceScaled=" + (StretchedMode.interfaceScale() != null);
             case "move":
                 mouse(MouseEvent.MOUSE_MOVED, i(p, 0), i(p, 1), 0, 0);
                 return "ok";

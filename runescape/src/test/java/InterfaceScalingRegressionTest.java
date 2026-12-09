@@ -78,12 +78,28 @@ public final class InterfaceScalingRegressionTest {
         check(StretchedMode.active() && StretchedMode.interfaceScale() == null, "fixed keeps its whole-frame stretch");
         check(GameShell.canvasWid == 765 && GameShell.canvasHei == 503, "fixed layout");
 
-        StretchedMode.glToolkit(false);
-        StretchedMode.configure(false, false, false, false, 50);
-        window(1874, 989, false);
-        check(GameShell.canvasWid == 1874 && GameShell.canvasHei == 989, "unsupported renderer keeps its layout");
         System.clearProperty("rsps.interfaceScale");
+        StretchedMode.configure(false, false, false, false, 50);
+        StretchedMode.configure(false, false, false, false, 50, 150);
+        StretchedMode.glToolkit(false);
+        StretchedMode.d3dToolkit(true);
+        checkUnsupportedRenderer("DirectX");
+        StretchedMode.d3dToolkit(false);
+        StretchedMode.swToolkit(true);
+        checkUnsupportedRenderer("Java");
+        StretchedMode.swToolkit(false);
+        StretchedMode.glToolkit(true);
+        window(1874, 989, false);
+        check(GameShell.canvasWid == 1249 && GameShell.canvasHei == 659 && StretchedMode.interfaceScale() != null,
+            "returning to OpenGL restores the saved scale");
         System.out.println("Interface scaling layout regression PASS");
+    }
+
+    private static void checkUnsupportedRenderer(String renderer) {
+        window(1874, 989, false);
+        check(GameShell.canvasWid == 1874 && GameShell.canvasHei == 989, renderer + " keeps the 100% layout");
+        check(StretchedMode.interfaceScale() == null, renderer + " clears the interface transform");
+        check(StretchedMode.mouseX(935) == 935 && StretchedMode.mouseY(450) == 450, renderer + " keeps pointer coordinates");
     }
 
     private static void window(int width, int height, boolean fixed) {

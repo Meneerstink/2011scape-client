@@ -1,0 +1,21 @@
+# Start the test client with rsps.interfaceScale=150 and Stretched Mode off.
+# Compare DX and Java with OpenGL in the same window and with the camera still.
+NAAM interface-scaling-renderers-150
+SPELER teamtest2
+SETUP as ${SPELER} closeall
+SETUP as ${SPELER} tele 3164 3485 0
+SETUP as ${SPELER} hud set stretchedmode.enabled false
+HOOK detail wm2
+HOOK window 1260 700
+HOOK detail dx
+WACHT 3
+HOOK stretchlayout
+FOTO 01-directx
+HOOK detail java
+WACHT 3
+HOOK stretchlayout
+FOTO 02-java
+HOOK detail gl
+WACHT 3
+HOOK stretchlayout
+FOTO 03-opengl

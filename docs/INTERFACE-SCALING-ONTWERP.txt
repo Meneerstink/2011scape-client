@@ -156,3 +156,23 @@ Overdracht run 1 (b4eaf9aa)
   Herhaal met 100/150/200% bij stilstaande camera, met de twee schaalopties
   tegelijk, en met bank, winkel, kaart, relog, rendererwissels en overlays.
   De offici?le desktopwaarden en settings-integratie staan open bij punt 11.
+Vervolg 09-12, ronde 2
+- DirectX en Java houden de bestaande layout bij een gevraagd percentage
+  boven 100. De instelling blijft bewaard voor terugkeer naar OpenGL.
+  jagdx biedt geen SetRenderTarget voor het afzonderlijk tekenen van de UI.
+  JavaToolkit tekent wereld en widgets op hetzelfde software-raster. Een
+  afzonderlijke UI-pass vereist een alpha-raster en consistente alpha voor
+  sprites, modellen en alle vuloperaties. Beide wijzigingen raken de hele
+  renderer, dus de bestaande 100%-route blijft hier in gebruik.
+- De huidige OpenGL-route tekent widgets rechtstreeks in het fysieke
+  framebuffer. Een filter op de bestaande eindblit zou ook de 3D-wereld
+  resamplen. Een UI-filter vraagt een aparte texture-pass die de volgorde
+  rond SCENE bewaart en transparante widgets correct mengt. De Java-binding
+  biedt glBlendFunc, maar geen glBlendFuncSeparate. Controleer bij een proef
+  eerst transparante chat, additieve sprites en UI-modellen met depth.
+- Voorstel voor Claude: stretchedmode.interfaceScalingMode met waarden
+  NEAREST_NEIGHBOUR, LINEAR en BICUBIC. Voeg de sleutel toe zodra de renderpass
+  werkt en de standaard is bevestigd. Jagex (New Client Features: Milestone 2,
+  4 augustus 2021) en de Wiki noemen de drie modes. De Wiki-documentatie van
+  uiquality geeft 0/1/2, maar onderbouwt geen fabriekswaarde. Bevestig die in
+  de officiële desktopclient met nieuwe, geïsoleerde voorkeuren.

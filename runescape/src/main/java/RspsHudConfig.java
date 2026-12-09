@@ -382,8 +382,9 @@ final class RspsHudConfig {
         // OpenGL only for now (other renderers, fixed and fullscreen keep their old route); 100 = off. Works whether or not the
         // Stretched Mode plugin is on, and goes before its stretching in resizable. Kept like the other Stretched keys (client file).
         integer(st, "interfaceScaling", "Interface scaling",
-            "Resizable mode, OpenGL: makes only the interface bigger (windows, chatbox, side panel, orbs, menus);"
-                + "<br>the world keeps the full resolution of your window. 100% = off.",
+            "Makes windows, chat, side panels, orbs and menus bigger in resizable OpenGL."
+                + "<br>The world keeps its full resolution. 100% = off."
+                + "<br>DirectX and Software use 100% interface scaling.",
             100, 100, 400, null);
 
         // v4 (user 2026-10-12, layout version C): Gear Switcher + PK Hotkeys are ONE plugin page ("Bruine Bonen Technologia",
