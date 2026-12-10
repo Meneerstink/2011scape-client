@@ -30,7 +30,7 @@ final class RspsFunctionKeys {
         // 12 the Logout tab, Settings / Emotes / Music moved one slot right (13 / 14 / 15), Notes gone. The setting keys stay
         // ("friendschat" = Clan Chat, "clanchat" = Account Management) so saved bindings keep their tab.
         {"friends", "Friends List", "F8", "9"},
-        {"friendschat", "Clan Chat", "F7", "10"},
+        {"friendschat", "Clan Chat", "F7", "8"}, // TAB-SUMMONING-CLANCHAT/24: Clan Chat is the first button (tab 8)
         {"logout", "Logout", "NONE", "12"},
         {"settings", "Settings", "F10", "13"},
         {"emotes", "Emotes", "F11", "14"},
