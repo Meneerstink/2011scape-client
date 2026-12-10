@@ -182,9 +182,15 @@ public final class Sprites {
         }
 
         image = IndexedImage.load(sprites, nameIconsGroup, 0);
-        nameIcons = new Sprite[image.length];
+        // TAB-SUMMONING-CLANCHAT (10-12): name icon <img=4> = the DMM world star (OSRS sprite 1238, cache group DMM_STAR_GROUP,
+        // BottomTabRowTool) for 'DMM 345' in the Friends List and the Clan Chat member list. Absent group: the 4 old icons only.
+        @Pc(305) IndexedImage star = dmmStarPresent(sprites) ? IndexedImage.loadFirst(sprites, DMM_STAR_GROUP, 0) : null;
+        nameIcons = new Sprite[image.length + (star == null ? 0 : 1)];
         for (@Pc(310) int i = 0; i < image.length; i++) {
             nameIcons[i] = toolkit.createSprite(image[i], true);
+        }
+        if (star != null) {
+            nameIcons[image.length] = toolkit.createSprite(star, true);
         }
 
         compass = toolkit.createSprite(IndexedImage.loadFirst(sprites, compassGroup, 0), true);
@@ -264,11 +270,22 @@ public final class Sprites {
         if (sprites.fileready(hintMapedgeGroup)) {
             count++;
         }
+        if (!dmmStarPresent(sprites) || sprites.fileready(DMM_STAR_GROUP)) {
+            count++;
+        }
         return count;
     }
 
     @OriginalMember(owner = "client!vp", name = "e", descriptor = "(B)I")
     public static int totalCount() {
-        return 15;
+        return 16;
+    }
+
+    /** TAB-SUMMONING-CLANCHAT (10-12): sprite group of the DMM star name icon (BottomTabRowTool.DMM_STAR). */
+    public static final int DMM_STAR_GROUP = 9554;
+
+    /** False for an older cache without the star, so loading never waits for a group that does not exist. */
+    private static boolean dmmStarPresent(js5 sprites) {
+        return sprites.groupSize() > DMM_STAR_GROUP && sprites.isValidGroup(DMM_STAR_GROUP);
     }
 }

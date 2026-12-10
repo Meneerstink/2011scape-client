@@ -26,13 +26,16 @@ final class RspsFunctionKeys {
         {"equipment", "Worn Equipment", "F4", "5"},
         {"prayer", "Prayer", "F5", "6"},
         {"magic", "Magic", "F6", "7"},
+        // TAB-SUMMONING-CLANCHAT (owner 2026-12-10): slot 10 holds the Clan Chat (the renamed Friends Chat), 11 Account Management,
+        // 12 the Logout tab, Settings / Emotes / Music moved one slot right (13 / 14 / 15), Notes gone. The setting keys stay
+        // ("friendschat" = Clan Chat, "clanchat" = Account Management) so saved bindings keep their tab.
         {"friends", "Friends List", "F8", "9"},
-        {"friendschat", "Friends Chat", "F9", "10"},
-        {"logout", "Logout", "NONE", "99"},
-        {"settings", "Settings", "F10", "12"},
-        {"emotes", "Emotes", "F11", "13"},
-        {"clanchat", "Clan Chat", "F7", "11"},
-        {"music", "Music Player", "F12", "14"},
+        {"friendschat", "Clan Chat", "F7", "10"},
+        {"logout", "Logout", "NONE", "12"},
+        {"settings", "Settings", "F10", "13"},
+        {"emotes", "Emotes", "F11", "14"},
+        {"clanchat", "Account Management", "F9", "11"},
+        {"music", "Music Player", "F12", "15"},
     };
 
     /** Clientscript that switches the side panel to a tab slot (server Player.focusTab sends the same). */
