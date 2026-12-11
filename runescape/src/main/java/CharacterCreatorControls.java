@@ -32,6 +32,10 @@ final class CharacterCreatorControls {
         return component == highlighted;
     }
 
+    static boolean hasHighlightedControl() {
+        return highlighted != null;
+    }
+
     static int yaw(Component component) {
         return isDoll(component) ? (component.yan2d + dragYaw) & YAW_MASK : component.yan2d;
     }
@@ -40,7 +44,7 @@ final class CharacterCreatorControls {
         int hoverSlot = highlighted == null ? -1 : highlighted.slot;
         if (component.slot == SKIN_SELECTION && hoverSlot >= FIRST_SKIN_SWATCH && hoverSlot < FIRST_CLOTHING_SWATCH) {
             String name = swatchName(highlighted);
-            return name == null ? text : "<col=eed19a>Preview: " + name + "</col>";
+            return name == null ? text : "<col=eed19a>" + name + "</col>";
         }
         if (component.slot != LIST_COLOUR) {
             return text;
