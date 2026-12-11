@@ -144,6 +144,73 @@ final class RspsOrbs {
         return p != null && (p[0] < p[4] || p[1] < p[5] || p[0] + p[2] > p[4] + p[6] || p[1] + p[3] > p[5] + p[7]);
     }
 
+    /**
+     * MINIMAP-OVERLAP-FIXED (eigenaar 11-12 'overlapt me inventory met de minimap ... en de summoning orb'; summoning orb Alt-dragged
+     * to 542,154, half under the tab stones that start at y 168): 548 draws the minimap corner before the tab stones and the
+     * inventory, so an orb dragged over them was painted over. While a fixed-mode orb (or the spec orb) stands outside its corner,
+     * InterfaceManager.draw draws the child of {@code children} that holds that orb (the orb's own 548 slot or one of the layers
+     * above it) after its siblings. The minimap corner never reaches the side panel, so only the dragged orb changes; with every orb
+     * at home this is -1 and the game's own order stays.
+     *
+     * @return the index in {@code children} to draw last, or -1
+     */
+    static int drawLast(Component[] children, int parent) {
+        if (InterfaceManager.topLevelInterface != FIXED || children.length == 0) {
+            return -1;
+        }
+        int orb = fixedOrbOutside();
+        if (orb < 0) {
+            return -1;
+        }
+        int orbSlot = slot(orb);
+        for (int i = 0; i < children.length; i++) {
+            Component child = children[i];
+            if (child != null && child.layer == parent && (child.slot >>> 16) == FIXED && holds(child.slot, orbSlot)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The fixed-mode orb (index into NAMES) placed (partly) outside its minimap corner, or -1. The spec orb is drawn with the run orb
+     * ({@link #drawn}), so a spec orb outside the corner answers RUN.
+     */
+    static int fixedOrbOutside() {
+        int[] corner = null;
+        for (int i = 0; i < NAMES.length; i++) {
+            int[] p = placed[i];
+            if (p == null) {
+                continue;
+            }
+            corner = p;
+            if (outsideCorner(p)) {
+                return i;
+            }
+        }
+        if (corner != null && specX >= 0
+            && outsideCorner(new int[]{specX, specY, SPEC_WIDTH, SPEC_HEIGHT, corner[4], corner[5], corner[6], corner[7]})) {
+            return RUN;
+        }
+        return -1;
+    }
+
+    /** True when {@code slot} is {@code orbSlot} or one of the layers above it. */
+    static boolean holds(int slot, int orbSlot) {
+        int s = orbSlot;
+        for (int depth = 0; depth < 32 && s != -1; depth++) {
+            if (s == slot) {
+                return true;
+            }
+            Component c = InterfaceList.getComponent(s, -1);
+            if (c == null) {
+                return false;
+            }
+            s = c.layer;
+        }
+        return false;
+    }
+
     /** InterfaceManager.reposition: remember the game's own spot and apply the orb's shift. */
     static void reposition(Component component) {
         int iface = component.slot >>> 16;

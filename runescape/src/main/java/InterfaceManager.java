@@ -577,7 +577,14 @@ public final class InterfaceManager {
     public static void draw(@OriginalArg(2) Component[] children, @OriginalArg(0) int parent, @OriginalArg(1) int screenX, @OriginalArg(10) int screenY, @OriginalArg(3) int x1, @OriginalArg(4) int y1, @OriginalArg(9) int x2, @OriginalArg(5) int y2, @OriginalArg(6) int boundRectangle, @OriginalArg(7) boolean aspectRatio) {
         Toolkit.active.KA(x1, y1, x2, y2);
 
-        for (@Pc(13) int i = 0; i < children.length; i++) {
+        // MINIMAP-OVERLAP-FIXED: an orb the player Alt-dragged out of the fixed minimap corner is drawn on top of the tab stones and
+        // the inventory - the branch that holds the corner is drawn after its siblings (index -1 = the game's own order).
+        @Pc(13) int last = RspsOrbs.drawLast(children, parent);
+        for (@Pc(13) int step = 0, steps = children.length + (last >= 0 ? 1 : 0); step < steps; step++) {
+            if (step == last) {
+                continue;
+            }
+            @Pc(13) int i = step < children.length ? step : last;
             @Pc(19) Component child = children[i];
             if ((child == null) || ((parent != child.layer) && ((parent != ROOT) || (dragSource != child)))) {
                 continue;

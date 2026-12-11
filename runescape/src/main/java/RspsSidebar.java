@@ -994,6 +994,17 @@ final class RspsSidebar extends JPanel {
             }
         });
         main.add(reset);
+        // CLIENT-VENSTER-OSRS: the window has RuneLite's title bar now (no AWT menu bar); its only item, the graphics-profile
+        // restore, moved here.
+        if ("stretchedmode".equals(pluginId)) {
+            JButton restore = new JButton("Restore " + RspsGraphicsProfile.NAME + " v" + RspsGraphicsProfile.VERSION + " graphics");
+            restore.setName("restoreGraphics");
+            restore.setAlignmentX(Component.LEFT_ALIGNMENT);
+            restore.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+            restore.addActionListener(e -> RspsGraphicsProfile.requestRestore());
+            main.add(Box.createVerticalStrut(5));
+            main.add(restore);
+        }
         content.add(scroll(main), BorderLayout.CENTER);
         content.revalidate();
         content.repaint();

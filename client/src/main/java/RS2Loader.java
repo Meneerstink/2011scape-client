@@ -95,16 +95,15 @@ public final class RS2Loader implements AppletStub {
             .map(file -> Toolkit.getDefaultToolkit().getImage(getClass().getResource(file)))
             .collect(Collectors.toList());
 
-        var frame = new Frame("78");
-        frame.setIconImages(images);
-        var menuBar = new java.awt.MenuBar();
-        var graphicsMenu = new java.awt.Menu("Graphics");
-        var restoreGraphics = new java.awt.MenuItem("Restore " + RspsGraphicsProfile.NAME
-                + " v" + RspsGraphicsProfile.VERSION + " defaults");
-        restoreGraphics.addActionListener(event -> RspsGraphicsProfile.requestRestore());
-        graphicsMenu.add(restoreGraphics);
-        menuBar.add(graphicsMenu);
-        frame.setMenuBar(menuBar);
+        // CLIENT-VENSTER-OSRS: RuneLite's window (thin dark title bar, no menu bar, 4 px border) - RspsWindow. The graphics-profile
+        // restore that was this frame's "Graphics" menu is on the Stretched Mode page of the sidebar.
+        Frame frame;
+        try {
+            frame = RspsWindow.create("78", images);
+        } catch (Exception swingFailed) {
+            frame = new Frame("78");
+            frame.setIconImages(images);
+        }
 
         frame.add(applet);
         // A2 round 4: the client's own Stretched Mode settings (RuneLite client config) before the sidebar shows them.
