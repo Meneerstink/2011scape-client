@@ -55,6 +55,7 @@ public final class GraphicsDefaults {
     public GraphicsDefaults(@OriginalArg(0) js5 js5) {
         @Pc(30) byte[] data = js5.getfile(DefaultsGroup.GRAPHICS);
         this.decode(new Packet(data));
+        SkinColours78.extend(this.recol_s, this.recol_d); // 78legacy INTRO-NIEUW/16: extra huidkleuren vanaf index 12
     }
 
     @OriginalMember(owner = "client!aba", name = "a", descriptor = "(Lclient!ge;I)V")
