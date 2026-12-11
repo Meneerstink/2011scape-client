@@ -108,6 +108,12 @@ public final class IDKType {
             if (meshes[i] != null && meshes[i].version < 13) {
                 meshes[i].upscale();
             }
+            // RSPS INTRO-NIEUW/36 (11-12): a Legendary Look kit (652+) uses the OSRS Ankou-mask dialogue head; like an OSRS
+            // item head (ObjType.headModel) it must be fitted onto the HD head rig, else it shows at a third of the size in
+            // the top-right of the chathead box. fit() leaves native 667 kit heads (HD labels) alone.
+            if (meshes[i] != null) {
+                com.jagex.graphics.OsrsChatheadFit.fit(meshes[i]);
+            }
         }
 
         @Pc(102) Mesh mesh = new Mesh(meshes, count);
