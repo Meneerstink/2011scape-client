@@ -954,6 +954,9 @@ public final class InterfaceManager {
                 }
 
                 if (currentlyDirtyRect[rectangle] || rectDebug > 1) {
+                    if (CharacterCreatorControls.isHighlighted(child)) {
+                        Toolkit.active.outlineRect(offsetX, offsetY, child.width, child.height, 0xEED19A, 0);
+                    }
                     if (child.type == Component.TYPE_RECTANGLE) {
                         if (transparency == 0) {
                             if (child.filled) {
@@ -981,7 +984,7 @@ public final class InterfaceManager {
 
                         if (font != null) {
                             @Pc(323) int colour = child.colour;
-                            @Pc(1533) String text = child.text;
+                            @Pc(1533) String text = CharacterCreatorControls.colourText(child, child.text);
 
                             if (child.invObject != -1) {
                                 @Pc(1543) ObjType objType = ObjTypeList.instance.list(child.invObject);
@@ -1220,14 +1223,14 @@ public final class InterfaceManager {
 
                             if (child.orthoView) {
                                 Static59.aMatrix_5.makeRotationX(child.xan2d);
-                                Static59.aMatrix_5.rotateAxisY(child.yan2d);
+                                Static59.aMatrix_5.rotateAxisY(CharacterCreatorControls.yaw(child));
                                 Static59.aMatrix_5.rotateAxisZ(child.zan2d);
                                 Static59.aMatrix_5.translate(child.modelOriginX, child.modelOriginY, child.modelOriginZ);
                             } else {
                                 @Pc(936) int local936 = Trig1.SIN[child.xan2d << 3] * (child.zoom2d << 2) >> 14;
                                 @Pc(938) int local938 = Trig1.COS[child.xan2d << 3] * (child.zoom2d << 2) >> 14;
                                 Static59.aMatrix_5.makeRotationZ(-child.zan2d << 3);
-                                Static59.aMatrix_5.rotateAxisY(child.yan2d << 3);
+                                Static59.aMatrix_5.rotateAxisY(CharacterCreatorControls.yaw(child) << 3);
                                 Static59.aMatrix_5.translate(child.xof2d << 2, minY + (child.yof2d << 2) + local936, (child.yof2d << 2) + local938);
                                 Static59.aMatrix_5.rotateAxisX(child.xan2d << 3);
                             }
@@ -1648,7 +1651,7 @@ public final class InterfaceManager {
                 y2 = endY < parentY2 || freeOrb ? endY : parentY2;
             }
 
-            if ((component.type == Component.TYPE_LAYER) || component.hasHook || (serverActiveProperties(component).events != 0) || (component == dragLayer) || (component.clientcode == ComponentClientCode.MINIMAP) || (component.clientcode == ComponentClientCode.WORLD_MAP_OPTIONS) || (component.clientcode == ComponentClientCode.SCENE) || (component.clientcode == ComponentClientCode.LOGIN_SCENE)) {
+            if ((component.type == Component.TYPE_LAYER) || component.hasHook || (serverActiveProperties(component).events != 0) || (component == dragLayer) || CharacterCreatorControls.isDoll(component) || (component.clientcode == ComponentClientCode.MINIMAP) || (component.clientcode == ComponentClientCode.WORLD_MAP_OPTIONS) || (component.clientcode == ComponentClientCode.SCENE) || (component.clientcode == ComponentClientCode.LOGIN_SCENE)) {
                 if (isHidden(component)) {
                     continue;
                 }
@@ -1776,6 +1779,12 @@ public final class InterfaceManager {
                         } else {
                             clicked = true;
                         }
+                    }
+
+                    if (CharacterCreatorControls.owns(component)) {
+                        CharacterCreatorControls.update(component, hovered && !MiniMenu.open && !targetMode,
+                            clicked && !MiniMenu.open && !targetMode, MouseMonitor.instance.isLeftDown(),
+                            MouseMonitor.instance.getRecordedX(), (serverActiveProperties(component).events & 2) != 0);
                     }
 
                     if (component.opKeys != null && !debugconsole.isOpen()) {
@@ -3481,6 +3490,9 @@ public final class InterfaceManager {
     @OriginalMember(owner = "client!od", name = "a", descriptor = "(BZZLclient!aha;)V")
     public static void closeSubInterface(@OriginalArg(3) SubInterface sub, @OriginalArg(2) boolean discard, @OriginalArg(1) boolean fromClient) {
         @Pc(6) int subId = sub.id;
+        if (subId == CharacterCreatorControls.INTERFACE) {
+            CharacterCreatorControls.reset();
+        }
         @Pc(10) int idAndSlot = (int) sub.key;
         sub.unlink();
         AvTrace.log("if close " + subId + " at " + (idAndSlot >>> 16) + ":" + (idAndSlot & 0xFFFF) + " type=" + sub.type
