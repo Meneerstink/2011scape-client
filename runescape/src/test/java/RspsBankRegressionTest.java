@@ -16,8 +16,6 @@ public final class RspsBankRegressionTest {
     private static int assertions;
 
     public static void main(String[] args) {
-        itemMenus();
-        placeholder();
         sideInventory();
         buttons();
         System.out.println("RspsBankRegressionTest: " + assertions + " assertions passed");
@@ -70,6 +68,7 @@ public final class RspsBankRegressionTest {
                 case PUSH_VAR: is.push(operand == RspsBank.VARP_CUSTOM_QUANTITY ? custom : 0); break;
                 case INV_GETOBJ: is.pop(); is.pop(); is.push(4151); break;
                 case INV_GETNUM: is.pop(); is.pop(); is.push(bankCount); break;
+                case INV_TOTAL: is.pop(); is.pop(); is.push(bankCount); break;
                 case INV_SIZE: is.pop(); is.push(28); break;
                 case OC_NAME: is.pop(); ss.push("Abyssal whip"); break;
                 // 06-12 (nachtsuite rood 'opcode 4202 is not modelled (script 1540)'): the bank side inventory now reads the item's
@@ -160,56 +159,23 @@ public final class RspsBankRegressionTest {
         return out;
     }
 
-    /** OSRS script 669 for every default quantity, with and without a custom amount and 'Always set placeholders'. */
-    static void itemMenus() {
-        Run one = run(RspsBank.itemOps(RspsBank.MODE_ONE, false), new int[] {3}, new String[0], 40, 0);
-        equal(Arrays.asList("Withdraw-1", "", "Withdraw-5", "Withdraw-10", "", "Withdraw-X", "Withdraw-All", "Withdraw-All-but-1", "Placeholder", "Examine<col=ff9040>"), shown(one.ops), "default 1");
-        equal(40, one.count, "count shown");
-        check(!one.noNum && one.transparency == 0, "an item is drawn normally");
-        equal("<col=ff981f>Abyssal whip", one.opBase, "opbase");
-
-        Run all = run(RspsBank.itemOps(RspsBank.MODE_ALL, true), new int[] {3}, new String[0], 40, 25);
-        equal(Arrays.asList("Withdraw-All", "Withdraw-1", "Withdraw-5", "Withdraw-10", "Withdraw-25", "Withdraw-X", "Withdraw-All", "Withdraw-All-but-1", "", "Examine<col=ff9040>"), shown(all.ops), "default All, n 25, always placeholder");
-
-        equal("Withdraw-25", run(RspsBank.itemOps(RspsBank.MODE_X, false), new int[] {0}, new String[0], 5, 25).ops[0], "default X uses n");
-        equal("Withdraw-1", run(RspsBank.itemOps(RspsBank.MODE_X, false), new int[] {0}, new String[0], 5, 0).ops[0], "default X without n is max(1, n)");
-        equal("Withdraw-5", run(RspsBank.itemOps(RspsBank.MODE_FIVE, false), new int[] {0}, new String[0], 5, 0).ops[0], "default 5");
-        equal("Withdraw-10", run(RspsBank.itemOps(RspsBank.MODE_TEN, false), new int[] {0}, new String[0], 5, 0).ops[0], "default 10");
-        equal(2, one.hooks.size(), "drag hooks kept");
-        equal(RspsBank.SCRIPT_BANK_DRAG, one.hooks.get(0), "1454");
-        equal(RspsBank.SCRIPT_BANK_DRAG_COMPLETE, one.hooks.get(1), "1482");
-    }
-
-    /** OSRS script 278: count 0 is a placeholder - no number, transparency 120, "Release" (op8) and "Examine". */
-    static void placeholder() {
-        Run r = run(RspsBank.itemOps(RspsBank.MODE_ONE, false), new int[] {7}, new String[0], 0, 9);
-        equal(Arrays.asList("", "", "", "", "", "", "", "Release", "", "Examine<col=ff9040>"), shown(r.ops), "placeholder ops");
-        check(r.noNum && r.count == 0 && r.obj == 4151, "placeholder object without a number");
-        equal(RspsBank.PLACEHOLDER_TRANSPARENCY, r.transparency, "placeholder transparency");
-    }
-
-    /** OSRS script 172 through the cache's 154: one call per inventory slot with the default's own entry left out. */
+    /** BANK-GE-667-RESTORE: the cache's own 1453 again; 1540 = the cache's 667 menu through 154, op7 / op8 = Eat/Drink, Wear/Wield. */
     static void sideInventory() {
-        Run r = run(RspsBank.sideInventory(RspsBank.MODE_FIVE), new int[] {763 << 16}, new String[0], 1, 0);
-        equal(28, r.created, "28 slots");
-        equal(28, r.gosubStrings.size(), "154 per slot");
-        // SPELER-20261205-2 (equip/eat from the bank, OSRS script 154): the item's own Wield/Wear/Eat option follows the deposit options.
-        equal(Arrays.asList("Deposit-5", "Deposit-1", "", "Deposit-10", "Deposit-X", "Deposit-All", "", "Wield", ""), Arrays.asList(r.gosubStrings.get(0)), "default 5");
-        equal(Arrays.toString(new int[] {93, 27, 763 << 16, 27, 1, -1}), Arrays.toString(r.gosubInts.get(27)), "154 ints of the last slot");
-        Run x = run(RspsBank.sideInventory(RspsBank.MODE_X), new int[] {763 << 16}, new String[0], 1, 12);
-        equal("Deposit-12", x.gosubStrings.get(0)[0], "default X");
-        Run all = run(RspsBank.sideInventory(RspsBank.MODE_ALL), new int[] {763 << 16}, new String[0], 1, 0);
-        equal(Arrays.asList("Deposit-All", "Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "", "", "Wield", ""), Arrays.asList(all.gosubStrings.get(0)), "default All");
+        check(RspsBank.script(RspsBank.BANK_ITEM_OPS) == null, "1453 is the cache's own (667 withdraw menu, no placeholders)");
+        check(RspsBank.script(RspsBank.BANK_SIDE_INVENTORY) != null, "1540 is ours");
+        equal(0, RspsBank.layoutCount(RspsBank.INV_BANK, 3, RspsBank.SCRIPT_BANK_LAYOUT, 0), "no placeholder layout hook");
 
-        // SPELER-20261205-2/08: OSRS bank menu 'Inventory item options' off = only the deposit ops; an older server (2 fields) = on.
-        RspsBank.handle("state|" + RspsBank.MODE_FIVE + "|0|0");
-        check(!RspsBank.inventoryItemOptions(), "state field 3 = 0 turns the options off");
-        Run off = run(RspsBank.sideInventory(RspsBank.MODE_FIVE), new int[] {763 << 16}, new String[0], 1, 0);
-        equal(Arrays.asList("Deposit-5", "Deposit-1", "", "Deposit-10", "Deposit-X", "Deposit-All", "", "", ""), Arrays.asList(off.gosubStrings.get(0)), "no Wield while off");
-        RspsBank.handle("state|" + RspsBank.MODE_FIVE + "|0");
-        check(RspsBank.inventoryItemOptions(), "an older server's state keeps the OSRS default (on)");
-        RspsBank.handle("state|" + RspsBank.MODE_FIVE + "|0|1");
-        check(RspsBank.inventoryItemOptions(), "field 3 = 1 is on");
+        Run many = run(RspsBank.sideInventory(), new int[] {763 << 16}, new String[0], 40, 12);
+        equal(28, many.created, "28 slots");
+        equal(28, many.gosubStrings.size(), "154 per slot");
+        equal(Arrays.asList("Deposit-1", "Deposit-5", "Deposit-10", "Deposit-12", "Deposit-X", "Deposit-All", "", "Wield", ""), Arrays.asList(many.gosubStrings.get(0)), "667 menu, more than 5");
+        equal(Arrays.toString(new int[] {93, 27, 763 << 16, 27, 1, -1}), Arrays.toString(many.gosubInts.get(27)), "154 ints of the last slot");
+
+        Run some = run(RspsBank.sideInventory(), new int[] {763 << 16}, new String[0], 3, 12);
+        equal(Arrays.asList("Deposit-1", "Deposit-5", "", "Deposit-12", "Deposit-X", "Deposit-All", "", "Wield", ""), Arrays.asList(some.gosubStrings.get(0)), "667 menu, 2-5");
+
+        Run one = run(RspsBank.sideInventory(), new int[] {763 << 16}, new String[0], 1, 12);
+        equal(Arrays.asList("Deposit", "", "", "", "", "", "", "Wield", ""), Arrays.asList(one.gosubStrings.get(0)), "667 menu, 1");
     }
 
     /** The bottom-bar / title-row buttons: background sprite by state, label with its ops, hover hooks. */

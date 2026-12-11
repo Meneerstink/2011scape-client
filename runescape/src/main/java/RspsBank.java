@@ -9,14 +9,10 @@ import java.util.List;
  * (BankOptions.kt): it names the state on the side channel, lays out the buttons and maps every op.
  *
  * <ul>
- * <li>Patched 1453 (one bank item's ops, run by the cache's 1450 / 1664): OSRS script 669's menu - op1 "Withdraw-" + the
- *     default quantity, op2 "Withdraw-1" (not when the default is 1), op3 "Withdraw-5", op4 "Withdraw-10", op5
- *     "Withdraw-&lt;n&gt;" (once a custom amount is set, varp 1249), op6 "Withdraw-X", op7 "Withdraw-All", op8
- *     "Withdraw-All-but-1", op9 "Placeholder" (while 'Always set placeholders' is off), op10 "Examine". A count of 0 is a
- *     placeholder (OSRS script 278): no number, transparency 120, op8 "Release" and "Examine" only.</li>
- * <li>Patched 1540 (bank side inventory 763, run by the cache's 1448 / 1209): OSRS script 172's menu - op1 the default
- *     quantity, op2-4 "Deposit-1" / "-5" / "-10" (the default's own entry left out), op5 "Deposit-X", op6 "Deposit-All".
- *     Ops 8 / 9 (the 667 item params 1264 / 1265, "Eat" / "Wield") are left empty: the server never enables them on 763.</li>
+ * <p>BANK-GE-667-RESTORE (owner 11-12): the bank is the 667 bank again. Script 1453 (bank item ops) is the cache's own, no
+ * placeholders; the OSRS buttons/state below are no longer sent by the server (kept only so an older server cannot break us).
+ * <li>Patched 1540 (bank side inventory 763): the cache's own 667 menu (Deposit-1/5/10/&lt;X&gt;/X/All) plus op7 / op8 = the
+ *     item's own Eat/Drink and Wear/Wield (SPELER-20261205-2, kept by the owner).</li>
  * <li>{@link #SCRIPT_BUTTON}: a bank button (background graphic + label with up to two ops) as dynamic children of a
  *     layer, positioned from the bottom edge when asked (the 667 bottom bar's own y mode 2).</li>
  * </ul>
@@ -92,9 +88,7 @@ public final class RspsBank {
     private static volatile int mode = MODE_ONE;
     private static volatile boolean alwaysPlaceholder;
 
-    private static ClientScript itemOps;
     private static ClientScript sideInventory;
-    private static int builtFor = Integer.MIN_VALUE;
     private static boolean gridFor = true;
 
     private RspsBank() {
@@ -127,20 +121,12 @@ public final class RspsBank {
     /** Called by {@link ClientScriptList#list}: a script of ours for [id], or null for the cache's own. */
     public static synchronized ClientScript script(int id) {
         switch (id) {
+            // BANK-GE-667-RESTORE (owner 11-12 'bank volledig restoren naar 667, eten en wearen vanuit bank mag blijven'): the
+            // cache's own 1453 (Withdraw-1/5/10/<X>/X/All/All but one); 1540 = the cache's own 667 menu + Eat/Drink, Wear/Wield.
             case BANK_ITEM_OPS:
-            case BANK_SIDE_INVENTORY: {
-                int key = mode * 4 + (alwaysPlaceholder ? 1 : 0) + (inventoryItemOptions ? 2 : 0);
-                if (key != builtFor) {
-                    itemOps = null;
-                    sideInventory = null;
-                    inventoryGrid = null; // the deposit box grid bakes 'Inventory item options' in too
-                    builtFor = key;
-                }
-                if (id == BANK_ITEM_OPS) {
-                    return itemOps != null ? itemOps : (itemOps = itemOps(mode, alwaysPlaceholder));
-                }
-                return sideInventory != null ? sideInventory : (sideInventory = sideInventory(mode));
-            }
+                return null;
+            case BANK_SIDE_INVENTORY:
+                return sideInventory != null ? sideInventory : (sideInventory = sideInventory());
             case SCRIPT_INVENTORY_GRID:
                 if (gridFor != inventoryItemOptions) {
                     inventoryGrid = null;
@@ -158,34 +144,6 @@ public final class RspsBank {
 
     /* ------------------------------------------------ scripts ------------------------------------------------ */
 
-    /** Pushes the default quantity's text (OSRS script 2579): "1", "5", "10", max(1, custom) or "All". */
-    static void pushQuantity(Asm c, int mode) {
-        switch (mode) {
-            case MODE_FIVE:
-                c.s("5");
-                return;
-            case MODE_TEN:
-                c.s("10");
-                return;
-            case MODE_ALL:
-                c.s("All");
-                return;
-            case MODE_X: {
-                c.op(PUSH_VAR, VARP_CUSTOM_QUANTITY).i(0);
-                int set = c.branch(BRANCH_GREATER_THAN);
-                c.s("1");
-                int done = c.branch(BRANCH);
-                c.land(set);
-                c.op(PUSH_VAR, VARP_CUSTOM_QUANTITY).op(TOSTRING);
-                c.land(done);
-                return;
-            }
-            default:
-                c.s("1");
-        }
-    }
-
-    /** Patched 1453 (slot): the active component (created / found by the caller) shows bank slot [slot] with the OSRS menu. */
     /** The cache's bank layout script: lays the items of each tab out and stops at the first slot whose count is 0. */
     static final int SCRIPT_BANK_LAYOUT = 1456;
 
@@ -197,72 +155,19 @@ public final class RspsBank {
      * with no number (patched 1453).
      */
     static int layoutCount(int inv, int slot, int scriptId, int count) {
-        if (count == 0 && inv == INV_BANK && scriptId == SCRIPT_BANK_LAYOUT && ClientInventory.get(inv, slot, false) != -1) {
-            return 1;
-        }
+        // BANK-GE-667-RESTORE (owner 11-12): no placeholders any more - the cache's own count (the server drops count-0 stacks at login).
         return count;
     }
 
-    static ClientScript itemOps(int mode, boolean alwaysPlaceholder) {
-        Asm c = new Asm();
-        // int locals: 0 slot (arg), 1 obj, 2 count
-        c.i(INV_BANK).iload(0).op(INV_GETOBJ).op(POP_INT_LOCAL, 1);
-        c.i(INV_BANK).iload(0).op(INV_GETNUM).op(POP_INT_LOCAL, 2);
-        c.op(CC_IF_CLEAROPS);
-        c.s("<col=ff981f>").iload(1).op(OC_NAME).op(JOIN_STRING, 2).op(CC_IF_SETOPBASE);
-        c.iload(2).i(0);
-        int item = c.branch(BRANCH_NOT);
-
-        // A placeholder (count 0): OSRS script 278.
-        c.iload(1).i(0).op(CC_IF_SETOBJECT_NONUM);
-        c.i(PLACEHOLDER_TRANSPARENCY).op(CC_IF_SETTTRANS);
-        c.i(8).s("Release").op(CC_IF_SETOP);
-        int common = c.branch(BRANCH);
-
-        // An item: OSRS script 669.
-        c.land(item);
-        c.iload(1).iload(2).op(CC_IF_SETOBJECT);
-        c.i(0).op(CC_IF_SETTTRANS);
-        c.i(1).s("Withdraw-");
-        pushQuantity(c, mode);
-        c.op(JOIN_STRING, 2).op(CC_IF_SETOP);
-        if (mode != MODE_ONE) {
-            c.i(2).s("Withdraw-1").op(CC_IF_SETOP);
-        }
-        c.i(3).s("Withdraw-5").op(CC_IF_SETOP);
-        c.i(4).s("Withdraw-10").op(CC_IF_SETOP);
-        c.op(PUSH_VAR, VARP_CUSTOM_QUANTITY).i(0);
-        int custom = c.branch(BRANCH_GREATER_THAN);
-        int noCustom = c.branch(BRANCH);
-        c.land(custom);
-        c.i(5).s("Withdraw-").op(PUSH_VAR, VARP_CUSTOM_QUANTITY).op(TOSTRING).op(JOIN_STRING, 2).op(CC_IF_SETOP);
-        c.land(noCustom);
-        c.i(6).s("Withdraw-X").op(CC_IF_SETOP);
-        c.i(7).s("Withdraw-All").op(CC_IF_SETOP);
-        c.i(8).s("Withdraw-All-but-1").op(CC_IF_SETOP);
-        if (!alwaysPlaceholder) {
-            c.i(9).s("Placeholder").op(CC_IF_SETOP);
-        }
-
-        // Both: Examine and the cache 1453's drag set-up, unchanged.
-        c.land(common);
-        c.i(10).s("Examine").s("<col=ff9040>").op(JOIN_STRING, 2).op(CC_IF_SETOP);
-        c.i(BANK_ROOT).i(-1).op(CC_IF_SETDRAGGABLE);
-        c.i(5).op(CC_IF_SETDRAGDEADZONE);
-        c.i(5).op(CC_IF_SETDRAGDEADTIME);
-        c.i(SCRIPT_BANK_DRAG).i(HOOK_MOUSE_Y).s("i").op(CC_IF_SETONDRAG);
-        c.i(SCRIPT_BANK_DRAG_COMPLETE).i(HOOK_TARGET_LAYER).s("I").op(CC_IF_SETONDRAGCOMPLETE);
-        c.op(RETURN);
-        return c.build(BANK_ITEM_OPS, 3, 0, 1, 0);
-    }
-
     /**
-     * Patched 1540 (component): the cache's grid (4 columns spread over the width, 7 rows over the height) with the OSRS
-     * deposit menu; script 154 draws each slot (and clears an empty one) exactly as before.
+     * BANK-GE-667-RESTORE: the cache's own 1540 (component) instruction for instruction (cs2dis 1540: 4 x 7 grid, more than 5 =
+     * Deposit-1/5/10/&lt;X&gt;/X/All, 2-5 = no Deposit-10, 1 or empty = "Deposit"), with one change: op7 / op8 are the item's own
+     * "Eat"/"Drink" (iop1) and "Wear"/"Wield" (iop2) - SPELER-20261205-2, server Bank.useInventoryItem opcodes 18 / 10 - in place
+     * of the 667 params 1264 / 1265 at op8 / op9 (never enabled by the server). Int locals 0 component (arg), 1 x gap, 2 y gap,
+     * 3 slot, 4 size, 5 object, 6 count; string locals 0 / 1 (op7 / op8).
      */
-    static ClientScript sideInventory(int mode) {
+    static ClientScript sideInventory() {
         Asm c = new Asm();
-        // int locals: 0 component (arg), 1 x gap, 2 y gap, 3 slot, 4 size
         c.iload(0).op(CC_DELETEALL);
         c.iload(0).op(IF_GETWIDTH).i(36).i(4).op(MULTIPLY).op(SUB).i(3).op(DIVIDE).op(POP_INT_LOCAL, 1);
         c.iload(0).op(IF_GETHEIGHT).i(32).i(7).op(MULTIPLY).op(SUB).i(6).op(DIVIDE).op(POP_INT_LOCAL, 2);
@@ -280,55 +185,56 @@ public final class RspsBank {
         c.iload(3).i(4).op(DIVIDE).i(32).iload(2).op(ADD).op(MULTIPLY);
         c.i(0).i(0).op(CC_IF_SETPOSITION);
 
-        // SPELER-20261205-2 (OSRS Update:Eating in the Bank, jan 2020): ops 7/8 = the item's own "Eat"/"Drink" (iop1) and
-        // "Wear"/"Wield" (iop2), empty for anything else. String locals 0/1, int local 5 = the object (-1 = empty slot).
         c.s("").op(POP_STRING_LOCAL, 0);
         c.s("").op(POP_STRING_LOCAL, 1);
-        c.s("").op(POP_STRING_LOCAL, 2);
+        c.i(0).op(POP_INT_LOCAL, 6);
         c.i(INV_INVENTORY).iload(3).op(INV_GETOBJ).op(POP_INT_LOCAL, 5);
-        // SPELER-20261205-2/08: 'Inventory item options' off = always take the empty-slot branch (only Deposit ops + Examine).
-        if (inventoryItemOptions) c.iload(5).i(-1); else c.i(0).i(0);
+        c.iload(5).i(-1);
         int emptySlot = c.branch(BRANCH_EQUALS);
+        c.i(INV_INVENTORY).iload(5).op(INV_TOTAL).op(POP_INT_LOCAL, 6);
         c.iload(5).i(1).op(OC_IOP).op(POP_STRING_LOCAL, 0);
         keepIf(c, 0, "Eat", "Drink");
         c.iload(5).i(2).op(OC_IOP).op(POP_STRING_LOCAL, 1);
         keepIf(c, 1, "Wear", "Wield");
-        // SPELER-20261205-2/09 (OSRS Wiki 'Herb sack' / 'Seed box': with the bank open Empty puts the contents in the bank): op9 =
-        // "Empty" for the herb sack / seed box (25472-25475; their Empty is iop4 / iop2, the other one of the two is Open/Close).
-        // SPELER-20261205-2/11: also the plank sack (OSRS Wiki 'Plank sack' / 'Container items': empties into the bank; Empty = iop4).
-        c.iload(5).i(PLANK_SACK);
-        int plankSack = c.branch(BRANCH_EQUALS);
-        c.iload(5).i(SACK_FIRST);
-        int notSack = c.branch(BRANCH_LESS_THAN);
-        c.iload(5).i(SACK_LAST);
-        int notSack2 = c.branch(BRANCH_GREATER_THAN);
-        c.land(plankSack);
-        c.iload(5).i(2).op(OC_IOP).op(POP_STRING_LOCAL, 2);
-        keepIf(c, 2, "Empty", "Empty");
-        c.iload(5).i(4).op(OC_IOP).op(POP_STRING_LOCAL, 3);
-        keepIf(c, 3, "Empty", "Empty");
-        c.sload(2).sload(3).op(JOIN_STRING, 2).op(POP_STRING_LOCAL, 2);
-        c.land(notSack);
-        c.land(notSack2);
         c.land(emptySlot);
 
-        c.i(INV_INVENTORY).iload(3).iload(0).iload(3).i(1).i(-1);
-        c.s("Deposit-");
-        pushQuantity(c, mode);
-        c.op(JOIN_STRING, 2);
-        c.s(mode == MODE_ONE ? "" : "Deposit-1");
-        c.s(mode == MODE_FIVE ? "" : "Deposit-5");
-        c.s(mode == MODE_TEN ? "" : "Deposit-10");
-        c.s("Deposit-X");
-        c.s(mode == MODE_ALL ? "" : "Deposit-All");
-        c.sload(0).sload(1).sload(2);
-        c.op(GOSUB_WITH_PARAMS, SCRIPT_INVENTORY_ITEM);
+        // More than 5: the full 667 menu.
+        c.iload(6).i(5);
+        int many = c.branch(BRANCH_GREATER_THAN);
+        c.iload(6).i(1);
+        int some = c.branch(BRANCH_GREATER_THAN);
+        int one = c.branch(BRANCH);
+
+        c.land(many);
+        depositItem(c, "Deposit-1", "Deposit-5", "Deposit-10", true);
+        int doneMany = c.branch(BRANCH);
+        c.land(some);
+        depositItem(c, "Deposit-1", "Deposit-5", "", true);
+        int doneSome = c.branch(BRANCH);
+        c.land(one);
+        depositItem(c, "Deposit", "", "", false);
+        c.land(doneMany);
+        c.land(doneSome);
 
         c.iload(3).i(1).op(ADD).op(POP_INT_LOCAL, 3);
         c.jumpTo(top);
         c.land(end);
         c.op(RETURN);
-        return c.build(BANK_SIDE_INVENTORY, 6, 4, 1, 0);
+        return c.build(BANK_SIDE_INVENTORY, 7, 2, 1, 0);
+    }
+
+    /** One slot through the cache's 154 (inv, slot, component, child, drag mode, drag target; op1..op9), as cache 1540 calls it. */
+    private static void depositItem(Asm c, String op1, String op2, String op3, boolean amounts) {
+        c.i(INV_INVENTORY).iload(3).iload(0).iload(3).i(1).i(-1);
+        c.s(op1).s(op2).s(op3);
+        if (amounts) {
+            c.s("Deposit-").op(PUSH_VAR, VARP_CUSTOM_QUANTITY).op(TOSTRING).op(JOIN_STRING, 2);
+            c.s("Deposit-X").s("Deposit-All");
+        } else {
+            c.s("").s("").s("");
+        }
+        c.sload(0).sload(1).s("");
+        c.op(GOSUB_WITH_PARAMS, SCRIPT_INVENTORY_ITEM);
     }
 
     /**
