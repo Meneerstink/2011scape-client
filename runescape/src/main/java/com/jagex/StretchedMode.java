@@ -452,13 +452,9 @@ public final class StretchedMode {
             realWidth = (int) (size >>> 32);
             realHeight = (int) size;
         }
-        // N187/N188 (owner 2026-10-25: "Resizable scaling moet OOK in fixed werken", our own extension of RuneLite): in fixed the
-        // stretched game is the 765x503 game times the scaling factor (0% = its own size, 50% = 1.5x), never larger than the window
-        // - every step of the slider changes the picture until it fills the window. Resizable stays exactly RuneLite.
-        if (fixed) {
-            parentWidth = (int) Math.min(parentWidth, Math.round(realWidth * scalingFactor));
-            parentHeight = (int) Math.min(parentHeight, Math.round(realHeight * scalingFactor));
-        }
+        // N187 (owner 2026-12-11 KLIK 'Precies OSRS', after his own OSRS measurement: work/stretched-osrs-meet/ronde2): in fixed the
+        // 765x503 game is stretched over the WHOLE window and Resizable scaling does nothing there - exactly RuneLite. This replaces
+        // the 2026-10-25/29 own extension 'the slider sizes the fixed picture' (765x503 x factor, which left the window unfilled).
         // Fit the logical aspect before applying RuneLite's integer scaling per axis.
         if (keepAspectRatio) {
             long widthAtHeight = (long) parentHeight * realWidth;
@@ -482,9 +478,10 @@ public final class StretchedMode {
         stretchedHeight = parentHeight;
         GameShell.canvasWid = realWidth;
         GameShell.canvasHei = realHeight;
-        // The stretched canvas is centred in the window (RuneLite: the canvas fills its parent; centred when the aspect is kept).
+        // The stretched game is centred horizontally and sits at the TOP of the window, as measured in RuneLite (owner's OSRS
+        // measurement 2026-12-11: Keep aspect / Integer scaling / resizable integer all at y = 0 with the black strip below; N187/05).
         GameShell.leftMargin = Math.max(0, (GameShell.frameWid - stretchedWidth) / 2);
-        GameShell.topMargin = Math.max(0, (GameShell.frameHei - stretchedHeight) / 2);
+        GameShell.topMargin = 0;
     }
 
     /**
