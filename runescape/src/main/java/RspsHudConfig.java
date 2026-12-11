@@ -373,10 +373,9 @@ final class RspsHudConfig {
         bool(st, "increasedPerformance", "Increased performance mode", "Uses a fast algorithm when stretching, lowering quality but increasing performance.", false, null);
         bool(st, "integerScaling", "Integer scaling", "Forces use of a whole number scale factor when stretching.", false, null);
         // No @Range on RuneLite's scalingFactor: its spinner runs 0 .. Integer.MAX_VALUE (the 100 cap blocked 200%, night run 2026-10-12).
+        // N187 (owner 2026-12-11 'Precies OSRS'): RuneLite's own description again - the slider does nothing in fixed.
         integer(st, "scalingFactor", "Resizable scaling",
-            "In resizable mode, the game uses a smaller layout before stretching, so interface elements appear larger."
-                + "<br>In fixed mode, this scales the whole game, up to the available space."
-                + "<br>In a small window or with integer scaling, several percentages can look the same.",
+            "In resizable mode, the game is reduced in size this much before it's stretched.",
             50, Integer.MAX_VALUE, null);
         // INTERFACE-SCALING (09-12): only the interface layer gets bigger, the world keeps the window's resolution. Resizable +
         // OpenGL only for now (other renderers, fixed and fullscreen keep their old route); 100 = off. Works whether or not the
@@ -1125,8 +1124,8 @@ final class RspsHudConfig {
             bool("stretchedmode.integerScaling"), values.containsKey("stretchedmode.scalingFactor") ? integer("stretchedmode.scalingFactor") : 50,
             values.containsKey("stretchedmode.interfaceScaling") ? integer("stretchedmode.interfaceScaling") : 100);
         // Stretched Mode starts filling a fixed window this client had fitted to the game: the player's own window comes back
-        // (RuneLite never shrank it). Settings changes never touch the window; Resizable scaling sizes the fixed stretch inside it
-        // (N187/N188, owner 2026-10-25: "Resizable scaling moet OOK in fixed werken").
+        // (RuneLite never shrank it). Settings changes never touch the window; in fixed the stretch fills it at every Resizable
+        // scaling value (N187, owner 2026-12-11 'Precies OSRS').
         if (!wasOn && com.jagex.StretchedMode.fillsWindow() && InterfaceManager.getWindowMode() == com.jagex.core.constants.WindowMode.FIXED) {
             InterfaceManager.restoreRememberedWindow();
         }

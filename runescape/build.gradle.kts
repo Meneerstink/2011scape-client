@@ -150,6 +150,16 @@ val stretchedModeRegression by tasks.registering(JavaExec::class) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
 
+val osrsStretchedMeasurementRegression by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "N187: replays the owner's own OSRS/RuneLite Stretched Mode measurement (2026-12-11, 17 states) on every window size."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("OsrsStretchedMeasurementTest")
+    jvmArgs("-Djava.awt.headless=true")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
+}
+
 val interfaceScalingRegression by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Checks independent interface scaling, native GL target size and pointer coordinates."
