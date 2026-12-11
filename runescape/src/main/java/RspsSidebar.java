@@ -334,7 +334,7 @@ final class RspsSidebar extends JPanel {
 
     /** The width the sidebar takes in the full-screen frame: the navigation strip, plus the panel while it is open. */
     static int fullscreenWidth() {
-        if (instance == null || fullscreenHost == null) {
+        if (instance == null || fullscreenHost == null || !instance.isVisible()) {
             return 0;
         }
         return NAV_WIDTH + (panelOpen ? PANEL_WIDTH + SCROLLBAR_WIDTH : 0);
@@ -447,6 +447,46 @@ final class RspsSidebar extends JPanel {
         // could be dragged to 570 px (A2 round 3, Keurmeester round 2 reason 1).
         revalidate();
         repaint();
+    }
+
+    /** Whether the whole sidebar (navigation strip + panel) is shown; the title bar's sidebar button flips it. */
+    static boolean shown() {
+        return instance == null || instance.isVisible();
+    }
+
+    /**
+     * CLIENT-VENSTER-OSRS (11-12): RuneLite's title-bar sidebar button (ClientUI toggleSidebar) - the whole sidebar hides or comes
+     * back; the window gets narrower / wider by its width so the game view keeps its size (not when maximised), like opening the panel.
+     */
+    static void toggleShown() {
+        final RspsSidebar s = instance;
+        if (s == null) {
+            return;
+        }
+        boolean show = !s.isVisible();
+        int width = NAV_WIDTH + (s.expanded ? PANEL_WIDTH + SCROLLBAR_WIDTH : 0);
+        if (fullscreenHost != null && s.getParent() == fullscreenHost) {
+            s.setVisible(show);
+            s.placeInFullscreen();
+            com.jagex.Client.changingWindowMode = true;
+            return;
+        }
+        boolean maximised = s.frame != null && (s.frame.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
+        s.setVisible(show);
+        if (s.frame != null) {
+            if (show) {
+                if (!maximised) {
+                    s.expandBy(width);
+                }
+                s.revalidateMinimumSize();
+            } else {
+                s.revalidateMinimumSize();
+                if (!maximised) {
+                    s.contractBy(width);
+                }
+            }
+            s.frame.validate();
+        }
     }
 
     /** The window grew to the left to stay on screen (RuneLite expandedClientOppositeDirection). */

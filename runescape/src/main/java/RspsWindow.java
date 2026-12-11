@@ -3,10 +3,31 @@ import com.formdev.flatlaf.ui.FlatNativeWindowBorder;
 import rsps.runelite.ColorScheme;
 import rsps.runelite.RuneLiteLAF;
 
+import com.jagex.game.runetek6.client.GameShell;
+
+import java.awt.Dimension;
 import java.awt.Frame;
+import java.awt.Graphics2D;
+import java.awt.GridLayout;
 import java.awt.Image;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Robot;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
+import javax.imageio.ImageIO;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JMenuBar;
+import javax.swing.JPanel;
 import javax.swing.JFrame;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
@@ -48,6 +69,7 @@ public final class RspsWindow {
             }
             frame.addWindowStateListener(event -> applyBorder(frame));
             applyBorder(frame);
+            frame.setJMenuBar(titleToolbar());
             made[0] = frame;
         };
         if (SwingUtilities.isEventDispatchThread()) {
@@ -56,6 +78,98 @@ public final class RspsWindow {
             SwingUtilities.invokeAndWait(build);
         }
         return made[0];
+    }
+
+    /**
+     * RuneLite's title toolbar (ClientUI: a JMenuBar with glue + ClientToolbarPanel, embedded by FlatLaf in the title bar; the
+     * buttons are 23x23 with a 16x16 icon, no decorations, 4 px apart): the screenshot button and the sidebar button, RuneLite's own
+     * icons (screenshot.png, open_rs.png - flipped while the sidebar shows). RuneLite's Discord / account buttons are its own
+     * services and stay out.
+     */
+    private static JMenuBar titleToolbar() {
+        JMenuBar bar = new JMenuBar();
+        bar.setBorder(BorderFactory.createEmptyBorder());
+        bar.add(Box.createGlue());
+        JPanel toolbar = new JPanel(new GridLayout(1, 0, 4, 0));
+        toolbar.setOpaque(false);
+        toolbar.add(button(icon("titlebar-screenshot.png", false), "Screenshot", RspsWindow::screenshot));
+        final BufferedImage open = icon("titlebar-sidebar.png", false);
+        final BufferedImage close = icon("titlebar-sidebar.png", true);
+        final JButton[] sidebar = new JButton[1];
+        sidebar[0] = button(close, "Close sidebar", () -> {
+            RspsSidebar.toggleShown();
+            boolean shown = RspsSidebar.shown();
+            sidebar[0].setIcon(new ImageIcon(shown ? close : open));
+            sidebar[0].setToolTipText(shown ? "Close sidebar" : "Open sidebar");
+        });
+        toolbar.add(sidebar[0]);
+        // ClientToolbarPanel.revalidateMaxSize: the menu bar's box layout would stretch the grid over the whole title bar.
+        toolbar.setMaximumSize(toolbar.getPreferredSize());
+        bar.add(toolbar);
+        return bar;
+    }
+
+    private static JButton button(BufferedImage image, String tooltip, Runnable action) {
+        JButton b = new JButton(image == null ? null : new ImageIcon(image));
+        b.setBorderPainted(false);
+        b.setContentAreaFilled(false);
+        b.setFocusPainted(false);
+        b.setFocusable(false);
+        b.setToolTipText(tooltip);
+        b.setPreferredSize(new Dimension(23, 23));
+        b.addActionListener(e -> action.run());
+        return b;
+    }
+
+    /** A title-bar icon at RuneLite's 16x16 (ImageUtil.resizeImage), mirrored for the sidebar button's "close" state. */
+    private static BufferedImage icon(String name, boolean mirror) {
+        try (InputStream in = RspsWindow.class.getResourceAsStream("/rsps/runelite/" + name)) {
+            if (in == null) {
+                return null;
+            }
+            BufferedImage src = ImageIO.read(in);
+            BufferedImage out = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            if (mirror) {
+                g.drawImage(src, 16, 0, -16, 16, null);
+            } else {
+                g.drawImage(src, 0, 0, 16, 16, null);
+            }
+            g.dispose();
+            return out;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** RuneLite's screenshot button: the game view as a PNG in the client's screenshots folder, with a chat line saying where. */
+    private static void screenshot() {
+        java.awt.Canvas canvas = GameShell.canvas;
+        if (canvas == null || !canvas.isShowing()) {
+            return;
+        }
+        try {
+            java.awt.Point at = canvas.getLocationOnScreen();
+            BufferedImage image = new Robot().createScreenCapture(new Rectangle(at.x, at.y, canvas.getWidth(), canvas.getHeight()));
+            String prefs = System.getProperty("rsps.preferencesDir");
+            File dir = new File(prefs != null ? new File(prefs) : new File(System.getProperty("user.home"), ".rsps78"), "screenshots");
+            dir.mkdirs();
+            File out = new File(dir, new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".png");
+            ImageIO.write(image, "png", out);
+            chat("A screenshot was saved to: " + out.getAbsolutePath());
+        } catch (Exception e) {
+            chat("Screenshot failed.");
+        }
+    }
+
+    private static void chat(String message) {
+        RspsHud.lastNotification = message;
+        try {
+            ChatHistory.add(0, 0, "", "", "", message);
+        } catch (RuntimeException noChat) {
+            // Not in game.
+        }
     }
 
     /** RuneLite ClientUI.applyCustomChromeBorder: a 4 px dark border, none while maximized. */

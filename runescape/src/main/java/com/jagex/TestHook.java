@@ -166,6 +166,25 @@ public final class TestHook {
                 final boolean on = (Boolean) onCanvas.invoke(null, skill);
                 return "ok xpcanvas " + skill + " " + (on ? "on" : "off");
             }
+            case "titlebar": {
+                // CLIENT-VENSTER-OSRS (11-12): 'titlebar <tooltip>' = click the RuneLite title-bar button with that tooltip
+                // (Screenshot / Close sidebar / Open sidebar) on the event thread; the hook cannot click the window chrome.
+                final String tip = rest;
+                final java.util.concurrent.atomic.AtomicReference<String> clicked = new java.util.concurrent.atomic.AtomicReference<>();
+                EventQueue.invokeAndWait(() -> {
+                    for (java.awt.Frame f : java.awt.Frame.getFrames()) {
+                        if (f instanceof javax.swing.JFrame && ((javax.swing.JFrame) f).getJMenuBar() != null) {
+                            javax.swing.AbstractButton b = titleButton(((javax.swing.JFrame) f).getJMenuBar(), tip);
+                            if (b != null) {
+                                clicked.set(b.getToolTipText());
+                                SwingUtilities.invokeLater(b::doClick);
+                                return;
+                            }
+                        }
+                    }
+                });
+                return clicked.get() == null ? "err no title-bar button " + tip : "ok titlebar " + clicked.get();
+            }
             case "sidebar": {
                 // SPELER-20261205-1 (P0 'tile indicator kleur kiezen crasht de client'): drive the Swing sidebar the hook cannot click.
                 // 'sidebar open <pluginId>' = its config page; 'sidebar click <componentName>' = doClick later on the event thread
@@ -522,6 +541,22 @@ public final class TestHook {
             }
             super.dispatchEvent(event);
         }
+    }
+
+    /** The title-bar button (anywhere under [c]) whose tooltip is [tip], ignoring case. */
+    private static javax.swing.AbstractButton titleButton(java.awt.Component c, String tip) {
+        if (c instanceof javax.swing.AbstractButton && tip.equalsIgnoreCase(((javax.swing.AbstractButton) c).getToolTipText())) {
+            return (javax.swing.AbstractButton) c;
+        }
+        if (c instanceof java.awt.Container) {
+            for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+                javax.swing.AbstractButton b = titleButton(child, tip);
+                if (b != null) {
+                    return b;
+                }
+            }
+        }
+        return null;
     }
 
     private static synchronized void setView(boolean on) {
