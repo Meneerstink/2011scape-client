@@ -9,6 +9,7 @@ final class CharacterCreatorControls {
     private static final int FIRST_CLOTHING_SWATCH = ROOT | 1433;
     private static final int SWATCHES_PER_PALETTE = 16;
     private static final int[] COLOUR_PALETTES = {1194, 1227, 1260};
+    private static final String COLOUR_LABEL = "<col=0b4fb0>";
     private static final int YAW_MASK = 2047;
     private static final int YAW_PER_PIXEL = 8;
 
@@ -44,7 +45,7 @@ final class CharacterCreatorControls {
         int hoverSlot = highlighted == null ? -1 : highlighted.slot;
         if (component.slot == SKIN_SELECTION && hoverSlot >= FIRST_SKIN_SWATCH && hoverSlot < FIRST_CLOTHING_SWATCH) {
             String name = swatchName(highlighted);
-            return name == null ? text : "<col=eed19a>" + name + "</col>";
+            return name == null ? text : COLOUR_LABEL + name + "</col>";
         }
         if (component.slot != LIST_COLOUR) {
             return text;
@@ -58,7 +59,7 @@ final class CharacterCreatorControls {
             int firstSwatch = FIRST_CLOTHING_SWATCH + i * SWATCHES_PER_PALETTE;
             String name = hoverSlot >= firstSwatch && hoverSlot < firstSwatch + SWATCHES_PER_PALETTE
                 ? swatchName(highlighted) : selectedColour(paletteId, firstSwatch);
-            return name == null ? text : text + "  -  <col=eed19a>" + name + "</col>";
+            return name == null ? text : text + "  -  " + COLOUR_LABEL + name + "</col>";
         }
         return text;
     }
