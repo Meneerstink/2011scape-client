@@ -112,6 +112,11 @@ public final class RuneLitePluginsRegressionTest {
             "orb and spec orb placed on the canvas, not clamped to the minimap corner");
         String im = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/InterfaceManager.java")), "UTF-8");
         require(im.contains("RspsOrbs.free(child)") && im.contains("RspsOrbs.free(component)"), "free orbs: canvas clip for drawing and clicks");
+        // MINIMAP-OVERLAP-FIXED (11-12): the ring's top and bottom strips (548:175 / 548:181) move with the frame, or the ring is
+        // cut flat above the tab stones; an orb outside its corner is drawn after the tab stones (not under them).
+        require(orbs.contains("{FIXED_TOP_STRIP, MAP_SHIFT, 0}") && orbs.contains("{FIXED_BOTTOM_STRIP, MAP_SHIFT, 0}")
+            && orbs.contains("FIXED_TOP_STRIP = 175") && orbs.contains("FIXED_BOTTOM_STRIP = 181"), "minimap ring strips move with the frame");
+        require(im.contains("RspsOrbs.drawLast(children, parent)"), "an orb outside the minimap corner is drawn above the tab stones");
         require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
             "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");
 
