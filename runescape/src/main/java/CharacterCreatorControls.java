@@ -1,7 +1,14 @@
 /** Pointer input for the model and controls in interface 1244. */
 final class CharacterCreatorControls {
     static final int INTERFACE = 1244;
-    private static final int DOLL = INTERFACE << 16 | 32;
+    private static final int ROOT = INTERFACE << 16;
+    private static final int DOLL = ROOT | 32;
+    private static final int SKIN_SELECTION = ROOT | 203;
+    private static final int LIST_COLOUR = ROOT | 1193;
+    private static final int FIRST_SKIN_SWATCH = ROOT | 1403;
+    private static final int FIRST_CLOTHING_SWATCH = ROOT | 1433;
+    private static final int SWATCHES_PER_PALETTE = 16;
+    private static final int[] COLOUR_PALETTES = {1194, 1227, 1260};
     private static final int YAW_MASK = 2047;
     private static final int YAW_PER_PIXEL = 8;
 
@@ -27,6 +34,50 @@ final class CharacterCreatorControls {
 
     static int yaw(Component component) {
         return isDoll(component) ? (component.yan2d + dragYaw) & YAW_MASK : component.yan2d;
+    }
+
+    static String colourText(Component component, String text) {
+        int hoverSlot = highlighted == null ? -1 : highlighted.slot;
+        if (component.slot == SKIN_SELECTION && hoverSlot >= FIRST_SKIN_SWATCH && hoverSlot < FIRST_CLOTHING_SWATCH) {
+            String name = swatchName(highlighted);
+            return name == null ? text : "<col=eed19a>Preview: " + name + "</col>";
+        }
+        if (component.slot != LIST_COLOUR) {
+            return text;
+        }
+        for (int i = 0; i < COLOUR_PALETTES.length; i++) {
+            int paletteId = COLOUR_PALETTES[i];
+            Component palette = InterfaceList.getComponent(ROOT | paletteId, -1);
+            if (palette == null || palette.hidden) {
+                continue;
+            }
+            int firstSwatch = FIRST_CLOTHING_SWATCH + i * SWATCHES_PER_PALETTE;
+            String name = hoverSlot >= firstSwatch && hoverSlot < firstSwatch + SWATCHES_PER_PALETTE
+                ? swatchName(highlighted) : selectedColour(paletteId, firstSwatch);
+            return name == null ? text : text + "  -  <col=eed19a>" + name + "</col>";
+        }
+        return text;
+    }
+
+    private static String selectedColour(int paletteId, int firstSwatch) {
+        for (int i = 0; i < SWATCHES_PER_PALETTE; i++) {
+            Component border = InterfaceList.getComponent(ROOT | (paletteId + 1 + i * 2), -1);
+            if (border != null && !border.hidden) {
+                return swatchName(InterfaceList.getComponent(firstSwatch + i, -1));
+            }
+        }
+        return null;
+    }
+
+    private static String swatchName(Component component) {
+        if (component == null || component.ops == null || component.ops.length == 0) {
+            return null;
+        }
+        String option = component.ops[0];
+        if (option == null || option.equals("Select colour") || option.equals("Try on")) {
+            return null;
+        }
+        return option.substring(option.startsWith("Select ") ? 7 : option.startsWith("Try on ") ? 7 : 0);
     }
 
     static void update(Component component, boolean hovered, boolean clicked, boolean held, int mouseX, boolean hasAction) {

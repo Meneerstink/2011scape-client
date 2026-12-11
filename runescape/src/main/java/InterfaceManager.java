@@ -977,7 +977,7 @@ public final class InterfaceManager {
 
                         if (font != null) {
                             @Pc(323) int colour = child.colour;
-                            @Pc(1533) String text = child.text;
+                            @Pc(1533) String text = CharacterCreatorControls.colourText(child, child.text);
 
                             if (child.invObject != -1) {
                                 @Pc(1543) ObjType objType = ObjTypeList.instance.list(child.invObject);
