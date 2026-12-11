@@ -621,12 +621,12 @@ public final class Component {
 
     public Sprite sprite(@OriginalArg(1) Toolkit toolkit) {
         redrawAll = false;
+        RspsOrbs.frameSprite(this);
         // N72: the spell-filter menu's tick / cross are client resources (RspsSprites), not cache sprites.
         if (RspsSprites.isResource(this.graphic)) {
             return RspsSprites.sprite(this.graphic);
         }
 
-        RspsOrbs.frameSprite(this);
         boolean venom = venomOrb();
         @Pc(54) long key = ((long) this.graphic)
             + ((this.alpha ? 1L : 0L) << 35)

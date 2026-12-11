@@ -112,10 +112,41 @@ public final class RuneLitePluginsRegressionTest {
             "orb and spec orb placed on the canvas, not clamped to the minimap corner");
         String im = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/InterfaceManager.java")), "UTF-8");
         require(im.contains("RspsOrbs.free(child)") && im.contains("RspsOrbs.free(component)"), "free orbs: canvas clip for drawing and clicks");
-        // MINIMAP-OVERLAP-FIXED (11-12): the ring's top and bottom strips (548:175 / 548:181) move with the frame, or the ring is
-        // cut flat above the tab stones; an orb outside its corner is drawn after the tab stones (not under them).
-        require(orbs.contains("{FIXED_TOP_STRIP, MAP_SHIFT, 0}") && orbs.contains("{FIXED_BOTTOM_STRIP, MAP_SHIFT, 0}")
-            && orbs.contains("FIXED_TOP_STRIP = 175") && orbs.contains("FIXED_BOTTOM_STRIP = 181"), "minimap ring strips move with the frame");
+        // MINIMAP-OVERLAP-FIXED (12-12): the fixed minimap frame is art made for the OSRS layout, not the 667 art shifted: every part
+        // that shows through it has its hole exactly there, and no default orb spot leaves the 249x168 corner (tab stones below it).
+        java.awt.image.BufferedImage frame = new java.awt.image.BufferedImage(249, 168, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        int frameY = 0;
+        for (String part : RspsOrbs.FIXED_FRAME) {
+            java.awt.image.BufferedImage strip = javax.imageio.ImageIO.read(RuneLitePluginsRegressionTest.class.getResourceAsStream("/osrs/" + part + ".png"));
+            require(strip.getWidth() == 249, part + " is as wide as the minimap corner");
+            for (int y = 0; y < strip.getHeight(); y++) {
+                for (int x = 0; x < 249; x++) {
+                    frame.setRGB(x, frameY + y, strip.getRGB(x, y));
+                }
+            }
+            frameY += strip.getHeight();
+        }
+        require(frameY == 168, "the three strips fill the corner, " + frameY);
+        int[][] holes = {{131, 84, 74}, {47, 24, 14}, {214, 140, 14}}; // map, compass, world map orb: centre + radius
+        for (int y = 0; y < 168; y++) {
+            for (int x = 0; x < 249; x++) {
+                boolean open = (frame.getRGB(x, y) >>> 24) == 0;
+                boolean inside = false;
+                boolean near = false;
+                for (int[] hole : holes) {
+                    double d = Math.hypot(x - hole[0], y - hole[1]);
+                    inside |= d <= hole[2];
+                    near |= d <= hole[2] + 5;
+                }
+                require(!inside || open, "the frame covers the map, compass or world map orb at " + x + "," + y);
+                require(near || !open, "an empty hole in the frame at " + x + "," + y);
+            }
+        }
+        for (int i = 0; i < RspsOrbs.FIXED_SPOTS.length; i++) {
+            int[] spot = RspsOrbs.FIXED_SPOTS[i];
+            require(!RspsOrbs.outsideCorner(new int[]{516 + spot[0], spot[1], 57, 34, 516, 0, 249, 168}), "default orb spot " + i + " inside the corner");
+        }
+        require(!RspsOrbs.outsideCorner(new int[]{516 + RspsOrbs.FIXED_SPEC[0], RspsOrbs.FIXED_SPEC[1], 57, 34, 516, 0, 249, 168}), "default spec spot inside the corner");
         require(im.contains("RspsOrbs.drawLast(children, parent)"), "an orb outside the minimap corner is drawn above the tab stones");
         require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
             "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");

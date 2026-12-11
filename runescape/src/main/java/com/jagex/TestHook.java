@@ -364,11 +364,10 @@ public final class TestHook {
             }
             case "stretchlayout":
                 return "ok layout window=" + GameShell.frameWid + "x" + GameShell.frameHei
-                    + " logical=" + GameShell.canvasWid + "x" + GameShell.canvasHei
+                    + " logical=" + StretchedMode.realWidth() + "x" + StretchedMode.realHeight()
                     + " drawn=" + StretchedMode.stretchedWidth() + "x" + StretchedMode.stretchedHeight()
                     + " offset=" + StretchedMode.drawX() + "," + StretchedMode.drawY()
-                    + " renderer=" + (Toolkit.active == null ? "none" : Toolkit.active.getClass().getSimpleName())
-                    + " interfaceScaled=" + (StretchedMode.interfaceScale() != null);
+                    + " renderer=" + (Toolkit.active == null ? "none" : Toolkit.active.getClass().getSimpleName());
             case "move":
                 mouse(MouseEvent.MOUSE_MOVED, i(p, 0), i(p, 1), 0, 0);
                 return "ok";
@@ -867,8 +866,8 @@ public final class TestHook {
         }
         try {
             final Toolkit toolkit = Toolkit.active;
-            final int w = StretchedMode.frameWidth();
-            final int h = StretchedMode.frameHeight();
+            final int w = StretchedMode.active() ? StretchedMode.realWidth() : GameShell.canvasWid;
+            final int h = StretchedMode.active() ? StretchedMode.realHeight() : GameShell.canvasHei;
             frameWidth = w;
             frameHeight = h;
             request.complete(toolkit.na(0, 0, w, h));

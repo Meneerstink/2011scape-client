@@ -59,6 +59,8 @@ final class RspsSprites {
         "tradebacking-dark", "radio-tick", "radio-cross", "radio-neutral", "ruinous-tab",
         // RUNELITE-PLUGINS-12/33: the OSRS special attack orb (orb_frame 1071/1072, orb_filler 1059/1607/1608, orb_icon 1610).
         "orb-frame", "orb-frame-hover", "orb-empty", "orb-spec", "orb-spec-on", "orb-spec-icon",
+        // MINIMAP-OVERLAP-FIXED: the 667 fixed-mode minimap frame redrawn for the OSRS orb layout (tools/cache667/minimap_frame.py).
+        "minimap-top", "minimap-ring", "minimap-bottom",
     };
     static final int OSRS_BASE = -1100;
 

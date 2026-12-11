@@ -377,14 +377,6 @@ final class RspsHudConfig {
         integer(st, "scalingFactor", "Resizable scaling",
             "In resizable mode, the game is reduced in size this much before it's stretched.",
             50, Integer.MAX_VALUE, null);
-        // INTERFACE-SCALING (09-12): only the interface layer gets bigger, the world keeps the window's resolution. Resizable +
-        // OpenGL only for now (other renderers, fixed and fullscreen keep their old route); 100 = off. Works whether or not the
-        // Stretched Mode plugin is on, and goes before its stretching in resizable. Kept like the other Stretched keys (client file).
-        integer(st, "interfaceScaling", "Interface scaling",
-            "Makes windows, chat, side panels, orbs and menus bigger in resizable OpenGL."
-                + "<br>The world keeps its full resolution. 100% = off."
-                + "<br>DirectX and Software use 100% interface scaling.",
-            100, 100, 400, null);
 
         // v4 (user 2026-10-12, layout version C): Gear Switcher + PK Hotkeys are ONE plugin page ("Bruine Bonen Technologia",
         // plugin id pkhotkeys). The stored keys keep their names (gearswitcher.* / pkhotkeys.*), so nobody loses a binding.
@@ -1121,8 +1113,7 @@ final class RspsHudConfig {
     static void applyStretchedMode() {
         boolean wasOn = com.jagex.StretchedMode.enabled();
         com.jagex.StretchedMode.configure(enabled("stretchedmode"), bool("stretchedmode.keepAspectRatio"), bool("stretchedmode.increasedPerformance"),
-            bool("stretchedmode.integerScaling"), values.containsKey("stretchedmode.scalingFactor") ? integer("stretchedmode.scalingFactor") : 50,
-            values.containsKey("stretchedmode.interfaceScaling") ? integer("stretchedmode.interfaceScaling") : 100);
+            bool("stretchedmode.integerScaling"), values.containsKey("stretchedmode.scalingFactor") ? integer("stretchedmode.scalingFactor") : 50);
         // Stretched Mode starts filling a fixed window this client had fitted to the game: the player's own window comes back
         // (RuneLite never shrank it). Settings changes never touch the window; in fixed the stretch fills it at every Resizable
         // scaling value (N187, owner 2026-12-11 'Precies OSRS').
@@ -1143,7 +1134,7 @@ final class RspsHudConfig {
     // from then on, and a new account adopts these (cfgadopt).
 
     private static final String[] CLIENT_KEYS = {"stretchedmode.enabled", "stretchedmode.keepAspectRatio", "stretchedmode.increasedPerformance",
-        "stretchedmode.integerScaling", "stretchedmode.scalingFactor", "stretchedmode.interfaceScaling"};
+        "stretchedmode.integerScaling", "stretchedmode.scalingFactor"};
     /** Null until the client read its file at start: unit tests and tools never write a prefs folder. */
     private static java.io.File clientFile;
     private static String savedClient = "";
@@ -1180,14 +1171,6 @@ final class RspsHudConfig {
     }
 
     private static boolean validClientValue(String key, String value) {
-        if (key.endsWith(".interfaceScaling")) {
-            try {
-                int percent = Integer.parseInt(value);
-                return percent >= 100 && percent <= 400;
-            } catch (NumberFormatException bad) {
-                return false;
-            }
-        }
         if (key.endsWith(".scalingFactor")) {
             try {
                 return Integer.parseInt(value) >= 0;

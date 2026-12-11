@@ -160,16 +160,6 @@ val osrsStretchedMeasurementRegression by tasks.registering(JavaExec::class) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
 
-val interfaceScalingRegression by tasks.registering(JavaExec::class) {
-    group = "verification"
-    description = "Checks independent interface scaling, native GL target size and pointer coordinates."
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("InterfaceScalingRegressionTest")
-    jvmArgs("-Djava.awt.headless=true")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
-}
-
 val stretchedScalingRegression by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "A2: Resizable scaling stops at the last step that changes the game for the window (every window x every step, the real sidebar spinner)."

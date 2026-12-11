@@ -44,26 +44,14 @@ public final class StretchedMode {
     private static int realHeight;
     private static int stretchedWidth;
     private static int stretchedHeight;
-    private static volatile InterfaceScale interfaceScale;
-    /** INTERFACE-SCALING: the player's Interface scaling in percent (100 = off). The -Drsps.interfaceScale test switch goes first. */
-    private static int interfaceScalePercent = 100;
 
     private StretchedMode() {
     }
 
     /** New settings: true when anything changed (the caller then has the window laid out again). */
     public static boolean configure(boolean on, boolean keepAspect, boolean increasedPerformance, boolean integer, int scalingPercent) {
-        return configure(on, keepAspect, increasedPerformance, integer, scalingPercent, interfaceScalePercent);
-    }
-
-    /** INTERFACE-SCALING: the same plus the player's Interface scaling (100 = off; RspsHudConfig stretchedmode.interfaceScaling). */
-    public static boolean configure(boolean on, boolean keepAspect, boolean increasedPerformance, boolean integer, int scalingPercent,
-                                    int interfacePercent) {
         double factor = 1 + scalingPercent / 100D;
-        int uiPercent = Math.max(100, Math.min(400, interfacePercent));
-        boolean changed = on != enabled || keepAspect != keepAspectRatio || increasedPerformance != fast || integer != integerScaling || factor != scalingFactor
-            || uiPercent != interfaceScalePercent;
-        interfaceScalePercent = uiPercent;
+        boolean changed = on != enabled || keepAspect != keepAspectRatio || increasedPerformance != fast || integer != integerScaling || factor != scalingFactor;
         if (on != enabled) {
             softwareSwap = true;
         }
@@ -355,20 +343,7 @@ public final class StretchedMode {
 
     /** Stretching is on and the window is laid out stretched. */
     public static boolean active() {
-        return interfaceScale == null && enabled && toolkitCanStretch && !glFailed && stretchedWidth > 0
-            && (stretchedWidth != realWidth || stretchedHeight != realHeight);
-    }
-
-    public static InterfaceScale interfaceScale() {
-        return interfaceScale;
-    }
-
-    public static int frameWidth() {
-        return interfaceScale != null || active() ? realWidth : GameShell.canvasWid;
-    }
-
-    public static int frameHeight() {
-        return interfaceScale != null || active() ? realHeight : GameShell.canvasHei;
+        return enabled && toolkitCanStretch && !glFailed && stretchedWidth > 0 && (stretchedWidth != realWidth || stretchedHeight != realHeight);
     }
 
     /**
@@ -415,20 +390,6 @@ public final class StretchedMode {
     }
 
     private static void layoutGameSizes(boolean fixed) {
-        // Experimental OpenGL path. The full-frame Stretched Mode dimensions
-        // stay at 1:1 while widgets lay out in a smaller coordinate space.
-        int percent = Integer.getInteger("rsps.interfaceScale", interfaceScalePercent);
-        if (percent > 100 && !fixed && GameShell.fsframe == null && glToolkit && windowCanvas()
-            && GameShell.canvasWid > 0 && GameShell.canvasHei > 0) {
-            InterfaceScale scale = new InterfaceScale(GameShell.canvasWid, GameShell.canvasHei, percent);
-            realWidth = stretchedWidth = scale.width;
-            realHeight = stretchedHeight = scale.height;
-            GameShell.canvasWid = scale.logicalWidth;
-            GameShell.canvasHei = scale.logicalHeight;
-            interfaceScale = scale;
-            return;
-        }
-        interfaceScale = null;
         if (!enabled || !toolkitCanStretch || glFailed) {
             realWidth = stretchedWidth = GameShell.canvasWid;
             realHeight = stretchedHeight = GameShell.canvasHei;
@@ -657,10 +618,6 @@ public final class StretchedMode {
      * between a window resize and the next layout.
      */
     public static int mouseX(int x) {
-        InterfaceScale scale = interfaceScale;
-        if (scale != null) {
-            return scale.mouseX(x);
-        }
         if (windowCanvas() && stretchedWidth > 0 && realWidth > 0) {
             // A2 round 8: the game sits at drawX in the window canvas, drawn stretchedWidth wide (the blit's rectangle).
             return (int) Math.floor((x - drawX) * (double) realWidth / stretchedWidth);
@@ -669,10 +626,6 @@ public final class StretchedMode {
     }
 
     public static int mouseY(int y) {
-        InterfaceScale scale = interfaceScale;
-        if (scale != null) {
-            return scale.mouseY(y);
-        }
         if (windowCanvas() && stretchedHeight > 0 && realHeight > 0) {
             return (int) Math.floor((y - drawY) * (double) realHeight / stretchedHeight);
         }

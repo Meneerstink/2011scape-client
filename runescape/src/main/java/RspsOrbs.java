@@ -44,38 +44,29 @@ final class RspsOrbs {
      * eigenaar nakijken. Spots are inside the minimap corner (fixed 516,0 249x168; resizable 239x186), per NAMES index.
      */
     /*
-     * RUNELITE-PLUGINS-12/50 (eigenaar 06-12 'CIJFERS VALLEN BUITEN DE ORB SOMMIGE DINGEN OVERLAPPEN ELKAAR'): 27 px steps for hp /
-     * prayer / run, the special attack orb in the frame's empty round socket (the 667 world map orb's hole, 31..64 x 119..153
-     * since the frame moved MAP_SHIFT right) and summoning along the bottom of the ring, clear of the spec orb.
+     * MINIMAP-OVERLAP-FIXED (eigenaar 12-12): five orbs along the left of the ring, 27 px apart, the special attack orb and the
+     * summoning orb following the curve. All of them stay inside the 249x168 corner, so none lies on the tab stones or the map.
      */
-    static final int[][] FIXED_SPOTS = {{0, 27}, {0, 54}, {0, 81}, {64, 134}};
-    static final int[] FIXED_SPEC = {7, 119};
-    /** Rows of the frame's left strip that hold the empty world-map-orb socket, refilled from a plain band of the same strip. */
-    private static final int STRIP_HOLE_Y = 113;
-    private static final int STRIP_HOLE_H = 44;
-    private static final int STRIP_PLAIN_Y = 50;
+    static final int[][] FIXED_SPOTS = {{0, 27}, {0, 54}, {0, 81}, {22, 132}};
+    static final int[] FIXED_SPEC = {7, 108};
     static final int[][] RESIZABLE_SPOTS = {{11, 32}, {8, 62}, {16, 92}, {52, 146}};
     static final int[] RESIZABLE_SPEC = {30, 120};
-    /** Fixed 548 children moved with the OSRS layout: minimap +15 (OSRS centre), compass + XP button top left, world map orb bottom right. */
-    // The frame picture 548:179 (sprite 12) is drawn OVER the minimap and the compass with holes at their spots, so it moves with
-    // them; the strip it leaves on the left is filled with the frame's own left edge (drawn()).
-    static final int MAP_SHIFT = 20;
-    private static final int FIXED_FRAME = 179;
-    private static final int FIXED_TOP_STRIP = 175;
-    private static final int FIXED_BOTTOM_STRIP = 181;
-    private static final int[][] FIXED_MOVES = {
-        {176, MAP_SHIFT, 0},      // minimap (152x152 at 35,9) - centre 131,85 (OSRS 126,84)
-        {FIXED_FRAME, MAP_SHIFT, 0},
-        // MINIMAP-OVERLAP-FIXED (11-12): the frame picture (249x157 at 0,4) is closed by two strips that hold the ring's top and
-        // its round bottom: 175 (249x4 at 0,0) and 181 (249x7 at 0,161). Left behind, the ring ended in a straight line just above
-        // the tab stones and its bottom arc sat 20 px to the left (owner: 'inventory overlapt de onderkant van de minimap').
-        {FIXED_TOP_STRIP, MAP_SHIFT, 0},
-        {FIXED_BOTTOM_STRIP, MAP_SHIFT, 0},
-        {177, MAP_SHIFT, 0},      // compass (11,8) -> 31,8, top left on the rim as OSRS
-        {178, MAP_SHIFT, 0},      // compass click layer
-        {190, 0, -46},            // XP button layer (0,46) -> 0,0, left of the compass
-        {180, 190, 2},            // world map orb (10,124) -> 200,126, bottom right on the rim
+    /**
+     * Fixed 548 children moved to the OSRS layout. The frame itself (548:175 / 179 / 181, one 249x168 picture in three strips) does
+     * not move: its 667 art has the 667 layout painted in (world map socket bottom left, orbs right). From 06-12 to 12-12 that art was
+     * shifted 20 px, which left an empty socket on the left, no socket under the world map orb and, until 11-12, a ring cut flat
+     * above the tab stones. {@link #FIXED_FRAME} replaces it by art made for this layout, with its holes exactly at these spots.
+     */
+    static final int[][] FIXED_MOVES = {
+        {176, 20, 0},       // minimap (152x152 at 35,9) - centre 131,85 (OSRS 126,84)
+        {177, 20, 0},       // compass (11,8) -> 31,8, top left on the rim as OSRS
+        {178, 20, 0},       // compass click layer
+        {190, 0, -46},      // XP button layer (0,46) -> 0,0, left of the compass
+        {180, 187, 0},      // world map orb (10,124) -> 197,124, in its socket bottom right
     };
+    /** The frame's three strips: the 667 sprite and the picture that replaces it. */
+    private static final int[] FIXED_FRAME_SPRITES = {1221, 12, 1126};
+    static final String[] FIXED_FRAME = {"minimap-top", "minimap-ring", "minimap-bottom"};
     /** The 667 orb windows (hitpoints, prayer, run, summoning): 57x34, orb left + number right; OSRS has the number on the left. */
     private static final int ORB_FRAME_SPRITE = 1206;
     private static final int ORB_WIDTH = 57;
@@ -278,10 +269,19 @@ final class RspsOrbs {
 
     /**
      * Component.sprite: an orb window's frame is always 1207 (number box left, as OSRS). The game sets 1206 again from its own
-     * scripts (hitpoints / prayer refresh it every update, RUNELITE-PLUGINS-12/50), so it is swapped where it is drawn.
+     * scripts (hitpoints / prayer refresh it every update, RUNELITE-PLUGINS-12/50), so it is swapped where it is drawn. The fixed
+     * minimap frame gets its art for the OSRS layout the same way ({@link #FIXED_FRAME}).
      */
     static void frameSprite(Component component) {
         int iface = component.slot >>> 16;
+        if (iface == FIXED) {
+            for (int i = 0; i < FIXED_FRAME.length; i++) {
+                if (component.graphic == FIXED_FRAME_SPRITES[i]) {
+                    component.graphic = RspsSprites.osrs(FIXED_FRAME[i]);
+                    return;
+                }
+            }
+        }
         if (component.graphic == ORB_FRAME_SPRITE && iface >= 747 && iface <= 750) {
             component.graphic = ORB_FRAME_SPRITE + 1;
             component.horizontalFlip = false;
@@ -392,12 +392,6 @@ final class RspsOrbs {
 
     /** InterfaceManager.draw: the run orb's slot is drawn - the spec orb comes with it (same layer, same visibility). */
     static void drawn(Component child) {
-        if (InterfaceManager.topLevelInterface == FIXED && (child.slot >>> 16) == FIXED) {
-            int part = child.slot & 0xFFFF;
-            if (part == FIXED_FRAME || part == FIXED_TOP_STRIP || part == FIXED_BOTTOM_STRIP) {
-                fillFrameStrip(child, part == FIXED_FRAME);
-            }
-        }
         int i = index(child.slot);
         if (i >= 0) {
             RspsOverlayLayout.decorate(id(i));
@@ -421,38 +415,13 @@ final class RspsOrbs {
         }
     }
 
-    /** The minimap frame moved MAP_SHIFT px right: its own left MAP_SHIFT px drawn once more where it used to start. */
-    private static void fillFrameStrip(Component frame, boolean socket) {
-        Rectangle r = bounds(frame);
-        Sprite sprite = frame.graphic >= 0 ? RspsSprites.sprite(frame.graphic) : null;
-        if (r == null || sprite == null || Toolkit.active == null) {
-            return;
-        }
-        int x = r.x + frame.x - MAP_SHIFT;
-        int y = r.y + frame.y;
-        int[] clip = new int[4];
-        Toolkit.active.K(clip);
-        try {
-            Toolkit.active.T(x, y, x + MAP_SHIFT, y + frame.height);
-            sprite.render(x, y);
-            if (!socket) {
-                return;
-            }
-            // The strip repeats the frame's left MAP_SHIFT px, which cut through the old world map orb socket: without this the
-            // socket's left part showed as a black blob under the spec orb (RUNELITE-PLUGINS-12/50).
-            Toolkit.active.KA(clip[0], clip[1], clip[2], clip[3]);
-            Toolkit.active.T(x, y + STRIP_HOLE_Y, x + MAP_SHIFT, y + STRIP_HOLE_Y + STRIP_HOLE_H);
-            sprite.render(x, y + STRIP_HOLE_Y - STRIP_PLAIN_Y);
-        } finally {
-            Toolkit.active.KA(clip[0], clip[1], clip[2], clip[3]);
-        }
-    }
-
     static void drawSpec(int x, int y) {
         int energy = varp(ENERGY_VARP);
         int percent = energy < 0 ? 0 : Math.min(100, energy / 10);
         boolean on = varp(SPECIAL_VARP) == 1;
-        Sprite frame = RspsSprites.sprite(RspsSprites.osrs(hovered() ? "orb-frame-hover" : "orb-frame"));
+        // Fixed: the same 667 frame as the orbs around it (the grey OSRS frame stood out between the four bronze ones).
+        Sprite frame = RspsSprites.sprite(InterfaceManager.topLevelInterface == FIXED ? ORB_FRAME_SPRITE + 1
+            : RspsSprites.osrs(hovered() ? "orb-frame-hover" : "orb-frame"));
         Sprite empty = RspsSprites.sprite(RspsSprites.osrs("orb-empty"));
         Sprite fill = RspsSprites.sprite(RspsSprites.osrs(on ? "orb-spec-on" : "orb-spec"));
         Sprite icon = RspsSprites.sprite(RspsSprites.osrs("orb-spec-icon"));
