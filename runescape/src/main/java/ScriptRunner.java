@@ -7819,6 +7819,20 @@ public final class ScriptRunner {
                     intStack[intStackPointer++] = LibraryManager.isNativeLoaded("jagtheora") ? 1 : 0;
                     return;
                 }
+            } else if (RspsMasterVolume.handles(opcode)) {
+                // SETTINGS-OSRS-ALLSETTINGS: master volume / zoom / wheel zoom of the OSRS Settings side panel, client-only like OSRS.
+                if (opcode == RspsMasterVolume.OP_MEMORY_SET) {
+                    int value = intStack[--intStackPointer];
+                    RspsMasterVolume.remember(intStack[--intStackPointer], value);
+                } else if (opcode == RspsMasterVolume.OP_MEMORY_GET) {
+                    int kind = intStack[--intStackPointer];
+                    intStack[intStackPointer++] = RspsMasterVolume.remembered(kind);
+                } else if (RspsMasterVolume.isSet(opcode)) {
+                    RspsMasterVolume.run(opcode, intStack[--intStackPointer]);
+                } else {
+                    intStack[intStackPointer++] = RspsMasterVolume.run(opcode, 0);
+                }
+                return;
             } else if (opcode < 7300) {
                 if (opcode == DETAILCANMOD_GROUNDDECOR) {
                     intStack[intStackPointer++] = ClientOptions.instance.groundDecor.canMod() ? 1 : 0;

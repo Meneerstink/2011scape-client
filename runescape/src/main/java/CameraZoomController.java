@@ -118,12 +118,31 @@ public final class CameraZoomController {
         if (!shouldConsume(rotation, overScene, claimedByInterface, modalOpen, menuOpen, debugConsoleOpen, staffPlaneShortcut)) {
             return false;
         }
+        // SETTINGS-OSRS-ALLSETTINGS: OSRS Settings > Display, the mouse icon next to the zoom slider switches wheel zoom off.
+        if (!RspsMasterVolume.wheelZoom()) {
+            return true;
+        }
         // "Hold to zoom": without Ctrl the wheel does nothing to the camera (script 39 returns before zooming).
         if (pluginOn() && RspsHudConfig.is("zoom.controlFunction", "CONTROL_TO_ZOOM") && !controlDown) {
             return true;
         }
         setZoom(adjustedZoom(getZoom(), rotation));
         return true;
+    }
+
+    /**
+     * SETTINGS-OSRS-ALLSETTINGS: the OSRS Settings > Display zoom slider, 0..100 over this camera's range ([minZoom]..[maxZoom];
+     * OSRS: left = zoomed out, right = zoomed in).
+     */
+    static int zoomPercent() {
+        int min = minZoom();
+        int span = Math.max(1, maxZoom() - min);
+        return Math.max(0, Math.min(100, (getZoom() - min) * 100 / span));
+    }
+
+    static void setZoomPercent(int percent) {
+        int p = Math.max(0, Math.min(100, percent));
+        setZoom(minZoom() + (maxZoom() - minZoom()) * p / 100);
     }
 
     private static void setZoom(int zoom) {

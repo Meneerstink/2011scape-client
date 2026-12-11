@@ -57,8 +57,10 @@ public final class PcmPlayer_Sub1 extends PcmPlayer {
         if (Node_Sub6_Sub5.stereo) {
             local1 = 512;
         }
+        // SETTINGS-OSRS-ALLSETTINGS: the OSRS master volume, one gain on the mixed output (RspsMasterVolume).
+        int master = RspsMasterVolume.get();
         for (@Pc(9) int local9 = 0; local9 < local1; local9++) {
-            @Pc(17) int local17 = this.anIntArray315[local9];
+            @Pc(17) int local17 = RspsMasterVolume.apply(this.anIntArray315[local9], master);
             if ((local17 + 8388608 & 0xFF000000) != 0) {
                 local17 = local17 >> 31 ^ 0x7FFFFF;
             }
