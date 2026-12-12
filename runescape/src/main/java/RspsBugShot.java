@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 /**
@@ -252,8 +253,13 @@ public final class RspsBugShot {
 
     /** Requests waiting for the next frame (all of them get it). */
     private static final ConcurrentLinkedQueue<Request> waitingShots = new ConcurrentLinkedQueue<>();
+    private static final AtomicBoolean gameScreenshot = new AtomicBoolean();
 
     private RspsBugShot() {
+    }
+
+    static void requestGameScreenshot() {
+        gameScreenshot.set(true);
     }
 
     public static boolean accepts(String stem) {
@@ -366,7 +372,8 @@ public final class RspsBugShot {
         while ((line = results.poll()) != null) {
             debugconsole.addline(line);
         }
-        if (waitingShots.isEmpty()) {
+        final boolean saveGameScreenshot = gameScreenshot.getAndSet(false);
+        if (waitingShots.isEmpty() && !saveGameScreenshot) {
             return;
         }
         final java.util.List<Request> requests = new java.util.ArrayList<>();
@@ -384,16 +391,37 @@ public final class RspsBugShot {
         try {
             pixels = Toolkit.active.na(0, 0, w, h);
         } catch (Throwable t) {
-            fail(stem, "the frame could not be read (" + t + ")");
+            if (stem != null) {
+                fail(stem, "the frame could not be read (" + t + ")");
+            }
+            if (saveGameScreenshot) {
+                WRITER.execute(() -> RspsWindow.saveScreenshot(null));
+            }
             return;
         }
         if (pixels == null || pixels.length < w * h || canvas == null) {
-            fail(stem, "no frame (" + (pixels == null ? "null" : pixels.length + " px") + " for " + w + "x" + h + ")");
+            if (stem != null) {
+                fail(stem, "no frame (" + (pixels == null ? "null" : pixels.length + " px") + " for " + w + "x" + h + ")");
+            }
+            if (saveGameScreenshot) {
+                WRITER.execute(() -> RspsWindow.saveScreenshot(null));
+            }
             return;
         }
         // every report asked for before this frame gets this frame
         for (Request request : requests) {
             WRITER.execute(() -> write(request, pixels, w, h, canvas));
+        }
+        if (saveGameScreenshot) {
+            final int width = Math.max(1, canvas.getWidth());
+            final int height = Math.max(1, canvas.getHeight());
+            final Rectangle at = StretchedMode.windowCanvas()
+                ? new Rectangle(StretchedMode.drawX(), StretchedMode.drawY(), StretchedMode.stretchedWidth(), StretchedMode.stretchedHeight())
+                : new Rectangle(0, 0, width, height);
+            WRITER.execute(() -> {
+                final BufferedImage area = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+                RspsWindow.saveScreenshot(compose(pixels, w, h, area, at));
+            });
         }
     }
 

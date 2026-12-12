@@ -10,9 +10,7 @@ import java.awt.Frame;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Image;
-import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.Robot;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -146,21 +144,28 @@ public final class RspsWindow {
     /** RuneLite's screenshot button: the game view as a PNG in the client's screenshots folder, with a chat line saying where. */
     private static void screenshot() {
         java.awt.Canvas canvas = GameShell.canvas;
-        if (canvas == null || !canvas.isShowing()) {
-            return;
+        if (canvas != null && canvas.isShowing()) {
+            RspsBugShot.requestGameScreenshot();
         }
+    }
+
+    static void saveScreenshot(BufferedImage image) {
+        String message = "Screenshot failed.";
         try {
-            java.awt.Point at = canvas.getLocationOnScreen();
-            BufferedImage image = new Robot().createScreenCapture(new Rectangle(at.x, at.y, canvas.getWidth(), canvas.getHeight()));
-            String prefs = System.getProperty("rsps.preferencesDir");
-            File dir = new File(prefs != null ? new File(prefs) : new File(System.getProperty("user.home"), ".rsps78"), "screenshots");
-            dir.mkdirs();
-            File out = new File(dir, new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".png");
-            ImageIO.write(image, "png", out);
-            chat("A screenshot was saved to: " + out.getAbsolutePath());
-        } catch (Exception e) {
-            chat("Screenshot failed.");
+            if (image != null) {
+                String prefs = System.getProperty("rsps.preferencesDir");
+                File dir = new File(prefs != null ? new File(prefs) : new File(System.getProperty("user.home"), ".rsps78"), "screenshots");
+                java.nio.file.Files.createDirectories(dir.toPath());
+                File out = new File(dir, new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".png");
+                if (ImageIO.write(image, "png", out)) {
+                    message = "A screenshot was saved to: " + out.getAbsolutePath();
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[78] screenshot: " + e);
         }
+        final String result = message;
+        SwingUtilities.invokeLater(() -> chat(result));
     }
 
     private static void chat(String message) {
