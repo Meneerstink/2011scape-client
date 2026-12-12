@@ -31,12 +31,30 @@ final class RspsHudTimers {
     /** Active burn stacks = the damage of the next combined burn hit. */
     private static int burns;
 
+    /** tmr fields 12-14: home teleport and minigame teleport (end times), Magic Imbue active. */
+    private static long homeTeleportEnd = -1L;
+    private static long minigameTeleportEnd = -1L;
+    private static boolean magicImbue;
+
+    /** OSRS script 2614: what {@link #recasting()} reports, per cooldown. */
+    static final int RECAST_VENGEANCE = 1;
+    static final int RECAST_HOME = 2;
+    static final int RECAST_MINIGAME = 4;
+    static final int RECAST_IMBUE = 8;
+
     private RspsHudTimers() {
     }
 
     /** 0 none, 1 poison, 2 venom (RUNELITE-PLUGINS-12 Status Bars: the Hitpoints bar colour). */
     static int dotState() {
         return dot;
+    }
+
+    /** The spells that can not be cast again yet (RECAST_ bits). */
+    static int recasting() {
+        long now = RspsHud.now();
+        return (ends[0] > now ? RECAST_VENGEANCE : 0) | (homeTeleportEnd > now ? RECAST_HOME : 0)
+            | (minigameTeleportEnd > now ? RECAST_MINIGAME : 0) | (magicImbue ? RECAST_IMBUE : 0);
     }
 
     static void update(String rest) {
@@ -58,10 +76,16 @@ final class RspsHudTimers {
         dot = parts.length > 4 ? Integer.parseInt(parts[4]) : 0;
         dotDamage = parts.length > 5 ? Integer.parseInt(parts[5]) : 0;
         burns = parts.length > 9 ? Integer.parseInt(parts[9]) : 0;
+        homeTeleportEnd = parts.length > 12 ? RspsHud.endTime(Integer.parseInt(parts[12])) : -1L;
+        minigameTeleportEnd = parts.length > 13 ? RspsHud.endTime(Integer.parseInt(parts[13])) : -1L;
+        magicImbue = parts.length > 14 && parts[14].equals("1");
     }
 
     static void reset() {
         vengeanceActive = false;
+        homeTeleportEnd = -1L;
+        minigameTeleportEnd = -1L;
+        magicImbue = false;
         dot = 0;
         dotDamage = 0;
         burns = 0;

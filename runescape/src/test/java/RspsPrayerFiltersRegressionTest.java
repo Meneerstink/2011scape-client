@@ -78,31 +78,62 @@ public final class RspsPrayerFiltersRegressionTest {
         set(RspsPrayerFilters.BIT_BLOCK_LOWER);
         check(shown(R).contains(3) && !shown(R).contains(1) && !shown(R).contains(2), "Ruinous 84: Vaporise (86) not usable, Ancient Will stays");
 
-        // N494 / N495 (owner 2026-10-31 20:5x): the five lines work with filtering disabled; a hidden prayer shows while editing
-        // (enabled) and is gone once filtering is disabled, the order stays.
+        // PRAYER-FILTER-OSRS (owner 2026-12-12): the game's switch "prayer filtering" and RuneLite's "prayer reordering" are two things.
         levels(99, 99);
         RspsPrayerFilters.load(); // the saved file first, so the test's own choices are not overwritten
         Map<Integer, List<Integer>> savedOrder = new HashMap<>(RspsPrayerFilters.order);
         Map<Integer, java.util.Set<Integer>> savedHidden = new HashMap<>(RspsPrayerFilters.hiddenSlots);
         RspsPrayerFilters.order.clear();
         RspsPrayerFilters.hiddenSlots.clear();
-        RspsPrayerFilters.forcedVarp = 1 << RspsPrayerFilters.BIT_BLOCK_HEALING;
-        check(!RspsPrayerFilters.shownSlots(N, 30, false).contains(9), "disabled: Rapid Healing crossed still hides Rapid Heal");
+        int healing = 1 << RspsPrayerFilters.BIT_BLOCK_HEALING;
         RspsPrayerFilters.forcedVarp = 0;
-        RspsPrayerFilters.hiddenSlots.put(N, new java.util.LinkedHashSet<>(list(0, 5)));
-        RspsPrayerFilters.order.put(N, list(29, 28));
-        List<Integer> editing = RspsPrayerFilters.shownSlots(N, 30, true);
-        List<Integer> done = RspsPrayerFilters.shownSlots(N, 30, false);
-        check(editing.size() == 30 && editing.get(0) == 29 && editing.get(1) == 28 && editing.contains(0), "editing: all 30, Augury / Rigour first, hidden Thick Skin still there");
-        check(done.size() == 28 && done.get(0) == 29 && !done.contains(0) && !done.contains(5), "done: Thick Skin and Rock Skin gone, the order stays");
-        check(RspsPrayerFilters.shownSlots(C, 20, false).size() == 20, "the other books keep their own layout");
+        check(RspsPrayerFilters.filtering() && !RspsPrayerFilters.reordering, "OSRS default: filtering enabled, RuneLite reordering off");
+        RspsPrayerFilters.forcedVarp = healing;
+        check(!RspsPrayerFilters.shownSlots(N, 30).contains(9), "filtering enabled: Rapid Healing crossed hides Rapid Heal");
+        check(RspsPrayerFilters.places(N, 30).indexOf(10) == 10, "a filtered prayer leaves its place empty: Protect Item stays on place 10");
+        RspsPrayerFilters.forcedVarp = healing | 1 << RspsPrayerFilters.BIT_DISABLED;
+        check(RspsPrayerFilters.shownSlots(N, 30).size() == 30, "filtering disabled: every prayer, the crossed line waits");
+        InterfaceList.interfaces = new Component[800][];
+        InterfaceList.cache = new Component[800][];
+        InterfaceList.loaded = new boolean[800];
+        for (int book : new int[] {N, C, R}) {
+            quickFixture(book);
+            int count = RspsPrayerFilters.LEVELS[book].length;
+            unlocked.put(RspsPrayerFilters.BOOK_VARBIT, book == N ? 0 : 1);
+            unlocked.put(RspsPrayerFilters.RUINOUS_VARBIT, book == R ? 1 : 0);
+            RspsPrayerFilters.order.clear();
+            RspsPrayerFilters.hiddenSlots.clear();
+            RspsPrayerFilters.reordering = false;
+            RspsPrayerFilters.forcedVarp = healing;
+            RspsPrayerFilters.hiddenSlots.put(book, new java.util.LinkedHashSet<>(list(1, 5)));
+            check(!RspsPrayerFilters.shownSlots(book, count).contains(1) && !RspsPrayerFilters.shownSlots(book, count).contains(5), "the player's own Hide: gone, book " + book);
+            RspsPrayerFilters.forcedVarp = healing | 1 << RspsPrayerFilters.BIT_DISABLED;
+            check(RspsPrayerFilters.shownSlots(book, count).size() == count - 2, "filtering disabled leaves the own Hide alone, book " + book);
+            RspsPrayerFilters.forcedVarp = healing;
+            RspsPrayerFilters.reordering = true;
+            check(RspsPrayerFilters.shownSlots(book, count).size() == count, "reordering: every prayer is there, book " + book);
+            RspsPrayerFilters.drop(0, count - 1);
+            List<Integer> places = RspsPrayerFilters.places(book, count);
+            check(places.get(0) == count - 1 && places.get(count - 1) == 0 && places.get(1) == 1 && places.get(count - 2) == count - 2,
+                "a drag swaps the two prayers, the rest stays, book " + book + ": " + places);
+            RspsPrayerFilters.reordering = false;
+            check(RspsPrayerFilters.places(book, count).equals(places), "the order stays when reordering is switched off, book " + book);
+        }
+        check(RspsPrayerFilters.shownSlots(N, 30).size() == 27, "the other books keep their own layout (Normal: no own Hide left, 3 healing prayers filtered)");
         RspsPrayerFilters.reset(N);
-        check(RspsPrayerFilters.shownSlots(N, 30, false).equals(shown(N)) && RspsPrayerFilters.shownSlots(N, 30, false).get(0) == 0, "N497 reset: the cache order, nothing hidden");
+        check(RspsPrayerFilters.shownSlots(N, 30).equals(shown(N)) && RspsPrayerFilters.shownSlots(N, 30).get(0) == 0, "N497 reset: the cache order, nothing hidden");
         RspsPrayerFilters.order.clear();
         RspsPrayerFilters.hiddenSlots.clear();
         RspsPrayerFilters.order.putAll(savedOrder);
         RspsPrayerFilters.hiddenSlots.putAll(savedHidden);
         RspsPrayerFilters.save();
+
+        // The live client keeps varc 1052 at -1 after every login (LoginManager): the stat adjustments are shut then, only 1 is open.
+        Static511.varcs = new int[1100];
+        for (int[] v : new int[][] {{-1, 0}, {0, 0}, {1, 1}}) {
+            Static511.varcs[RspsPrayerFilters.STATS_VARC] = v[0];
+            check(RspsPrayerFilters.statsShown() == (v[1] == 1), "stat adjustments with varc 1052 = " + v[0]);
+        }
 
         quickSelectionHitTests();
 
@@ -125,7 +156,7 @@ public final class RspsPrayerFiltersRegressionTest {
                 for (boolean filtering : new boolean[] {false, true}) {
                     for (boolean resizable : new boolean[] {false, true}) {
                         InterfaceManager.resizableScreen = resizable;
-                        RspsPrayerFilters.forcedVarp = (filtering ? 1 << RspsPrayerFilters.BIT_ENABLED : 0)
+                        RspsPrayerFilters.forcedVarp = (filtering ? 0 : 1 << RspsPrayerFilters.BIT_DISABLED)
                             | 1 << RspsPrayerFilters.BIT_BLOCK_HEALING | 1 << RspsPrayerFilters.BIT_BLOCK_LEVEL;
                         RspsPrayerFilters.order.put(book, list(RspsPrayerFilters.LEVELS[book].length - 1, 0));
                         RspsPrayerFilters.hiddenSlots.put(book, new java.util.LinkedHashSet<>(shown(book)));
@@ -246,7 +277,7 @@ public final class RspsPrayerFiltersRegressionTest {
     }
 
     static void set(int... bits) {
-        int v = 1 << RspsPrayerFilters.BIT_ENABLED;
+        int v = 0;
         for (int b : bits) {
             v |= 1 << b;
         }

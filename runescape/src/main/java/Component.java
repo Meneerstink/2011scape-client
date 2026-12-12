@@ -626,6 +626,14 @@ public final class Component {
         if (RspsSprites.isResource(this.graphic)) {
             return RspsSprites.sprite(this.graphic);
         }
+        // SPELLBOOK-FILTER-OSRS/03: a spell that icon resizing made 40 px has its own OSRS art, not the 24 px icon stretched.
+        if (this.width == RspsSpellFilters.BIG_ICON && this.id == -1) {
+            int big = RspsSpellFilters.bigIcon(this);
+            Sprite icon = big == 0 ? null : RspsSprites.sprite(big);
+            if (icon != null) {
+                return icon;
+            }
+        }
 
         boolean venom = venomOrb();
         @Pc(54) long key = ((long) this.graphic)

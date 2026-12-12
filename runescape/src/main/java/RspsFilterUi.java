@@ -72,8 +72,13 @@ final class RspsFilterUi {
 
     /** OSRS script 3154 / 2611: the button is the label's width + 14. */
     static int buttonWidth(String label) {
-        com.jagex.graphics.FontMetrics metrics = com.jagex.graphics.Toolkit.active == null ? null : com.jagex.graphics.Fonts.metrics(FONT, com.jagex.graphics.Toolkit.active);
-        return (metrics == null ? 32 : metrics.stringWidth(label)) + 14;
+        return textWidth(label, FONT, 32) + 14;
+    }
+
+    /** OSRS parawidth of one line; [fallback] before there is a renderer. */
+    static int textWidth(String s, int font, int fallback) {
+        com.jagex.graphics.FontMetrics metrics = com.jagex.graphics.Toolkit.active == null ? null : com.jagex.graphics.Fonts.metrics(font, com.jagex.graphics.Toolkit.active);
+        return metrics == null ? fallback : metrics.stringWidth(s);
     }
 
     /** The Filters button; returns its label (the component that takes the mouse). */
@@ -126,7 +131,7 @@ final class RspsFilterUi {
         highlight.colour = WHITE;
         highlight.filled = true;
         highlight.transparency = 255;
-        graphic(parent, track, indicator, x + 5, y + (h - 17) / 2, 17, 17, false);
+        graphic(parent, track, indicator, x + 5, y + h / 2 - 8, 17, 17, false); // OSRS 3158
         text(parent, track, label, x + 25, y, w - 30, h, 0, FONT, colour);
         Component hit = create(parent, Component.TYPE_RECTANGLE, track);
         place(hit, x + 3, y, w - 6, h);

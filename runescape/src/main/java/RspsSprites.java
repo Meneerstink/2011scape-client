@@ -57,6 +57,8 @@ final class RspsSprites {
         "btn-on-0", "btn-on-1", "btn-on-2", "btn-on-3", "btn-on-4", "btn-on-5", "btn-on-6", "btn-on-7", "btn-on-8",
         "border-0", "border-1", "border-2", "border-3", "border-4", "border-5", "border-6", "border-7", "border-8", "border-9", "border-10",
         "tradebacking-dark", "radio-tick", "radio-cross", "radio-neutral", "ruinous-tab",
+        // SPELLBOOK-FILTER-OSRS/04: magic_spell_padlocks,1 (3012) and 2x_magic_spell_padlocks,1 (3361), OSRS script 2614.
+        "padlock-24", "padlock-40",
         // RUNELITE-PLUGINS-12/33: the OSRS special attack orb (orb_frame 1071/1072, orb_filler 1059/1607/1608, orb_icon 1610).
         "orb-frame", "orb-frame-hover", "orb-empty", "orb-spec", "orb-spec-on", "orb-spec-icon",
         // MINIMAP-OVERLAP-FIXED: the 667 fixed-mode minimap frame redrawn for the OSRS orb layout (tools/cache667/minimap_frame.py).
@@ -72,6 +74,48 @@ final class RspsSprites {
             }
         }
         throw new IllegalArgumentException(name);
+    }
+
+    /**
+     * SPELLBOOK-FILTER-OSRS/03: the OSRS 40 x 40 spell icons (obj params 599 lit / 600 dark; tools/cache667/spell_icons_big.py). The index
+     * has one line per spell button of our three books: interface, component, file name.
+     */
+    static final int SPELL_BASE = -2000;
+    private static Map<Integer, Integer> spellIcons;
+    private static java.util.List<String> spellNames;
+
+    private static void loadSpellIcons() {
+        Map<Integer, Integer> icons = new HashMap<Integer, Integer>();
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        try (java.io.InputStream in = RspsSprites.class.getResourceAsStream("/spell40/index.txt")) {
+            java.util.Scanner lines = in == null ? null : new java.util.Scanner(in, "UTF-8");
+            while (lines != null && lines.hasNextInt()) {
+                int hash = lines.nextInt() << 16 | lines.nextInt();
+                String name = lines.next();
+                if (!names.contains(name)) {
+                    names.add(name);
+                }
+                icons.put(hash, names.indexOf(name));
+            }
+        } catch (java.io.IOException ignored) {
+            // no big icons: the 24 px art is stretched
+        }
+        spellNames = names;
+        spellIcons = icons;
+    }
+
+    /** The 40 px icon of spell button [hash], or 0 when OSRS has none (a 667 spell). */
+    static int spellIcon(int hash, boolean lit) {
+        if (spellIcons == null) {
+            loadSpellIcons();
+        }
+        Integer i = spellIcons.get(hash);
+        return i == null ? 0 : SPELL_BASE - 2 * i - (lit ? 0 : 1);
+    }
+
+    private static String spellFile(int id) {
+        int i = SPELL_BASE - id;
+        return spellNames == null || i < 0 || i / 2 >= spellNames.size() ? null : "spell40/" + spellNames.get(i / 2) + (i % 2 == 0 ? "-on" : "-off");
     }
 
     /** True for a graphic id this class draws from a resource (Component.sprite asks). */
@@ -135,7 +179,8 @@ final class RspsSprites {
         String name = id == RES_VENOM ? "hitsplats/venom" : id == RES_BURN ? "hitsplats/burn"
             : id == RES_DEBUFFED ? "boosts/debuffed" : id == RES_BUFFED ? "boosts/buffed"
             : id == RES_FILTER_ON ? "spellbook/filter-on" : id == RES_FILTER_OFF ? "spellbook/filter-off"
-            : id <= OSRS_BASE && id > OSRS_BASE - OSRS_RESOURCES.length ? "osrs/" + OSRS_RESOURCES[OSRS_BASE - id] : null;
+            : id <= OSRS_BASE && id > OSRS_BASE - OSRS_RESOURCES.length ? "osrs/" + OSRS_RESOURCES[OSRS_BASE - id]
+            : id <= SPELL_BASE ? spellFile(id) : null;
         if (name == null) {
             return null;
         }

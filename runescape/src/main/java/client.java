@@ -1065,7 +1065,7 @@ public final class client extends GameShell {
                 if (MainLogicStep.isAtGameScreen(MainLogicManager.step) && RspsOverlayLayout.mousePress(log)) {
                     continue;
                 }
-                // N482 / N72: Shift + drag moves a prayer or spell while filtering is enabled (a plain click stays a click).
+                // PRAYER- / SPELLBOOK-FILTER-OSRS: a drag moves a prayer or spell while reordering is on (a plain click stays a click).
                 if (MainLogicStep.isAtGameScreen(MainLogicManager.step) && RspsIconDrag.mousePress(log)) {
                     continue;
                 }

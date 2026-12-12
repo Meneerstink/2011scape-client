@@ -382,6 +382,12 @@ public final class RspsHudRegressionTest {
         check(RspsInfoBoxes.count() == 0, "poison / burn / antipoison switchable");
         RspsHud.handle("tmr|0|0|0|0|0|0|0|0|0|0|0|0");
         check(RspsHudTimers.dot() == 0 && RspsHudTimers.burns() == 0, "cleared by the server");
+        // SPELLBOOK-FILTER-OSRS/09: fields 12-14 (home teleport, minigame teleport, Magic Imbue) and the Vengeance cooldown fade spells.
+        check(RspsHudTimers.recasting() == 0, "a message without the fields: nothing fades");
+        RspsHud.handle("tmr|0|0|0|0|0|0|0|0|0|0|0|0|3000|0|0");
+        check(RspsHudTimers.recasting() == RspsHudTimers.RECAST_HOME, "home teleport cooldown");
+        RspsHud.handle("tmr|0|50|0|0|0|0|0|0|0|0|0|0|0|2000|1");
+        check(RspsHudTimers.recasting() == (RspsHudTimers.RECAST_VENGEANCE | RspsHudTimers.RECAST_MINIGAME | RspsHudTimers.RECAST_IMBUE), "vengeance, minigame teleport, imbue");
         RspsHudConfig.resetToDefaults();
         RspsHud.reset();
     }
