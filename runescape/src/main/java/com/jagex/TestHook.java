@@ -51,6 +51,17 @@ public final class TestHook {
      */
     public static final boolean SILENT = System.getProperty("rsps.testHook") != null && !Boolean.getBoolean("rsps.testSound");
 
+    /**
+     * Owner 2026-12-12 ("zo moeten ze altijd openen he op low en zonder bewegende achtergrond tenzij t echt anders moet"): every
+     * test client, however it was started, opens on Min with the still login painting. {@code -Drsps.testDetail=keep} = the
+     * graphics and background saved in its preferences, for items about what a player sees.
+     */
+    public static final boolean START_LOW = startsLow(System.getProperty("rsps.testHook"), System.getProperty("rsps.testDetail"));
+
+    static boolean startsLow(String hook, String detail) {
+        return hook != null && !hook.isEmpty() && (detail == null || detail.isEmpty() || detail.equals("min"));
+    }
+
     private static volatile CompletableFuture<int[]> frameRequest;
 
     /** "detail min|mid" waiting for the game thread ({@link #processPending}). */
@@ -81,9 +92,48 @@ public final class TestHook {
             System.out.println("[testhook] bad port " + value);
             return;
         }
+        if (START_LOW) {
+            detailWanted = "min";
+            detailRequest.set(new CompletableFuture<>());
+            System.out.println("[testhook] opens on low (rsps.testDetail=keep = saved graphics)");
+        }
+        if (IDLE_MINUTES > 0) {
+            final Thread idle = new Thread(TestHook::closeWhenIdle, "rsps-testhook-idle");
+            idle.setDaemon(true);
+            idle.start();
+        }
         final Thread thread = new Thread(() -> serve(port), "rsps-testhook");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Owner 2026-12-12 (a test client stood open for nothing and slowed his laptop): a test client that gets no hook command for
+     * this many minutes closes itself, whichever agent started it. {@code -Drsps.testIdleMinutes=<n>}, 0 = never. The view-only
+     * window the owner watches has its own time ({@link #viewUntil}) and stays open until that has passed.
+     */
+    private static final int IDLE_MINUTES = Integer.getInteger("rsps.testIdleMinutes", 5);
+
+    private static volatile long lastCommand = System.nanoTime();
+
+    static boolean idleTooLong(long now, long last, int minutes, boolean watched) {
+        return minutes > 0 && !watched && now - last > minutes * 60_000_000_000L;
+    }
+
+    private static void closeWhenIdle() {
+        while (true) {
+            try {
+                Thread.sleep(10_000L);
+            } catch (InterruptedException e) {
+                return;
+            }
+            final boolean watched = viewOnly && System.currentTimeMillis() <= viewUntil;
+            if (idleTooLong(System.nanoTime(), lastCommand, IDLE_MINUTES, watched)) {
+                System.out.println("[testhook] no command for " + IDLE_MINUTES + " minutes - closing this test client");
+                System.out.flush();
+                Runtime.getRuntime().halt(0);
+            }
+        }
     }
 
     private static void serve(int port) {
@@ -96,11 +146,13 @@ public final class TestHook {
                     String line;
                     while ((line = in.readLine()) != null) {
                         String answer;
+                        lastCommand = System.nanoTime();
                         try {
                             answer = handle(line.trim());
                         } catch (Exception e) {
                             answer = "err " + e;
                         }
+                        lastCommand = System.nanoTime();
                         out.println(answer);
                     }
                 } catch (Exception e) {
