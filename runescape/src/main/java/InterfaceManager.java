@@ -580,6 +580,16 @@ public final class InterfaceManager {
         // MINIMAP-OVERLAP-FIXED: an orb the player Alt-dragged out of the fixed minimap corner is drawn on top of the tab stones and
         // the inventory - the branch that holds the corner is drawn after its siblings (index -1 = the game's own order).
         @Pc(13) int last = RspsOrbs.drawLast(children, parent);
+        // The combat tab's native tooltip layer (884:19) shares a parent with the Spell buttons.
+        // Paint it after its siblings so it stays legible while the autocast controls are visible.
+        if (parent == ((884 << 16) | 10)) {
+            for (int i = 0; i < children.length; i++) {
+                if (children[i] != null && children[i].slot == ((884 << 16) | 19)) {
+                    last = i;
+                    break;
+                }
+            }
+        }
         for (@Pc(13) int step = 0, steps = children.length + (last >= 0 ? 1 : 0); step < steps; step++) {
             if (step == last) {
                 continue;
