@@ -487,9 +487,10 @@ public final class TestHook {
                 final String level = rest.trim().toLowerCase();
                 if (!level.equals("min") && !level.equals("mid") && !level.equals("gl") && !level.equals("java")
                     && !level.equals("dx") && !level.equals("sse") && !level.equals("deco")
-                    && !level.equals("wm1") && !level.equals("wm2")) {
+                    && !level.equals("wm1") && !level.equals("wm2")
+                    && !level.equals("contouroff") && !level.equals("contouron")) {
                     // DMM-HUD-OSRS 05-12: wm1 = fixed, wm2 = resizable (debugconsole ::wm1 / ::wm2) for per-window-mode photos.
-                    return "err detail min|mid|gl|java|dx|sse|deco|wm1|wm2";
+                    return "err detail min|mid|gl|java|dx|sse|deco|wm1|wm2|contouroff|contouron";
                 }
                 final CompletableFuture<String> done = new CompletableFuture<>();
                 detailWanted = level;
