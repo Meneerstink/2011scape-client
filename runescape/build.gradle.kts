@@ -104,6 +104,16 @@ val chatNoticesRegression by tasks.registering(JavaExec::class) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
 
+val friendSortRegression by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "SPELER-20261211-2: the sort buttons of the OSRS friends and ignore list."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("FriendSortRegressionTest")
+    jvmArgs("-Djava.awt.headless=true")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
+}
+
 val chatPluginsRegression by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "RUNELITE-GELIJK-1212/14: RuneLite Chat Filter, Chat History and Chat Notifications."
