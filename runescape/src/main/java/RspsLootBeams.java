@@ -1,54 +1,194 @@
-import com.jagex.graphics.Toolkit;
+import com.jagex.core.util.TimeUtils;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
- * RUNELITE-PLUGINS-12/27 (nachtrun 06-12, eigenaar 05-12 'lootbeam tier styles'): the plugin-hub plugin Loot Beams Deluxe (miccou):
- * eight value tiers plus highlighted items, each with its own gp threshold, beam colour, secondary colour, style and drop fanfare.
- * While it is on it replaces the Ground Items beam (RspsHudGroundItems.buildTile asks {@link #pick}); its lists and value are the
- * Ground Items ones (donor "Use Ground Items lists" on, "Price mode" = Ground Items' value), plus "Also highlight".
- * <p>The donor's styles are OSRS models and spotanims (Yama meteor, Kree'arra tornado...) that our cache does not have; here the
- * styles are drawn: Light (one column), Modern (core + lattice in the secondary colour), Fire (flickering bands), Electric (bolts
- * around a core), Cloud (a wide soft glow). Fanfares: Lightning strike, Rising column (played once when the beam first appears).
+ * The loot beams of Ground Items (RuneLite 1.13.10 Lootbeam: Light / Modern) and of the plugin-hub plugin Loot Beams Deluxe (miccou,
+ * BSD-2, e381141a; copyright notice in {@link RspsBeamRecipe}). SPELER-20261212-5: the same OSRS models and animations as RuneLite
+ * shows, as objects in the scene ({@link RspsDeluxeBeam}), instead of lines drawn over it.
+ * <p>Which tile gets which beam is decided in RspsHudGroundItems.buildTile ({@link #resolve} = the donor's TierResolver); this class
+ * starts, changes and removes the effects (BeamManager + LootBeamsDeluxePlugin: fanfare, preview tile). While Loot Beams Deluxe is on
+ * it replaces the Ground Items beam, so a tile never carries two.
  */
 final class RspsLootBeams {
 
     static final String PLUGIN = "lootbeamsdeluxe";
-    static final String[] STYLES = {"LIGHT", "MODERN", "FIRE", "ELECTRIC", "CLOUD"};
-    static final String[] STYLE_NAMES = {"Light", "Modern", "Fire", "Electric", "Cloud"};
-    static final String[] TIER_STYLES = {"DEFAULT", "LIGHT", "MODERN", "FIRE", "ELECTRIC", "CLOUD"};
-    static final String[] TIER_STYLE_NAMES = {"Same as default", "Light", "Modern", "Fire", "Electric", "Cloud"};
-    static final String[] FANFARES = {"OFF", "LIGHTNING", "RISING_COLUMN"};
-    static final String[] FANFARE_NAMES = {"Off", "Lightning strike", "Rising column"};
-    static final String[] TIER_FANFARES = {"DEFAULT", "OFF", "LIGHTNING", "RISING_COLUMN"};
-    static final String[] TIER_FANFARE_NAMES = {"Same as default", "Off", "Lightning strike", "Rising column"};
+    /** BeamStyle / FanfareStyle names, in the order of RspsBeamRecipe.STYLES / FANFARES. */
+    static final String[] STYLES = {"LIGHT", "MODERN", "FIRE", "ELECTRIC", "CLOUD", "SMOKE", "MIASMA", "MOKHAIOTL", "LEVEL_UP_FIREWORKS", "SHADES",
+        "QUEST_CAPE_UFO", "KREE_TORNADO", "SUN_KERIS", "YAMA_SHADOW", "ELEMENTAL_FRAGMENT"};
+    static final String[] STYLE_NAMES = {"Light", "Modern", "Fire", "Electric", "Cloud", "Smoke", "Miasma", "Mokhaiotl glow", "Level up fireworks",
+        "Dancing shade", "Quest cape", "Kree'arra tornado", "Sun keris spec", "Yama shadow", "Elemental fragment"};
+    static final String[] FANFARES = {"LIGHTNING", "RISING_COLUMN", "TROPHY_TELEPORT", "DRAKAN_INCINERATE", "REVENANT_HEAL", "YAMA_METEOR",
+        "YAMA_FLAME", "YAMA_SHADOW_STOMP", "BLOOD_TORVA"};
+    static final String[] FANFARE_NAMES = {"Lightning strike", "Rising column", "Trophy teleport", "Drakan incinerate", "Revenant heal", "Yama meteor",
+        "Yama flame", "Yama shadow stomp", "Blood torva"};
+    static final String[] TIER_STYLES = with(STYLES, "DEFAULT");
+    static final String[] TIER_STYLE_NAMES = with(STYLE_NAMES, "Same as default");
+    static final String[] TIER_FANFARES = with(FANFARES, "OFF", "DEFAULT");
+    static final String[] TIER_FANFARE_NAMES = with(FANFARE_NAMES, "Off", "Same as default");
+    static final String[] PRICE_MODES = {"GRAND_EXCHANGE", "HIGH_ALCHEMY", "HIGHEST"};
+    static final String[] PRICE_MODE_NAMES = {"Grand Exchange", "High Alchemy", "Highest"};
+    static final String[] OWNERSHIPS = {"SYNC", "ALL", "TAKEABLE", "DROPS"};
+    static final String[] OWNERSHIP_NAMES = {"Ground Items", "All", "Takeable", "Drops"};
+    static final String[] DIRECTIONS = {"NORTH", "EAST", "SOUTH", "WEST"};
+    static final String[] DIRECTION_NAMES = {"North", "East", "South", "West"};
     static final int TIERS = 8;
     /** LootBeamsDeluxeConfig tierNValue / BeamColor / SecondaryColor defaults. */
     static final int[] TIER_VALUES = {20_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 50_000_000, 100_000_000};
     static final String[] TIER_BEAM = {"ff66b2ff", "ff99ff99", "ff00e5d0", "ffffb000", "ffff6040", "ffff66e0", "ffb266ff", "fff5f5f5"};
     static final String[] TIER_SECONDARY = {"ff99ccff", "ffccffcc", "ff66fff0", "ffffd066", "ffff9980", "ffff99ec", "ffd1a6ff", "fffff0b0"};
 
-    private static final int BEAM_HEIGHT = 1100;
-    private static final long FANFARE_MS = 1200;
-    /** Per tile (level/x/z): when its beam was first and last drawn; the fanfare plays in its first FANFARE_MS. */
-    private static final Map<Long, long[]> seen = new HashMap<Long, long[]>();
-    private static long prunedAt;
+    /** BeamManager.FANFARE_TIMEOUT_TICKS: the beam shows after this long even when the fanfare never reported its end. */
+    private static final long FANFARE_TIMEOUT_MS = 12 * 600L;
+    /** Items that were already lying there (map load, login, plugin switched on) get no fanfare. */
+    private static final long SUPPRESS_MS = 1200L;
 
     private RspsLootBeams() {
+    }
+
+    private static String[] with(String[] values, String... first) {
+        String[] all = new String[first.length + values.length];
+        System.arraycopy(first, 0, all, 0, first.length);
+        System.arraycopy(values, 0, all, first.length, values.length);
+        return all;
     }
 
     static boolean active() {
         return RspsHudConfig.enabled(PLUGIN);
     }
 
-    /** What one tile's beam looks like: colour, secondary, style index, fanfare index. */
-    static final class Beam {
-        int colour;
-        int secondary;
-        int style;
-        int fanfare;
+    // ---- what a tile shows (TierResolver) ---------------------------------------------------------------------------------
+
+    /** One tile's outcome: the beam, its colours and the fanfare a fresh drop gets (null = none). */
+    static final class Resolution {
+        final RspsBeamRecipe recipe;
+        final int primary;
+        final int secondary;
+        final RspsBeamRecipe fanfare;
+
+        Resolution(RspsBeamRecipe recipe, int primary, int secondary, RspsBeamRecipe fanfare) {
+            this.recipe = recipe;
+            this.primary = primary;
+            this.secondary = secondary;
+            this.fanfare = fanfare;
+        }
+    }
+
+    /** One stack on the tile as the resolver sees it (TrackedItem). */
+    static final class Stack {
+        final String name;
+        final long count;
+        final long ge;
+        final long ha;
+        final boolean mine;
+
+        Stack(String name, long count, long ge, long ha, boolean mine) {
+            this.name = name;
+            this.count = count;
+            this.ge = ge;
+            this.ha = ha;
+            this.mine = mine;
+        }
+    }
+
+    /** ItemThreshold: "name", "name*", "name>5" or "name<5". */
+    private static final class Threshold {
+        final String name;
+        final long quantity;
+        final boolean less;
+        final boolean wildcard;
+
+        Threshold(String entry) {
+            this.wildcard = entry.contains("*");
+            String name = entry;
+            long quantity = 0;
+            boolean less = false;
+            int at = Math.max(entry.lastIndexOf('<'), entry.lastIndexOf('>'));
+            if (at >= 0 && at + 1 < entry.length()) {
+                try {
+                    quantity = Integer.parseInt(entry.substring(at + 1).trim());
+                    less = entry.charAt(at) == '<';
+                    name = entry.substring(0, at);
+                } catch (NumberFormatException partOfTheName) {
+                    quantity = 0;
+                }
+            }
+            this.name = name.trim();
+            this.quantity = quantity;
+            this.less = less;
+        }
+
+        boolean holds(long count) {
+            return this.less ? count < this.quantity : count > this.quantity;
+        }
+    }
+
+    /** ItemListSync: 1 = highlighted, 2 = hidden, 0 = neither; an exact name beats a wildcard, then highlighted beats hidden. */
+    private static int listed(List<Threshold> highlights, List<Threshold> hidden, Stack stack) {
+        int hl = matches(highlights, stack);
+        if (hl == 2) {
+            return 1;
+        }
+        int hi = matches(hidden, stack);
+        if (hi == 2) {
+            return 2;
+        }
+        return hl == 1 ? 1 : hi == 1 ? 2 : 0;
+    }
+
+    private static int matches(List<Threshold> list, Stack stack) {
+        int found = 0;
+        for (Threshold t : list) {
+            if (!t.holds(stack.count)) {
+                continue;
+            }
+            if (!t.wildcard && t.name.equalsIgnoreCase(stack.name)) {
+                return 2;
+            }
+            if (t.wildcard && RspsHudConfig.wildcard(t.name).matcher(stack.name).matches()) {
+                found = 1;
+            }
+        }
+        return found;
+    }
+
+    private static List<Threshold> parse(List<String> names) {
+        List<Threshold> out = new ArrayList<Threshold>();
+        for (String name : names) {
+            if (name != null && !name.trim().isEmpty()) {
+                out.add(new Threshold(name.trim()));
+            }
+        }
+        return out;
+    }
+
+    private static int listsRevision = -1;
+    private static List<Threshold> highlights = new ArrayList<Threshold>();
+    private static List<Threshold> hidden = new ArrayList<Threshold>();
+
+    private static void readLists() {
+        if (listsRevision == RspsHudConfig.revision) {
+            return;
+        }
+        listsRevision = RspsHudConfig.revision;
+        List<String> lit = new ArrayList<String>();
+        List<String> hide = new ArrayList<String>();
+        if (RspsHudConfig.bool(PLUGIN + ".syncGroundItems")) {
+            lit.addAll(RspsHudConfig.names(false));
+            hide.addAll(RspsHudConfig.names(true));
+        }
+        String also = RspsHudConfig.text(PLUGIN + ".additionalHighlights");
+        if (also != null) {
+            for (String part : also.split(",")) {
+                lit.add(part);
+            }
+        }
+        highlights = parse(lit);
+        hidden = parse(hide);
     }
 
     private static int index(String[] values, String value, int def) {
@@ -60,203 +200,317 @@ final class RspsLootBeams {
         return def;
     }
 
-    private static int style(String key) {
+    private static RspsBeamRecipe style(String key) {
         String v = RspsHudConfig.get(key);
         if (v == null || "DEFAULT".equals(v)) {
             v = RspsHudConfig.get(PLUGIN + ".defaultStyle");
         }
-        return index(STYLES, v, 1);
+        return RspsBeamRecipe.STYLES[index(STYLES, v, 1)];
     }
 
-    private static int fanfare(String key) {
+    private static RspsBeamRecipe fanfare(String key) {
         String v = RspsHudConfig.get(key);
-        if (v == null || "DEFAULT".equals(v)) {
+        if (v == null || "OFF".equals(v)) {
+            return null;
+        }
+        if ("DEFAULT".equals(v)) {
             v = RspsHudConfig.get(PLUGIN + ".fanfareStyle");
         }
-        return index(FANFARES, v, 0);
+        return RspsBeamRecipe.FANFARES[index(FANFARES, v, 0)];
     }
 
-    /** The highest tier this stack value reaches, -1 none (a tier with value 0 is off). */
+    /** The tier with the highest threshold this stack value reaches, -1 none (a tier with value 0 is off). */
     static int tierOf(long value) {
         int best = -1;
+        int bestMin = 0;
         for (int t = 0; t < TIERS; t++) {
             int min = RspsHudConfig.integer(PLUGIN + ".tier" + (t + 1) + "Value");
-            if (min > 0 && value >= min) {
+            if (min > bestMin && value >= min) {
                 best = t;
+                bestMin = min;
             }
         }
         return best;
     }
 
-    static boolean alsoHighlighted(String name) {
-        String list = RspsHudConfig.text(PLUGIN + ".additionalHighlights");
-        if (list == null || list.trim().isEmpty() || name == null) {
-            return false;
-        }
-        for (String part : list.split(",")) {
-            String p = part.trim();
-            int gt = p.indexOf('>');
-            if (gt >= 0) {
-                p = p.substring(0, gt).trim();
-            }
-            if (!p.isEmpty() && RspsNpcIndicators.wildcard(p, name)) {
-                return true;
-            }
-        }
-        return false;
+    static Resolution tier(int tier) {
+        String t = PLUGIN + ".tier" + (tier + 1);
+        return new Resolution(style(t + "Style"), RspsHudConfig.colour(t + "BeamColor"), RspsHudConfig.colour(t + "SecondaryColor"), fanfare(t + "Fanfare"));
+    }
+
+    static Resolution highlight() {
+        String h = PLUGIN + ".highlight";
+        return new Resolution(style(h + "Style"), RspsHudConfig.colour(h + "BeamColor"), RspsHudConfig.colour(h + "SecondaryColor"), fanfare(h + "Fanfare"));
     }
 
     /**
-     * The beam for one tile, or null: a highlighted item (Ground Items list or "Also highlight") when "Show beam" is on, else the
-     * most valuable stack not on the hidden list in the highest tier it reaches (TierResolver).
+     * TierResolver.resolve: stacks outside the ownership filter are skipped, a highlighted one wins outright, hidden ones are skipped,
+     * otherwise the priciest stack picks the tier. Null = no beam.
      */
-    static Beam pick(boolean anyHighlighted, long bestValue) {
-        Beam beam = new Beam();
-        if (anyHighlighted && RspsHudConfig.bool(PLUGIN + ".showHighlightBeam")) {
-            beam.colour = RspsHudConfig.colour(PLUGIN + ".highlightBeamColor");
-            beam.secondary = RspsHudConfig.colour(PLUGIN + ".highlightSecondaryColor");
-            beam.style = style(PLUGIN + ".highlightStyle");
-            beam.fanfare = fanfare(PLUGIN + ".highlightFanfare");
-            return beam;
+    static Resolution resolve(List<Stack> stacks) {
+        readLists();
+        String ownership = RspsHudConfig.get(PLUGIN + ".ownershipFilter");
+        if ("SYNC".equals(ownership)) {
+            ownership = RspsHudConfig.get("grounditems.ownershipFilterMode");
         }
-        int tier = tierOf(bestValue);
-        if (tier < 0) {
-            return null;
+        // "Takeable" only hides other players' items from an ironman; this server has no ironmen, so it equals "All".
+        boolean onlyMine = "DROPS".equals(ownership);
+        boolean showHighlight = RspsHudConfig.bool(PLUGIN + ".showHighlightBeam");
+        String prices = RspsHudConfig.get(PLUGIN + ".priceMode");
+        long highest = -1;
+        for (Stack stack : stacks) {
+            if (onlyMine && !stack.mine) {
+                continue;
+            }
+            int listed = listed(highlights, hidden, stack);
+            if (listed == 1 && showHighlight) {
+                return highlight();
+            }
+            if (listed == 2) {
+                continue;
+            }
+            long value = "GRAND_EXCHANGE".equals(prices) ? stack.ge : "HIGH_ALCHEMY".equals(prices) ? stack.ha : Math.max(stack.ge, stack.ha);
+            highest = Math.max(highest, value);
         }
-        String t = PLUGIN + ".tier" + (tier + 1);
-        beam.colour = RspsHudConfig.colour(t + "BeamColor");
-        beam.secondary = RspsHudConfig.colour(t + "SecondaryColor");
-        beam.style = style(t + "Style");
-        beam.fanfare = fanfare(t + "Fanfare");
-        return beam;
+        int tier = tierOf(highest);
+        return tier < 0 ? null : tier(tier);
     }
 
-    private static long key(int level, int x, int z) {
-        return ((long) level << 40) | ((long) x << 20) | z;
+    /** Ground Items' own beam in one colour. */
+    static Resolution groundItems(int colour) {
+        RspsBeamRecipe recipe = RspsHudConfig.is("grounditems.lootbeamStyle", "LIGHT") ? RspsBeamRecipe.GROUND_LIGHT : RspsBeamRecipe.GROUND_MODERN;
+        return new Resolution(recipe, colour, colour, null);
     }
 
-    /** Forgets tiles whose beam has not been drawn for 3 s (the item was picked up or the player walked away). */
-    private static void prune(long now) {
-        for (Iterator<Map.Entry<Long, long[]>> it = seen.entrySet().iterator(); it.hasNext(); ) {
-            if (now - it.next().getValue()[1] > 3_000L) {
+    // ---- the effects (BeamManager) ----------------------------------------------------------------------------------------
+
+    private static final int BEAM = 0;
+    private static final int WARNING = 1;
+    private static final int FANFARE = 2;
+
+    private static final class State {
+        Resolution resolution;
+        RspsDeluxeBeam effect;
+        int stage;
+        long startedAt;
+        RspsBeamRecipe fanfare;
+        int fanfarePrimary;
+        int fanfareSecondary;
+    }
+
+    private static final Map<Long, State> states = new HashMap<Long, State>();
+    private static int baseX = -1;
+    private static int baseZ = -1;
+    private static int configRevision = -1;
+    private static long suppressUntil;
+    private static int lastClock;
+    private static String previewSettings;
+    private static long previewTile = -1L;
+
+    /** Halfway to white, so the tinted warning still reads as a flash. */
+    static int lighten(int rgb) {
+        return ((rgb >> 16 & 255) + 255) / 2 << 16 | ((rgb >> 8 & 255) + 255) / 2 << 8 | ((rgb & 255) + 255) / 2;
+    }
+
+    private static int tileX(long key) {
+        return (int) (key & 0x3FFF);
+    }
+
+    private static int tileZ(long key) {
+        return (int) (key >> 14 & 0x3FFF);
+    }
+
+    private static int tileLevel(long key) {
+        return (int) (key >> 28 & 0x3);
+    }
+
+    private static RspsDeluxeBeam effect(long key, RspsBeamRecipe recipe, int primary, int secondary) {
+        return new RspsDeluxeBeam(recipe, primary, secondary, tileLevel(key), tileX(key) - WorldMap.areaBaseX, tileZ(key) - WorldMap.areaBaseZ);
+    }
+
+    private static void showBeam(long key, State state) {
+        state.stage = BEAM;
+        state.effect = effect(key, state.resolution.recipe, state.resolution.primary, state.resolution.secondary);
+    }
+
+    private static void handleTile(long key, Resolution resolution, boolean playFanfare, long now) {
+        State state = states.get(key);
+        if (state != null) {
+            state.resolution = resolution;
+            // A running fanfare is not restarted, only what it turns into changes.
+            if (state.stage == BEAM && !state.effect.same(resolution.recipe, resolution.primary, resolution.secondary)) {
+                showBeam(key, state);
+            }
+            return;
+        }
+        state = new State();
+        state.resolution = resolution;
+        state.startedAt = now;
+        states.put(key, state);
+        if (playFanfare && resolution.fanfare != null) {
+            state.fanfare = resolution.fanfare;
+            state.fanfarePrimary = resolution.primary;
+            state.fanfareSecondary = resolution.secondary;
+            if (state.fanfare.warning) {
+                int flash = lighten(resolution.secondary);
+                state.stage = WARNING;
+                state.effect = effect(key, state.fanfare, flash, flash);
+            } else {
+                playMainStage(key, state);
+            }
+        } else {
+            showBeam(key, state);
+        }
+    }
+
+    private static void playMainStage(long key, State state) {
+        state.stage = FANFARE;
+        state.effect = effect(key, state.fanfare, state.fanfarePrimary, state.fanfareSecondary);
+    }
+
+    static void removeAll() {
+        states.clear();
+        previewTile = -1L;
+    }
+
+    // ---- preview tile (LootBeamsDeluxePlugin.restartPreviewBeam) ------------------------------------------------------------
+
+    private static String readPreviewSettings() {
+        StringBuilder text = new StringBuilder();
+        text.append(RspsHudConfig.get(PLUGIN + ".previewDirection")).append(' ').append(RspsHudConfig.integer(PLUGIN + ".previewDistance"));
+        text.append(' ').append(RspsHudConfig.bool(PLUGIN + ".previewHighlight"));
+        for (int t = 1; t <= TIERS; t++) {
+            text.append(' ').append(RspsHudConfig.bool(PLUGIN + ".previewTier" + t));
+        }
+        return text.toString();
+    }
+
+    /** Highlight wins outright and otherwise the highest ticked tier does, same as a real tile. */
+    private static Resolution previewResolution() {
+        if (RspsHudConfig.bool(PLUGIN + ".previewHighlight")) {
+            return highlight();
+        }
+        for (int t = TIERS; t >= 1; t--) {
+            if (RspsHudConfig.bool(PLUGIN + ".previewTier" + t)) {
+                return tier(t - 1);
+            }
+        }
+        return null;
+    }
+
+    private static void restartPreview(long now) {
+        if (previewTile != -1L) {
+            states.remove(previewTile);
+            previewTile = -1L;
+        }
+        Resolution resolution = previewResolution();
+        if (resolution == null) {
+            return;
+        }
+        int direction = index(DIRECTIONS, RspsHudConfig.get(PLUGIN + ".previewDirection"), 0);
+        int distance = RspsHudConfig.integer(PLUGIN + ".previewDistance");
+        int x = WorldMap.areaBaseX + (PlayerEntity.self.x >> 9) + (direction == 1 ? distance : direction == 3 ? -distance : 0);
+        int z = WorldMap.areaBaseZ + (PlayerEntity.self.z >> 9) + (direction == 0 ? distance : direction == 2 ? -distance : 0);
+        previewTile = (long) PlayerEntity.self.level << 28 | (long) z << 14 | x;
+        states.remove(previewTile);
+        handleTile(previewTile, resolution, true, now);
+    }
+
+    // ---- every client tick ------------------------------------------------------------------------------------------------
+
+    /** From the client's spot animation pass (Static598): brings the effects in line with the tiles, plays them, puts them in the scene. */
+    static void tick() {
+        boolean deluxe = active();
+        if (PlayerEntity.self == null || !deluxe && !RspsHudConfig.enabled("grounditems")) {
+            if (!states.isEmpty()) {
+                removeAll();
+            }
+            previewSettings = null;
+            baseX = -1;
+            return;
+        }
+        long now = RspsHud.now();
+        if (baseX != WorldMap.areaBaseX || baseZ != WorldMap.areaBaseZ) {
+            baseX = WorldMap.areaBaseX;
+            baseZ = WorldMap.areaBaseZ;
+            suppressUntil = now + SUPPRESS_MS;
+            states.clear();
+        }
+        boolean sameConfig = configRevision == RspsHudConfig.revision;
+        configRevision = RspsHudConfig.revision;
+
+        Map<Long, Resolution> wanted = RspsHudGroundItems.beams();
+        if (deluxe) {
+            String preview = readPreviewSettings();
+            if (!preview.equals(previewSettings)) {
+                previewSettings = preview;
+                restartPreview(now);
+            }
+        } else if (previewTile != -1L) {
+            states.remove(previewTile);
+            previewTile = -1L;
+            previewSettings = null;
+        } else {
+            previewSettings = null;
+        }
+        for (Iterator<Long> it = states.keySet().iterator(); it.hasNext(); ) {
+            long key = it.next();
+            if (key != previewTile && !wanted.containsKey(key)) {
                 it.remove();
             }
         }
+        for (Map.Entry<Long, Resolution> entry : wanted.entrySet()) {
+            if (entry.getKey() != previewTile && onMap(entry.getKey())) {
+                handleTile(entry.getKey(), entry.getValue(), sameConfig && now > suppressUntil, now);
+            }
+        }
+        if (previewTile != -1L) {
+            Resolution resolution = previewResolution();
+            if (resolution != null && onMap(previewTile)) {
+                handleTile(previewTile, resolution, false, now);
+            }
+        }
+        // RuneLiteObject.tick: the client ticks since the last frame, so a slow client plays the beams at the same speed.
+        int ticks = Math.max(0, Math.min(50, TimeUtils.clock - lastClock));
+        lastClock = TimeUtils.clock;
+        for (Map.Entry<Long, State> entry : states.entrySet()) {
+            play(entry.getKey(), entry.getValue(), now, ticks);
+        }
     }
 
-    static long tileKey(int level, int x, int z) {
-        return key(level, x, z);
+    private static boolean onMap(long key) {
+        int x = tileX(key) - WorldMap.areaBaseX;
+        int z = tileZ(key) - WorldMap.areaBaseZ;
+        return x >= 0 && z >= 0 && x < Static720.mapWidth && z < Static501.mapLength;
     }
 
-    /** Draws one tile's beam (plus its fanfare in the first 1.2 s) - [base] / [top] are the projected ground and beam top. */
-    static void draw(long tile, Beam beam, int[] base, int[] top, int[] sky) {
-        long now = RspsHud.now();
-        if (now - prunedAt > 1_000L) {
-            prune(now);
-            prunedAt = now;
+    private static void play(long key, State state, long now, int ticks) {
+        state.effect.tick(ticks);
+        if (state.stage != BEAM && (state.effect.finished || now - state.startedAt >= FANFARE_TIMEOUT_MS)) {
+            if (state.stage == WARNING && state.effect.finished) {
+                playMainStage(key, state);
+            } else {
+                showBeam(key, state);
+            }
+            state.effect.tick(0);
         }
-        long[] times = seen.get(tile);
-        if (times == null) {
-            times = new long[]{now, now};
-            seen.put(tile, times);
-        }
-        times[1] = now;
-        long age = now - times[0];
-        int rgb = beam.colour & 0xFFFFFF;
-        int rgb2 = beam.secondary & 0xFFFFFF;
-        int x = base[0];
-        int y0 = top[1];
-        int h = base[1] - top[1];
-        if (h <= 0) {
+        if (Static334.activeTiles == null || tileLevel(key) != PlayerEntity.self.level) {
             return;
         }
-        if (age < FANFARE_MS && beam.fanfare != 0) {
-            fanfare(beam.fanfare, x, base[1], sky == null ? y0 - h : sky[1], rgb, rgb2, age);
-            if (beam.fanfare == 2 && age < FANFARE_MS / 2) {
-                return; // the column rises first, the beam takes over after it
-            }
-        }
-        int phase = (int) ((now / 60) % 64);
-        switch (beam.style) {
-            case 0: // Light: one even column
-                Toolkit.active.fillRect(x - 3, y0, 7, h, 0x60000000 | rgb);
-                Toolkit.active.fillRect(x - 1, y0, 3, h, 0xB0000000 | rgb);
-                break;
-            case 2: { // Fire: bands that flicker upwards
-                Toolkit.active.fillRect(x - 4, y0, 9, h, 0x40000000 | rgb);
-                int band = Math.max(6, h / 8);
-                for (int yy = base[1] - ((phase * 3) % band); yy > y0; yy -= band) {
-                    int w = 3 + ((yy * 7 + phase) & 3);
-                    Toolkit.active.fillRect(x - w, Math.max(y0, yy - band / 3), w * 2 + 1, Math.min(band / 3, yy - y0), 0xA0000000 | rgb2);
-                }
-                Toolkit.active.fillRect(x - 1, y0, 3, h, 0xC0000000 | rgb);
-                break;
-            }
-            case 3: { // Electric: a core with bolts in the secondary colour
-                Toolkit.active.fillRect(x - 1, y0, 3, h, 0xC0000000 | rgb);
-                int seg = Math.max(5, h / 10);
-                int px = x;
-                int py = base[1];
-                int seed = (int) (now / 90);
-                while (py > y0) {
-                    int nx = x + (((seed = seed * 1103515245 + 12345) >>> 16) % 9) - 4;
-                    int ny = Math.max(y0, py - seg);
-                    Toolkit.active.line(px, py, nx, ny, 0xFF000000 | rgb2, 1);
-                    px = nx;
-                    py = ny;
-                }
-                break;
-            }
-            case 4: // Cloud: a wide soft glow
-                Toolkit.active.fillRect(x - 8, y0, 17, h, 0x28000000 | rgb);
-                Toolkit.active.fillRect(x - 5, y0, 11, h, 0x30000000 | rgb);
-                Toolkit.active.fillRect(x - 2, y0, 5, h, 0x50000000 | rgb);
-                break;
-            default: { // Modern: a bright core inside a lattice in the secondary colour
-                Toolkit.active.fillRect(x - 4, y0, 9, h, 0x30000000 | rgb);
-                Toolkit.active.fillRect(x - 1, y0, 3, h, 0xC0000000 | rgb);
-                int step = Math.max(6, h / 12);
-                int off = (phase % step);
-                for (int yy = base[1] - off; yy - step > y0; yy -= step) {
-                    Toolkit.active.line(x - 5, yy, x + 5, yy - step, 0x90000000 | rgb2, 1);
-                    Toolkit.active.line(x + 5, yy, x - 5, yy - step, 0x90000000 | rgb2, 1);
-                }
-                break;
+        for (RspsBeamObject object : state.effect.objects()) {
+            if (object.active) {
+                Static102.method2026(object, true);
             }
         }
     }
 
-    private static void fanfare(int which, int x, int groundY, int skyY, int rgb, int rgb2, long age) {
-        float f = age / (float) FANFARE_MS;
-        if (which == 1) { // Lightning strike: a bolt from the sky, then a flash on the tile
-            int seed = (int) (age / 70) + x;
-            int px = x;
-            int py = Math.min(skyY, groundY - 40);
-            int seg = Math.max(8, (groundY - py) / 9);
-            while (py < groundY) {
-                int nx = x + (((seed = seed * 1103515245 + 12345) >>> 16) % 15) - 7;
-                int ny = Math.min(groundY, py + seg);
-                Toolkit.active.line(px, py, nx, ny, 0xFF000000 | rgb2, 2);
-                Toolkit.active.line(px, py, nx, ny, 0xFFFFFFFF, 1);
-                px = nx;
-                py = ny;
-            }
-            int r = (int) (6 + 18 * f);
-            int a = (int) (200 * (1 - f));
-            Toolkit.active.fillRect(x - r, groundY - r / 3, r * 2 + 1, r * 2 / 3 + 1, (a << 24) | rgb);
-        } else if (which == 2) { // Rising column: a wide column grows from the tile and fades
-            int h = (int) ((groundY - skyY) * Math.min(1f, f * 2));
-            int a = (int) (180 * (1 - f));
-            Toolkit.active.fillRect(x - 10, groundY - h, 21, h, (a << 24) | rgb2);
-            Toolkit.active.fillRect(x - 4, groundY - h, 9, h, (Math.min(255, a + 60) << 24) | rgb);
+    /** Test view: "level,x,z stage style" per effect. */
+    static List<String> describe() {
+        List<String> out = new ArrayList<String>();
+        for (Map.Entry<Long, State> entry : states.entrySet()) {
+            long key = entry.getKey();
+            out.add(tileLevel(key) + "," + tileX(key) + "," + tileZ(key) + " " + entry.getValue().stage + " model " + entry.getValue().effect.recipe.modelId);
         }
-    }
-
-    static void clearForTest() {
-        seen.clear();
-    }
-
-    static int beamHeight() {
-        return BEAM_HEIGHT;
+        return out;
     }
 }

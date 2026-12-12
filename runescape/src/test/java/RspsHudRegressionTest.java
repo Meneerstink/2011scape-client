@@ -37,6 +37,7 @@ public final class RspsHudRegressionTest {
         sections.put("groundSettings", RspsHudRegressionTest::groundSettings);
         sections.put("menu", RspsHudRegressionTest::menu);
         sections.put("boosts", RspsHudRegressionTest::boosts);
+        sections.put("lootBeams", RspsHudRegressionTest::lootBeams);
         sections.put("timers", RspsHudRegressionTest::timers);
         sections.put("opponent", RspsHudRegressionTest::opponent);
         sections.put("layout", RspsHudRegressionTest::layout);
@@ -158,6 +159,66 @@ public final class RspsHudRegressionTest {
         Static497.objStacks.clear();
         RspsHud.reset();
         RspsHudConfig.resetToDefaults();
+    }
+
+    private static RspsLootBeams.Resolution beam(int x, int z) {
+        labels();
+        return RspsHudGroundItems.beams().get((long) z << 14 | x);
+    }
+
+    /** SPELER-20261212-5: which beam a tile gets (Loot Beams Deluxe TierResolver / RuneLite Ground Items) and its colours. */
+    private static void lootBeams() {
+        freshGround();
+        stack(0, 3200, 3200, new int[][]{{4151, 1}});
+        stack(0, 3201, 3200, new int[][]{{385, 1}});
+        RspsHud.handle("gi|0,3200,3200,4151,180,2400000,72000,4;0,3201,3200,385,180,800,120,2");
+        check(beam(3200, 3200).recipe == RspsBeamRecipe.GROUND_MODERN && beam(3201, 3200) == null, "Ground Items: Modern beam from the High tier, none for a shark");
+        RspsHud.handle("cfg|grounditems.lootbeamStyle=LIGHT");
+        check(beam(3200, 3200).recipe == RspsBeamRecipe.GROUND_LIGHT, "Ground Items: Light");
+
+        RspsHud.handle("cfg|lootbeamsdeluxe.enabled=true");
+        check(RspsLootBeams.active(), "Loot Beams Deluxe on");
+        RspsLootBeams.Resolution r = beam(3200, 3200);
+        check(r.recipe == RspsBeamRecipe.STYLES[1] && (r.primary & 0xFFFFFF) == 0xFFB000 && (r.secondary & 0xFFFFFF) == 0xFFD066 && r.fanfare == null,
+            "2.4M = tier 4 (1M), default style Modern, no fanfare by default");
+        RspsHud.handle("cfg|lootbeamsdeluxe.tier4Style=KREE_TORNADO;lootbeamsdeluxe.tier4Fanfare=YAMA_METEOR");
+        r = beam(3200, 3200);
+        check(r.recipe == RspsBeamRecipe.STYLES[11] && r.fanfare == RspsBeamRecipe.FANFARES[5], "own style and fanfare per tier");
+        RspsHud.handle("cfg|lootbeamsdeluxe.priceMode=HIGH_ALCHEMY");
+        check((beam(3200, 3200).primary & 0xFFFFFF) == 0x66B2FF, "High Alchemy: 72K = tier 1");
+        RspsHud.handle("cfg|lootbeamsdeluxe.priceMode=HIGHEST;lootbeamsdeluxe.ownershipFilter=DROPS");
+        check(beam(3200, 3200) == null, "ownership Drops: not somebody else's whip");
+        RspsHud.handle("cfg|lootbeamsdeluxe.ownershipFilter=ALL;grounditems.ownershipFilterMode=DROPS");
+        check(beam(3200, 3200) != null, "ownership All does not follow Ground Items");
+        RspsHud.handle("cfg|lootbeamsdeluxe.ownershipFilter=SYNC");
+        check(beam(3200, 3200) == null, "ownership Ground Items follows it");
+        RspsHud.handle("cfg|grounditems.ownershipFilterMode=ALL");
+        RspsHud.handle("hide|add|abyssal*");
+        check(beam(3200, 3200) == null, "hidden in Ground Items = no beam");
+        RspsHud.handle("hl|add|abyssal whip");
+        r = beam(3200, 3200);
+        check(r != null && r.primary == RspsLootBeams.highlight().primary, "an exact highlight beats a hidden wildcard");
+        RspsHud.handle("cfg|lootbeamsdeluxe.syncGroundItems=false");
+        check((beam(3200, 3200).primary & 0xFFFFFF) == 0xFFB000, "lists not synced: tier 4 again");
+        RspsHud.handle("hl|clear");
+        RspsHud.handle("hide|clear");
+
+        // RuneLite JagexColor.rgbToHSL: pure red = hue 0, full saturation, half luminance.
+        check(RspsBeamRecipe.rgbToHSL(0xFF0000) == RspsBeamRecipe.packHSL(1, 7, 64) || RspsBeamRecipe.rgbToHSL(0xFF0000) == RspsBeamRecipe.packHSL(0, 7, 64),
+            "red: " + RspsBeamRecipe.rgbToHSL(0xFF0000));
+        check(RspsBeamRecipe.rgbToHSL(0xFFFFFF) == RspsBeamRecipe.packHSL(0, 0, 127), "white: " + RspsBeamRecipe.rgbToHSL(0xFFFFFF));
+        check(RspsBeamRecipe.STYLES.length == RspsLootBeams.STYLES.length && RspsBeamRecipe.FANFARES.length == RspsLootBeams.FANFARES.length
+            && RspsLootBeams.STYLES.length == RspsLootBeams.STYLE_NAMES.length && RspsLootBeams.FANFARES.length == RspsLootBeams.FANFARE_NAMES.length,
+            "every style and fanfare has its recipe and name");
+        for (RspsBeamRecipe[] list : new RspsBeamRecipe[][]{RspsBeamRecipe.STYLES, RspsBeamRecipe.FANFARES}) {
+            for (RspsBeamRecipe recipe : list) {
+                check(RspsBeamRecipe.spot(recipe.modelId) >= RspsBeamRecipe.FIRST_SPOT, "model " + recipe.modelId + " is in the import batch");
+                for (int extra : recipe.extraModelIds) {
+                    check(RspsBeamRecipe.spot(extra) >= RspsBeamRecipe.FIRST_SPOT, "extra model " + extra + " is in the import batch");
+                }
+            }
+        }
+        freshGround();
     }
 
     private static void groundItems() {
