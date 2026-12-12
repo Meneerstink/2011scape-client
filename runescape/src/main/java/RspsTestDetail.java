@@ -55,6 +55,10 @@ final class RspsTestDetail {
                 // picked HIGH sees it. 'detail deco' = Ground decoration on (session only, not saved) to see what he sees.
                 ClientOptions.instance.update(1, ClientOptions.instance.groundDecor);
                 MainLogicManager.mapBuild();
+            } else if ("contouroff".equals(level) || "contouron".equals(level)) {
+                // SPELER-20261211-8: before/after photos of the feet on a slope from the same camera (session only).
+                RspsGroundContour.enabled = "contouron".equals(level);
+                RspsFootProbe.reset();
             } else if ("min".equals(level)) {
                 Static468.method7643();
                 ClientOptions.instance.update(0, ClientOptions.instance.cpuUsage);

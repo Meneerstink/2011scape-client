@@ -483,6 +483,7 @@ public final class ServerConnectionReader {
                             }
 
                             FriendsList.worlds[i] = world;
+                            RspsFriendSort.friendChangedWorld(name);
                         }
 
                         FriendsList.formerNames[i] = formerName;
@@ -504,6 +505,7 @@ public final class ServerConnectionReader {
                     FriendsList.sameGameFlags[FriendsList.count] = sameGame;
                     FriendsList.referredFlags[FriendsList.count] = referred;
                     FriendsList.count++;
+                    RspsFriendSort.friendAdded(name);
                 }
             }
 
@@ -566,6 +568,7 @@ public final class ServerConnectionReader {
                     break;
                 }
             }
+            RspsFriendSort.sortFriends(); // SPELER-20261211-2: the order chosen with the OSRS sort buttons
 
             context.currentProt = null;
             return true;
@@ -1256,6 +1259,7 @@ public final class ServerConnectionReader {
 
                 IgnoreList.temporary[i] = false;
             }
+            RspsFriendSort.sortIgnores();
 
             FriendsList.lastTransmit = World.tick;
             context.currentProt = null;
@@ -1949,6 +1953,7 @@ public final class ServerConnectionReader {
                 IgnoreList.temporary[IgnoreList.count] = (flags & 0x2) == 2;
                 IgnoreList.count++;
             }
+            RspsFriendSort.sortIgnores();
 
             FriendsList.lastTransmit = World.tick;
             context.currentProt = null;
