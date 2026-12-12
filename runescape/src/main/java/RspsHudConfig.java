@@ -548,18 +548,46 @@ final class RspsHudConfig {
         bool(l, "npcKillChatMessage", "Show chat message for NPC kills", "Adds a chat message with monster name and kill value when receiving loot from an NPC kill.", false, null);
         bool(l, "pvpKillChatMessage", "Show chat message for PvP kills", "Adds a chat message with player name and kill value when receiving loot from a player kill.", false, null);
 
-        // RuneLite TimersAndBuffsConfig sections; items without a position sort by name inside their section.
+        // RuneLite TimersAndBuffsConfig (1.13.10): its four sections; items without a position sort by name inside their section. Left
+        // out: what this server does not have (server BuffTimers names them).
         String t = "timers";
+        String bosses = "Bosses";
+        String potions = "Potions & consumables";
         String spells = "Spells";
         String misc = "Miscellaneous";
+        SECTION_DESCRIPTIONS.put(bosses, "Timers and buffs related to bosses.");
+        SECTION_DESCRIPTIONS.put(potions, "Timers and buffs related to potions/consumables/boosts.");
+        bool(t, "showTzhaarTimers", "Fight caves and inferno timers", "Display elapsed time in the fight caves and inferno.", true, bosses);
+        bool(t, "showGodWarsAltar", "God wars altar timer", "Configures whether god wars altar timer is displayed.", true, bosses);
+        bool(t, "showAntiFire", "Antifire timer", "Configures whether antifire timer is displayed.", true, potions);
+        bool(t, "showAntipoison", "Antipoison/venom timers", "Configures whether timers for poison and venom protection are displayed.", true, potions);
+        bool(t, "showBlessedCrystalScarab", "Blessed crystal scarab timer", "Configures whether blessed crystal scarab timer is displayed.", true, potions);
+        bool(t, "showGoading", "Goading potion timer", "Configures whether goading potion timer is displayed.", true, potions);
+        bool(t, "showImbuedHeart", "Imbued heart timer", "Configures whether imbued heart timer is displayed.", true, potions);
+        bool(t, "showLiquidAdrenaline", "Liquid adrenaline timer", "Configures whether liquid adrenaline timer is displayed.", true, potions);
+        bool(t, "showMenaphiteRemedy", "Menaphite remedy timer", "Configures whether menaphite remedy timer is displayed.", true, potions);
+        bool(t, "showOverload", "Overload timer", "Configures whether overload timer is displayed.", true, potions);
+        bool(t, "showPrayerEnhance", "Prayer enhance timer", "Configures whether prayer enhance timer is displayed.", true, potions);
+        bool(t, "showPrayerRegeneration", "Prayer regeneration timer", "Configures whether prayer regeneration timer is displayed.", true, potions);
+        bool(t, "showSilkDressing", "Silk dressing timer", "Configures whether silk dressing timer is displayed.", true, potions);
+        bool(t, "showStamina", "Stamina timer", "Configures whether stamina timer is displayed.", true, potions);
+        bool(t, "showSurgePotion", "Surge potion timer", "Configures whether surge potion timer is displayed.", true, potions);
+        bool(t, "showCharge", "Charge timer", "Configures whether to show a timer for the charge spell.", true, spells);
+        bool(t, "showMagicImbue", "Magic imbue timer", "Configures whether magic imbue timer is displayed.", true, spells);
+        bool(t, "showSpellbookSwap", "Spellbook swap timer", "Configures whether spellbook swap timer is displayed.", true, spells);
         bool(t, "showVengeanceActive", "Vengeance active", "Configures whether an indicator for vengeance being active is displayed.", true, spells);
         bool(t, "showVengeance", "Vengeance timer", "Configures whether vengeance and vengeance other timer is displayed.", true, spells);
+        bool(t, "showBurnDamageAccumulated", "Burn damage accumulated", "Configures whether the accumulated burn damage on the local player is displayed.", true, misc);
+        // RuneLite's default is off; on here: the owner asked for the next burn hit with its countdown (2026-10-09).
+        bool(t, "showBurnDamageNextHit", "Burn damage next hit", "Configures whether the next hit of burn damage on the local player is displayed.", true, misc);
+        bool(t, "showDfsSpecial", "Dragonfire shield special timer", "Configures whether the special attack cooldown timer for the dragonfire shield is displayed.", true, misc);
         bool(t, "showFreezes", "Freeze timer", "Configures whether freeze timer is displayed.", true, misc);
-        bool(t, "showTeleblock", "Teleblock timer", "Configures whether teleblock timer is displayed.", true, misc);
-        bool(t, "showAntiPoison", "Antipoison/Venom timers", "Configures whether antipoison/antivenom timers are displayed.", true, misc);
+        bool(t, "showPickpocketStun", "Pickpocket stun timer", "Configures whether pickpocket stun timer is displayed.", true, misc);
         // RuneLite's separate Poison plugin infobox (next damage + time to it), kept with the other timers here.
         bool(t, "showPoison", "Poison/Venom", "Shows poison and venom with the next hit's damage and the time until it lands.", true, misc);
-        bool(t, "showBurn", "Burn", "Shows active burn stacks (the next burn hit) and the time until it lands.", true, misc);
+        bool(t, "showStaffOfTheDead", "Staff of the dead timer", "Configures whether staff of the dead timer is displayed.", true, misc);
+        bool(t, "showTeleblock", "Teleblock timer", "Configures whether teleblock timer is displayed.", true, misc);
+        bool(t, "showHomeMinigameTeleports", "Teleport cooldown timers", "Configures whether timers for home and minigame teleport cooldowns are displayed.", true, misc);
     }
 
     /** Read by the sidebar (Swing thread) while the game thread writes: a concurrent map. */

@@ -29,6 +29,17 @@ final class RspsSprites {
     static final int VENGEANCE_OTHER = 561;
     static final int TELE_BLOCK = 1565;
     static final int ICE_BARRAGE = 328;
+    /** RUNELITE-GELIJK-1212/13: more coloured spell icons (the server's spell unique id is the icon's sprite id). */
+    static final int BIND = 319;
+    static final int SNARE = 320;
+    static final int ENTANGLE = 321;
+    static final int CHARGE = 322;
+    static final int ICE_RUSH = 325;
+    static final int ICE_BURST = 326;
+    static final int ICE_BLITZ = 327;
+    static final int HOME_TELEPORT = 356;
+    static final int MAGIC_IMBUE = 552;
+    static final int SPELLBOOK_SWAP = 582;
     static final int ARROW_UP = 1517;
     static final int ARROW_DOWN = 1518;
     /**
@@ -63,6 +74,8 @@ final class RspsSprites {
         "orb-frame", "orb-frame-hover", "orb-empty", "orb-spec", "orb-spec-on", "orb-spec-icon",
         // MINIMAP-OVERLAP-FIXED: the 667 fixed-mode minimap frame redrawn for the OSRS orb layout (tools/cache667/minimap_frame.py).
         "minimap-top", "minimap-ring", "minimap-bottom",
+        // RUNELITE-GELIJK-1212/13: the Minigame Teleport timer (sideicons_interface,15 = 1053, RuneLite SideiconsInterface.MINIGAMES).
+        "minigames",
     };
     static final int OSRS_BASE = -1100;
 
