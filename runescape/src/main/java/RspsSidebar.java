@@ -117,6 +117,11 @@ final class RspsSidebar extends JPanel {
     {
         // v3: the Gear Switcher's ten save keys start folded away (the equip keys and the set editor matter more).
         collapsedSections.add("Save keys");
+        // RuneLite closedByDefault: LootTrackerConfig and every section of MenuEntrySwapperConfig.
+        collapsedSections.add("loottracker/Ignored entries");
+        for (String s : new String[]{"Item swaps", "NPC swaps", "Object swaps", "UI swaps", "Ground item swaps"}) {
+            collapsedSections.add("menuentryswapper/" + s);
+        }
         // v3.2: the single prayer / supply keys sit under the preset cards, folded until you need them.
         collapsedSections.add("Prayers & supplies");
         // v4 (layout version C, like UG): the gear sets, gear keys and quick keys start folded.
@@ -1030,6 +1035,7 @@ final class RspsSidebar extends JPanel {
                 JOptionPane.WARNING_MESSAGE, null, new String[]{"Yes", "No"}, "No");
             if (answer == JOptionPane.YES_OPTION) {
                 RspsHudConfig.dropPending(pluginId);
+                RspsHudConfig.resetTexts(pluginId);
                 RspsHud.command("hud reset " + pluginId);
             }
         });
@@ -1317,23 +1323,17 @@ final class RspsSidebar extends JPanel {
                 final JButton swatch = new JButton();
                 swatch.setName(key);
                 swatch.setFocusPainted(false);
-                colourButton(swatch, RspsHudConfig.colour(key));
+                colourButton(swatch, setting);
                 swatch.addActionListener(e -> {
                     if (GraphicsEnvironmentCheck.headless()) {
                         return;
                     }
-                    RspsColorPicker.pick(this, setting.name, swatch.getBackground(), picked -> {
-                        // N610: an alpha colour (aarrggbb, RuneLite @Alpha) keeps its alpha; the swing chooser picks the colour only.
-                        String old = RspsHudConfig.get(key);
-                        if (old != null && old.length() == 8) {
-                            set(key, old.substring(0, 2) + String.format("%06x", picked.getRGB() & 0xFFFFFF));
-                        } else {
-                            set(key, String.format("%06x", picked.getRGB() & 0xFFFFFF));
-                        }
-                        colourButton(swatch, RspsHudConfig.colour(key));
+                    RspsColorPicker.pick(this, setting.name, new Color(RspsHudConfig.colour(key), true), picked -> {
+                        set(key, pickedColour(RspsHudConfig.get(key), picked.getRGB()));
+                        colourButton(swatch, setting);
                     });
                 });
-                refreshers.put(key, () -> colourButton(swatch, RspsHudConfig.colour(key)));
+                refreshers.put(key, () -> colourButton(swatch, setting));
                 row.add(name, BorderLayout.CENTER);
                 row.add(swatch, BorderLayout.EAST);
                 break;
@@ -1350,6 +1350,9 @@ final class RspsSidebar extends JPanel {
                     @Override
                     public void focusLost(FocusEvent e) {
                         RspsHudConfig.setText(key, area.getText());
+                        if (key.startsWith("loottracker.")) {
+                            RspsLootTracker.ignoredChanged();
+                        }
                     }
                 });
                 refreshers.put(key, () -> {
@@ -1479,10 +1482,32 @@ final class RspsSidebar extends JPanel {
         return "";
     }
 
-    private static void colourButton(JButton button, int argb) {
+    /**
+     * The stored text of a picked colour: rrggbb, or aarrggbb for a RuneLite @Alpha item. The chooser's alpha slider counts; its plain
+     * swatches are opaque, so those keep the item's own alpha - unless that was 0 (nothing would show, RUNELITE-GELIJK-1212).
+     */
+    static String pickedColour(String old, int argb) {
+        if (old == null || old.length() != 8) {
+            return String.format("%06x", argb & 0xFFFFFF);
+        }
+        int alpha = argb >>> 24;
+        int before = Integer.parseInt(old.substring(0, 2), 16);
+        return String.format("%02x%06x", alpha == 255 && before != 0 ? before : alpha, argb & 0xFFFFFF);
+    }
+
+    private static void colourButton(JButton button, RspsHudConfig.Setting setting) {
+        int argb = RspsHudConfig.colour(setting.key);
+        String stored = RspsHudConfig.get(setting.key);
         Color colour = new Color(argb & 0xFFFFFF);
         button.setBackground(colour);
-        button.setText("#" + String.format("%06X", argb & 0xFFFFFF));
+        // ConfigPanel.createColorPicker: "Pick a color" on black without a colour, #AARRGGBB for an @Alpha item, else #RRGGBB.
+        if (setting.optional && (argb >>> 24) == 0) {
+            button.setText("Pick a color");
+        } else if (stored != null && stored.length() == 8 && !setting.optional) {
+            button.setText("#" + String.format("%08X", argb));
+        } else {
+            button.setText("#" + String.format("%06X", argb & 0xFFFFFF));
+        }
         double luminance = 0.299 * colour.getRed() + 0.587 * colour.getGreen() + 0.114 * colour.getBlue();
         button.setForeground(luminance > 128 ? Color.BLACK : Color.WHITE);
         // As wide as the hex code needs (a fixed width cut it off), RuneLite's 25 px high.

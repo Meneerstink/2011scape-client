@@ -1387,6 +1387,19 @@ public final class MiniMenu {
             return;
         }
 
+        // OSRS compass (client only).
+        if (action == RspsCompass.ACTION_LOOK) {
+            RspsCompass.look((int) v1Long);
+            return;
+        }
+
+        // RuneLite XP Tracker: "Add to canvas" on the stats tab (client only).
+        if (action == RspsXpTracker.ACTION_CANVAS) {
+            RspsXpTracker.toggleCanvas((int) v1Long);
+            RspsSidebar.refreshXpLater();
+            return;
+        }
+
         // RuneLite Minimap: "Reset Zoom" (client only).
         if (action == RspsMinimapZoom.ACTION_RESET) {
             RspsMinimapZoom.reset();

@@ -155,10 +155,9 @@ final class RspsLootTracker {
     private static final LinkedHashMap<String, Record> aggregate = new LinkedHashMap<String, Record>();
     /** Every kill of this session ("single"). */
     private static final List<Record> session = new ArrayList<Record>();
-    /** Sources hidden with "Hide loot" (RuneLite ignoredEvents), kept on this client. Swing and game thread: concurrent. */
-    private static final Set<String> hiddenEvents = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
-    /** Items toggled with "Toggle item" (RuneLite ignoredItems): not counted in the prices. */
-    private static final Set<Integer> ignoredItems = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
+    /** RuneLite LootTrackerConfig: comma lists of names, shown as text boxes on the plugin page and kept on this client. */
+    static final String IGNORED_ITEMS = "loottracker.ignoredItems";
+    static final String IGNORED_EVENTS = "loottracker.ignoredEvents";
 
     static boolean groupLoot = true;
     static boolean allCollapsed;
@@ -258,8 +257,6 @@ final class RspsLootTracker {
         if (otherAccount) {
             session.clear();
             aggregate.clear();
-            hiddenEvents.clear();
-            ignoredItems.clear();
         } else if (RspsHudConfig.bool("loottracker.syncPanel")) {
             aggregate.clear();
         }
@@ -557,14 +554,14 @@ final class RspsLootTracker {
         long overallGe = 0;
         long overallHa = 0;
         if (hideIgnoredItems) {
-            records.removeIf(r -> hiddenEvents.contains(r.name));
+            records.removeIf(r -> eventIgnored(r.name));
         }
         for (Record r : records) {
-            if (hiddenEvents.contains(r.name)) {
+            if (eventIgnored(r.name)) {
                 continue;
             }
             for (Item item : r.items.values()) {
-                if (!ignoredItems.contains(item.id)) {
+                if (!itemIgnored(item.id)) {
                     overallGe += item.totalGe();
                     overallHa += item.totalHa();
                 }
@@ -676,9 +673,46 @@ final class RspsLootTracker {
         button.setFocusPainted(false);
     }
 
+    /** Text.fromCSV. */
+    static Set<String> names(String key) {
+        Set<String> out = new java.util.LinkedHashSet<String>();
+        for (String part : RspsHudConfig.text(key).split(",")) {
+            if (!part.trim().isEmpty()) {
+                out.add(part.trim());
+            }
+        }
+        return out;
+    }
+
+    /** LootTrackerPlugin.isEventIgnored. */
+    static boolean eventIgnored(String name) {
+        return names(IGNORED_EVENTS).contains(name);
+    }
+
+    /** LootTrackerPlugin.isIgnored. */
+    static boolean itemIgnored(int id) {
+        Set<String> names = names(IGNORED_ITEMS);
+        return !names.isEmpty() && names.contains(itemName(id));
+    }
+
+    /** LootTrackerPlugin.toggleItem / toggleEvent: the list is the config item itself. */
+    static void toggle(String key, String name) {
+        Set<String> names = names(key);
+        if (!names.remove(name)) {
+            names.add(name);
+        }
+        RspsHudConfig.setText(key, String.join(", ", names));
+    }
+
+    /** LootTrackerPlugin.onConfigChanged: the player typed in one of the two lists. */
+    static void ignoredChanged() {
+        revision++;
+        RspsSidebar.refreshLootLater();
+    }
+
     /** LootTrackerBox. */
     private static JPanel box(final Record record, final Runnable rebuild) {
-        final boolean eventIgnored = hiddenEvents.contains(record.name);
+        final boolean eventIgnored = eventIgnored(record.name);
         JPanel box = new JPanel(new BorderLayout(0, 1));
         box.setName("lootBox:" + record.name);
         box.setBorder(new EmptyBorder(5, 0, 0, 0));
@@ -686,7 +720,7 @@ final class RspsLootTracker {
 
         List<Item> items = new ArrayList<Item>(record.items.values());
         if (hideIgnoredItems) {
-            items.removeIf(item -> ignoredItems.contains(item.id));
+            items.removeIf(item -> itemIgnored(item.id));
         }
         // LootTrackerBox: a box without items left is not shown.
         if (items.isEmpty()) {
@@ -697,7 +731,7 @@ final class RspsLootTracker {
         items.sort((a, b) -> Long.compare(highAlch ? b.totalHa() : b.totalGe(), highAlch ? a.totalHa() : a.totalGe()));
         long totalPrice = 0;
         for (Item item : items) {
-            if (!ignoredItems.contains(item.id)) {
+            if (!itemIgnored(item.id)) {
                 totalPrice += highAlch ? item.totalHa() : item.totalGe();
             }
         }
@@ -749,9 +783,7 @@ final class RspsLootTracker {
         menu.setBorder(new EmptyBorder(5, 5, 5, 5));
         JMenuItem toggle = new JMenuItem(eventIgnored ? "Include loot" : "Hide loot");
         toggle.addActionListener(e -> {
-            if (!hiddenEvents.remove(record.name)) {
-                hiddenEvents.add(record.name);
-            }
+            toggle(IGNORED_EVENTS, record.name);
             rebuild.run();
         });
         menu.add(toggle);
@@ -773,7 +805,7 @@ final class RspsLootTracker {
                 if (i < items.size()) {
                     final Item item = items.get(i);
                     BufferedImage image = icon(item.id, item.quantity);
-                    boolean ignored = ignoredItems.contains(item.id);
+                    boolean ignored = itemIgnored(item.id);
                     JLabel label = new JLabel();
                     label.setName("lootItem:" + item.id);
                     if (image != null) {
@@ -791,9 +823,7 @@ final class RspsLootTracker {
                     itemMenu.setBorder(new EmptyBorder(5, 5, 5, 5));
                     JMenuItem toggleItem = new JMenuItem("Toggle item");
                     toggleItem.addActionListener(e -> {
-                        if (!ignoredItems.remove(item.id)) {
-                            ignoredItems.add(item.id);
-                        }
+                        toggle(IGNORED_ITEMS, itemName(item.id));
                         rebuild.run();
                     });
                     itemMenu.add(toggleItem);

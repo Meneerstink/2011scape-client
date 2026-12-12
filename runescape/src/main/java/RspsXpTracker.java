@@ -261,12 +261,14 @@ public final class RspsXpTracker {
 
     /** Every frame (RspsHud.render): trained time, auto pause / auto reset (XpTrackerPlugin.onGameTick). */
     static synchronized void tick(long now, boolean loggedIn) {
-        long delta = lastTick == 0 ? 0 : Math.min(now - lastTick, 1000);
+        long gap = lastTick == 0 ? 0 : now - lastTick;
         lastTick = now;
         if (!RspsHudConfig.enabled(PLUGIN)) {
             return;
         }
         boolean pauseOnLogout = RspsHudConfig.bool(PLUGIN + ".logoutPausing");
+        // This runs only in game: the time between logout and login arrives as one gap, and counts when "Pause on logout" is off.
+        long delta = pauseOnLogout ? Math.min(gap, 1000) : gap;
         int pauseAfter = RspsHudConfig.integer(PLUGIN + ".pauseSkillAfter");
         int resetAfter = RspsHudConfig.integer(PLUGIN + ".resetSkillRateAfter");
         boolean any = false;
@@ -441,6 +443,28 @@ public final class RspsXpTracker {
     static synchronized void toggleCanvas(int skill) {
         if (!canvas.remove(skill)) {
             canvas.add(skill);
+        }
+    }
+
+    /** Client-only menu action of the stats tab's "Add to canvas" / "Remove from canvas"; v1 = the skill. */
+    static final int ACTION_CANVAS = 1951;
+    private static final int STATS = 320;
+    /** The stats tab's button per skill id (server SkillGuide.child). */
+    static final int[] STATS_CHILDREN = {200, 28, 11, 193, 52, 76, 93, 68, 165, 101, 44, 172, 84, 179, 186, 36, 19, 60, 118, 126, 110, 142, 134, 150, 158};
+
+    /** XpTrackerPlugin.onMenuEntryAdded: "Add skill tab canvas menu option". */
+    static void addOptions(Component component) {
+        if (component == null || component.slot >>> 16 != STATS || component.id != -1 || !RspsHudConfig.enabled(PLUGIN)
+            || !RspsHudConfig.bool(PLUGIN + ".skillTabOverlayMenuOptions")) {
+            return;
+        }
+        int child = component.slot & 0xFFFF;
+        for (int skill = 0; skill < STATS_CHILDREN.length; skill++) {
+            if (STATS_CHILDREN[skill] == child) {
+                MiniMenu.addEntryInner(false, -1, skill, component.id, component.slot, onCanvas(skill) ? "Remove from canvas" : "Add to canvas",
+                    ACTION_CANVAS + 2000, true, -1, "<col=ff981f>" + SKILL_NAMES[skill], 0L, false);
+                return;
+            }
         }
     }
 
@@ -627,6 +651,19 @@ public final class RspsXpTracker {
     }
 
     /** Tests: a clean model. */
+    /** Tests: one trained skill, then [gap] ms without a frame (logged out); the trained time it ends with. */
+    static synchronized long trainedAfterGapForTest(long gap) {
+        clearForTest();
+        long now = 1_000_000L;
+        tick(now, true);
+        stat(0, 1000, now);
+        stat(0, 1100, now);
+        tick(now + gap, true);
+        long trained = skills[0].skillTime;
+        clearForTest();
+        return trained;
+    }
+
     static synchronized void clearForTest() {
         for (int i = 0; i < SKILLS; i++) {
             skills[i] = new Skill();

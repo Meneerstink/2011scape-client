@@ -8,8 +8,8 @@
  * so the zoom is one factor, {@link #factor()} = zoom / 4, applied where the minimap already applies its own (anti-bot)
  * scale offset: the map sprite's scale, the dot / element / hint / label rotation vectors, and the inverse for a click.
  *
- * SOURCE_BLOCKED: the wheel step and the zoom limits live in RuneLite's closed injected client; the values below
- * (0.5 px per notch, 2..8 px per tile) are this client's, chosen to keep the minimap inside the loaded 104-tile scene.
+ * Limits and default: OSRS's own scripts (cs2 7025 / 9682: minimap_setzoom(minmax(2, 8, level)), default 4 - checked 2026-12-12,
+ * RUNELITE-GELIJK-1212/03). SOURCE_BLOCKED: the wheel step (0.5 px per notch) lives in the closed client.
  */
 final class RspsMinimapZoom {
 

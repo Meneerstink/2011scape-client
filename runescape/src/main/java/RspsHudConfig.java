@@ -98,6 +98,15 @@ final class RspsHudConfig {
         }
     }
 
+    /** RuneLite's "Reset" also empties a plugin's text items (ConfigManager.setDefaultConfiguration). */
+    static void resetTexts(String plugin) {
+        for (Setting s : SETTINGS) {
+            if (s.type == TEXT && s.plugin.equals(plugin) && !text(s.key).equals(s.defaultValue)) {
+                setText(s.key, s.defaultValue);
+            }
+        }
+    }
+
     /** Tests: forget the stored texts (no file). */
     static synchronized void clearTextsForTest() {
         texts.clear();
@@ -124,6 +133,8 @@ final class RspsHudConfig {
         int min;
         /** v3.2: stored and synced like any item, but drawn by a card (PRESETCARD / SPELLROW) instead of its own row. */
         boolean hidden;
+        /** A RuneLite Color item without a default: "Pick a color" until the player picks one ("00000000" = not picked). */
+        boolean optional;
 
         Setting(String plugin, String key, int type, String name, String description, String defaultValue, String section, int max, String[] options, String[] optionNames) {
             this.plugin = plugin;
@@ -149,7 +160,7 @@ final class RspsHudConfig {
         {"timers", "Timers & Buffs", "Show various timers in an infobox"},
         // Owner 2026-09-30. RuneLite's Camera plugin keeps its old config group "zoom"; owner 2026-10-11: the whole plugin.
         {"zoom", "Camera", "Expands zoom limit, provides vertical camera, and remaps mouse input keys"},
-        {"minimap", "Minimap", "Zoom the minimap"},
+        {"minimap", "Minimap", "Customize the color of minimap dots, hide the minimap, and zoom"},
         {"loottracker", "Loot Tracker", "Tracks loot from monsters and minigames"},
         // Owner 2026-10-01: the resizable/fullscreen chatbox background (RspsChatbox).
         {"chatbox", "Chatbox", "Chatbox look, friend login/logout messages and private-message notifications"},
@@ -250,6 +261,7 @@ final class RspsHudConfig {
         Setting moved = new Setting(plugin, s.key, s.type, s.name, s.description, s.defaultValue, s.section, s.max, s.options, s.optionNames);
         moved.min = s.min;
         moved.hidden = s.hidden;
+        moved.optional = s.optional;
         SETTINGS.set(SETTINGS.size() - 1, moved);
     }
 
@@ -260,6 +272,34 @@ final class RspsHudConfig {
 
     private static void colour(String plugin, String key, String name, String description, String def, String section) {
         add(plugin, key, COLOR, name, description, def, section, 0, null, null);
+    }
+
+    private static void optionalColour(String plugin, String key, String name, String description, String section) {
+        colour(plugin, key, name, description, "00000000", section);
+        SETTINGS.get(SETTINGS.size() - 1).optional = true;
+    }
+
+    /**
+     * RUNELITE-GELIJK-1212: [plugin]'s page in RuneLite's order (ConfigPanel / ConfigManager: position, then name; a section is drawn
+     * where its first item stands). An item that is not named keeps its place behind them.
+     */
+    private static void order(final String plugin, String... keys) {
+        final List<String> wanted = new ArrayList<String>();
+        for (String key : keys) {
+            wanted.add(plugin + "." + key);
+        }
+        List<Setting> own = new ArrayList<Setting>();
+        int first = -1;
+        for (int i = 0; i < SETTINGS.size(); i++) {
+            if (SETTINGS.get(i).plugin.equals(plugin)) {
+                own.add(SETTINGS.get(i));
+                first = first < 0 ? i : first;
+            }
+        }
+        SETTINGS.removeAll(own);
+        own.sort((s1, s2) -> Integer.compare(wanted.contains(s1.key) ? wanted.indexOf(s1.key) : wanted.size(),
+            wanted.contains(s2.key) ? wanted.indexOf(s2.key) : wanted.size()));
+        SETTINGS.addAll(first, own);
     }
 
     static {
@@ -279,7 +319,7 @@ final class RspsHudConfig {
         choice(o, "hitpointsDisplayStyle", "Display style", "Show opponent's hitpoints as a value (if known), percentage, or both.", "HITPOINTS",
             new String[]{"HITPOINTS", "PERCENTAGE", "BOTH"}, new String[]{"Hitpoints", "Percentage", "Both"}, null);
         bool(o, "showOpponentsInMenu", "Show opponents in menu", "Marks opponents names in the menu which you are attacking or are attacking you (NPC only).", false, null);
-        bool(o, "showOpponentHealthOverlay", "Show opponent health overlay", "Shows a health bar overlay with the opponent's name and hitpoints.", true, null);
+        bool(o, "showOpponentHealthOverlay", "Show opponent health overlay", "Shows a health bar overlay when a boss health overlay is not present.", true, null);
 
         String g = "grounditems";
         String lists = "Item lists";
@@ -305,7 +345,7 @@ final class RspsHudConfig {
         integer(g, "hideUnderValue", "Hide under value", "Configures hidden ground items under both GE and HA value.", 0, Integer.MAX_VALUE, null);
         colour(g, "defaultColor", "Default items", "Configures the color for default, non-highlighted items.", "ffffff", null);
         colour(g, "highlightedColor", "Highlighted items", "Configures the color for highlighted items.", "aa00ff", null);
-        colour(g, "hiddenColor", "Hidden items", "Configures the color for hidden items in right-click menu and when holding the hotkey.", "808080", null);
+        colour(g, "hiddenColor", "Hidden items", "Configures the color for hidden items in right-click menu and when holding ALT.", "808080", null);
         colour(g, "lowValueColor", "Low value items", "Configures the color for low value items.", "66b2ff", null);
         integer(g, "lowValuePrice", "Low value price", "Configures the start price for low value items.", 20000, Integer.MAX_VALUE, null);
         colour(g, "mediumValueColor", "Medium value items", "Configures the color for medium value items.", "99ff99", null);
@@ -316,7 +356,7 @@ final class RspsHudConfig {
         integer(g, "insaneValuePrice", "Insane value price", "Configures the start price for insane value items.", 10000000, Integer.MAX_VALUE, null);
         choice(g, "ownershipFilterMode", "Ownership filter", "Show all items, takeable items, or only your drops.", "ALL",
             new String[]{"ALL", "TAKEABLE", "DROPS"}, new String[]{"All", "Takeable", "Drops"}, null);
-        integer(g, "doubleTapDelay", "Double-tap delay", "Delay for the double-tap hotkey to hide ground items (ms). 0 to disable.", 250, 1000, null);
+        integer(g, "doubleTapDelay", "Double-tap delay", "Delay for the double-tap ALT to hide ground items. 0 to disable.", 250, 1000, null);
         bool(g, "collapseEntries", "Collapse ground item menu", "Collapses ground item menu entries together and appends count.", false, null);
         choice(g, "groundItemTimers", "Despawn timer", "Shows despawn timers for items you've dropped and received as loot.", "SECONDS",
             new String[]{"OFF", "PIE", "TICKS", "SECONDS"}, new String[]{"Off", "Pie", "Ticks", "Seconds"}, null);
@@ -348,10 +388,21 @@ final class RspsHudConfig {
         bool(z, "invertYaw", "Invert yaw", "Makes moving the camera horizontally with the mouse backwards.", false, mouse);
         bool(z, "invertPitch", "Invert pitch", "Makes moving the camera vertically with the mouse backwards.", false, mouse);
 
-        // RuneLite MinimapConfig: "Zoom".
-        bool("minimap", "zoom", "Zoom", "Enables zooming on the minimap.", true, null);
+        // RuneLite MinimapConfig, every item (RUNELITE-GELIJK-1212/03); drawing in RspsMinimapZoom / RspsMinimapPlugin.
+        String mm = RspsMinimapPlugin.PLUGIN;
+        String dots = "Minimap dot colors";
+        SECTION_DESCRIPTIONS.put(dots, "The colors of dots on the minimap.");
+        bool(mm, "hideMinimap", "Hide minimap", "Do not show the minimap on screen (resizable only).", false, null);
+        bool(mm, "zoom", "Zoom", "Enables zooming on the minimap.", true, null);
+        optionalColour(mm, "clanchat", "Clan chat color", "Set the minimap color your clan chat members are drawn in.", dots);
+        optionalColour(mm, "clan", "Friends chat color", "Set the minimap color your friends chat members are drawn in.", dots);
+        optionalColour(mm, "friend", "Friends color", "Set the minimap color your friends are drawn in.", dots);
+        optionalColour(mm, "item", "Item color", "Set the minimap color items are drawn in.", dots);
+        optionalColour(mm, "npc", "NPC color", "Set the minimap color NPCs are drawn in.", dots);
+        optionalColour(mm, "player", "Player color", "Set the minimap color players are drawn in.", dots);
+        optionalColour(mm, "team", "Team color", "Set the minimap color your team is drawn in.", dots);
 
-        // RuneLite LootTrackerConfig (the ignore lists are the panel's own right-click actions here).
+        // RuneLite LootTrackerConfig (RUNELITE-GELIJK-1212: every item; the ignore lists are client text items).
         bool("chatbox", "transparent", "Transparent chatbox",
             "Resizable and fullscreen: see the game through the chatbox. Off = the opaque parchment chatbox of fixed mode.", true, null);
         // A33 (owner 2026-10-11): the chat options in the one place the player looks (OSRS Settings > Chat / RuneLite names).
@@ -488,6 +539,11 @@ final class RspsHudConfig {
         choice(l, "priceType", "Price type", "What type of price to use for calculating value.", "GRAND_EXCHANGE",
             new String[]{"GRAND_EXCHANGE", "HIGH_ALCHEMY"}, new String[]{"Grand Exchange", "High Alchemy"}, null);
         bool(l, "showPriceType", "Show price type", "Whether to show a GE: or HA: next to the total values in the tracker.", false, null);
+        String ignored = "Ignored entries";
+        SECTION_DESCRIPTIONS.put(ignored, "The ignored items and sources.");
+        text(l, "ignoredItems", "Ignored items", "Configures which items should be ignored when calculating loot prices.", "", ignored);
+        text(l, "ignoredEvents", "Ignored loot sources", "Hide specific NPCs or sources of loot in the loot tracker (e.g., goblin, barrows chest, H.A.M. member).", "", ignored);
+        bool(l, "showRaidsLootValue", "Show chat message for raids loot", "Adds a chat message that displays the value of your loot at the end of the raid.", true, null);
         bool(l, "syncPanel", "Remember loot", "Saves loot between client sessions.", true, null);
         bool(l, "npcKillChatMessage", "Show chat message for NPC kills", "Adds a chat message with monster name and kill value when receiving loot from an NPC kill.", false, null);
         bool(l, "pvpKillChatMessage", "Show chat message for PvP kills", "Adds a chat message with player name and kill value when receiving loot from a player kill.", false, null);
@@ -694,8 +750,9 @@ final class RspsHudConfig {
         integer(m, "fillOpacity", "Fill opacity", "Opacity of the tile fill color.", 50, 255, null);
 
         // RUNELITE-PLUGINS-12/04: RuneLite XpTrackerConfig (XP Tracker enabled by default). Not here:
-        // Wise Old Man, intermediate level markers (no goals) and "Pause on logout" (time only runs in game). 12/15: saveState.
+        // Wise Old Man (another game's hiscores) and intermediate level markers (only with a goal of 2+ levels; no goals here).
         String xp = "xptracker";
+        bool(xp, "logoutPausing", "Pause on logout", "Configures whether skills should pause on logout.", true, null);
         bool(xp, "saveState", "Save between sessions", "Saves xp trackers between sessions.", true, null);
         bool(xp, "hideMaxed", "Hide maxed skills", "XP tracker will no longer track level 99 skills.", false, null);
         integer(xp, "pauseSkillAfter", "Auto pause after", "Configures how many minutes passes before pausing a skill while in game and there's no XP, 0 means disabled.", 0, Integer.MAX_VALUE, null);
@@ -708,6 +765,7 @@ final class RspsHudConfig {
         choice(xp, "progressBarTooltipLabel", "Tooltip label", "Configures the info box progress bar tooltip to show time to goal or percentage complete.", "TIME_TO_LEVEL", RspsXpTracker.BAR_LABELS, RspsXpTracker.BAR_LABEL_NAMES, null);
         bool(xp, "prioritizeRecentXpSkills", "Move recently trained skills to top", "Configures whether skills should be organized by most recently gained XP.", false, null);
         // 12/21 Add to canvas: XpTrackerConfig overlaySection (onScreenDisplayMode XP_GAINED, onScreenDisplayModeBottom XP_HOUR).
+        bool(xp, "skillTabOverlayMenuOptions", "Add skill tab canvas menu option", "Configures whether a menu option to show/hide canvas XP trackers will be added to skills on the skill tab.", true, "Overlay");
         choice(xp, "onScreenDisplayMode", "On-screen tracker display mode (top)", "Configures the information displayed in the first line of on-screen XP overlays.", "XP_GAINED", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, "Overlay");
         choice(xp, "onScreenDisplayModeBottom", "On-screen tracker display mode (bottom)", "Configures the information displayed in the second line of on-screen XP overlays.", "XP_HOUR", RspsXpTracker.PANEL_LABELS, RspsXpTracker.PANEL_LABEL_NAMES, "Overlay");
 
@@ -744,10 +802,10 @@ final class RspsHudConfig {
         // RUNELITE-PLUGINS-12/03: RuneLite MenuEntrySwapperConfig (generated; only the swaps RspsMenuEntrySwapper does).
         String e = "menuentryswapper";
         // RUNELITE-PLUGINS-12/14: Customizable left-click / shift-click (MenuEntrySwapperConfig, default on, top of the list).
-        bool(e, "leftClickCustomization", "Customizable left-click", "Allows customization of left-clicks on items.", true, null);
-        bool(e, "shiftClickCustomization", "Customizable shift-click", "Allows customization of shift-clicks on items.", true, null);
-        bool(e, "objectLeftClickCustomization", "Customizable left- and shift-click", "Allows customization of left- and shift-clicks on objects.", true, "Object swaps");
-        bool(e, "npcLeftClickCustomization", "Customizable left- and shift-click", "Allows customization of left- and shift-clicks on NPCs.", true, "NPC swaps");
+        bool(e, "leftClickCustomization", "Customizable left-click", "Allows customization of left-clicks on items.", true, "Item swaps");
+        bool(e, "shiftClickCustomization", "Customizable shift-click", "Allows customization of shift-clicks on items.", true, "Item swaps");
+        bool(e, "objectLeftClickCustomization", "Customizable left- and shift-click", "Allows customization of left-clicks on objects.", true, "Object swaps");
+        bool(e, "npcLeftClickCustomization", "Customizable left- and shift-click", "Allows customization of left-clicks on NPCs.", true, "NPC swaps");
         // RUNELITE-PLUGINS-12/14: bank shift-click (MenuEntrySwapperConfig uiSection, default Off).
         choice(e, "bankWithdrawShiftClick", "Bank withdraw shift-click", "Swaps the behavior of shift-click when withdrawing from bank.", "OFF",
             RspsMenuEntrySwapper.WITHDRAW_MODES, RspsMenuEntrySwapper.WITHDRAW_NAMES, "UI swaps");
@@ -829,10 +887,10 @@ final class RspsHudConfig {
         bool(ic, "showPotionDoseCount", "Potion doses", "Show remaining potion doses.", false, charges);
         bool(ic, "showGuthixRestDoses", "Guthix rest doses", "Show guthix rest doses.", true, charges);
         // RUNELITE-PLUGINS-12/24: ItemWithConfig items - RuneLite reads them from chat, here the server sends them (ItemChargeHud).
-        bool(ic, "showBindingNecklaceCharges", "Binding Necklace Charges", "Show Binding necklace item charges", true, charges);
-        bool(ic, "showExplorerRingCharges", "Explorer's Ring Alch Charges", "Show Explorer's ring alchemy charges", true, charges);
-        bool(ic, "showRingOfForgingCount", "Ring of Forging Charges", "Show Ring of forging item charges", true, charges);
-        bool(ic, "showBraceletOfClayCharges", "Bracelet of Clay Charges", "Show Bracelet of Clay item charges", true, charges);
+        bool(ic, "showBindingNecklaceCharges", "Binding necklace charges", "Show binding necklace item charges.", true, charges);
+        bool(ic, "showExplorerRingCharges", "Explorer's ring alch charges", "Show explorer's ring alchemy charges.", true, charges);
+        bool(ic, "showRingOfForgingCount", "Ring of forging charges", "Show ring of forging item charges.", true, charges);
+        bool(ic, "showBraceletOfClayCharges", "Bracelet of clay charges", "Show bracelet of clay item charges.", true, charges);
         // RUNELITE-PLUGINS-12/45: ItemChargeConfig "Notification settings" - the items whose break message this server sends.
         String notes = "Notification settings";
         bool(ic, "recoilNotification", "Ring of recoil notification", "Send a notification when a ring of recoil breaks.", false, notes);
@@ -889,14 +947,14 @@ final class RspsHudConfig {
         bool(ni, "drawMinimapNames", "Draw names on minimap", "Configures whether or not NPC names should be drawn on the minimap.", false, null);
         choice(ni, "highlightMenuStyle", "Highlight menu style", "Highlight style in the right-click menu.", "NONE", RspsNpcIndicators.MENU_STYLES, RspsNpcIndicators.MENU_STYLE_NAMES, null);
         bool(ni, "ignoreDeadNpcs", "Ignore dead NPCs", "Prevents highlighting NPCs after they are dead.", true, null);
-        colour(ni, "deadNpcMenuColor", "Dead NPC menu color", "Color of the NPC menus for dead NPCs.", "00000000", null);
+        optionalColour(ni, "deadNpcMenuColor", "Dead NPC menu color", "Color of the NPC menus for dead NPCs.", null);
         bool(ni, "ignorePets", "Ignore pets", "Excludes pets from being highlighted.", true, null);
         bool(ni, "showRespawnTimer", "Show respawn timer", "Show respawn timer of tagged NPCs.", false, null);
 
         // RUNELITE-PLUGINS-12/29: RuneLite NpcAggroAreaConfig (Aggressive 0x64FFFF00 @Alpha, Unaggressive 0xFFFF00; Notification OFF
         // = a plain on/off here). "Show on slayer task" comes with the Slayer plugin.
         String na = RspsNpcAggroTimer.PLUGIN;
-        bool(na, "npcUnaggroAlwaysActive", "Always active", "Always show this plugin's overlays. Otherwise, they will only be shown when any NPC name matches the list.", false, null);
+        bool(na, "npcUnaggroAlwaysActive", "Always active", "Always show this plugin's overlays.<br>Otherwise, they will only be shown when any NPC name matches the list.", false, null);
         text(na, "npcUnaggroNames", "NPC names", "Enter names of NPCs where you wish to use this plugin.", "", null);
         bool(na, "npcUnaggroShowTimer", "Show timer", "Display a timer until NPCs become unaggressive.", true, null);
         bool(na, "npcUnaggroShowAreaLines", "Show area lines", "Display lines, when walked past, the unaggressive timer resets.", false, null);
@@ -917,7 +975,7 @@ final class RspsHudConfig {
         bool(sl, "highlightOutline", "Highlight outline", "Configures whether or not the NPC outline should be highlighted.", false, null);
         colour(sl, "targetColor", "Target color", "Color of the highlighted targets.", "ffff0000", null);
         // RUNELITE-PLUGINS-12/54: SlayerConfig taskCommand; the server answers '!task' in public chat (SlayerHud.taskCommand).
-        bool(sl, "taskCommand", "Task Command", "Configures whether the slayer task command is enabled<br> !task", true, null);
+        bool(sl, "taskCommand", "Task command", "Configures whether the slayer task command is enabled: !task", true, null);
         bool(sl, "weaknessPrompt", "Show monster weakness", "Show an overlay on a monster when it is weak enough to finish off (only lizards, gargoyles, rockslugs & zygomites).", true, null);
 
         // RUNELITE-PLUGINS-12/27: LootBeamsDeluxeConfig (names, descriptions, defaults); styles/fanfares drawn (RspsLootBeams).
@@ -952,6 +1010,16 @@ final class RspsHudConfig {
     }
 
     static {
+        // Generated from RuneLite 1.13.10 (tools/runelite/instellingen_diff.py compares every item).
+        order("loottracker", "ignoredItems", "ignoredEvents", "priceType", "syncPanel", "npcKillChatMessage", "pvpKillChatMessage", "showRaidsLootValue", "showPriceType");
+        order("xptracker", "saveState", "hideMaxed", "logoutPausing");
+        order("stretchedmode", "increasedPerformance", "integerScaling", "keepAspectRatio", "scalingFactor");
+        order("menuentryswapper", "leftClickCustomization", "shiftClickCustomization", "swapArdougneCloak", "swapBones", "swapHerbs", "swapDesertAmulet", "swapKaramjaGloves", "swapMorytaniaLegs", "swapRadasBlessing", "swapTeleToPoh", "swapTeleportItem", "npcLeftClickCustomization", "npcShiftClickWalkHere", "swapAssignment", "swapBanker", "swapChase", "swapDepositItems", "swapEssenceMineTeleport", "swapExchange", "swapHelp", "swapPay", "removeDeadNpcMenus", "swapAbyssTeleport", "swapTrade", "swapTravel", "objectLeftClickCustomization", "objectShiftClickWalkHere", "swapAdmire", "swapBait", "swapBirdhouseEmpty", "swapFairyRing", "swapHarpoon", "swapHomePortal", "swapJewelleryBox", "swapPick", "swapPrivate", "swapQuick", "swapBoxTrap", "swapStairsLeftClick", "swapStairsShiftClick", "bankDepositShiftClick", "bankWithdrawShiftClick", "swapGEAbort", "swapGEItemCollect", "shopBuy", "shopSell", "swapTan", "groundItemShiftClickWalkHere");
+        order("groundmarkers", "borderWidth", "drawOnMinimap", "fillOpacity", "showImportExport", "markerColor");
+        order("statusbars", "barWidth", "hideAfterCombatDelay", "leftBarMode", "rightBarMode", "enableCounter", "enableSkillIcon", "enableRestorationBars");
+        order("itemcharges", "veryLowWarningColor", "lowWarningColor", "veryLowWarning", "lowWarning", "showInfoboxes", "showTeleportCharges", "showImpCharges", "showFungicideCharges", "showWateringCanCharges", "showWaterskinCharges", "showBellowCharges", "showBasketCharges", "showSackCharges", "showAbyssalBraceletCharges", "showBindingNecklaceCharges", "showExplorerRingCharges", "showRingOfForgingCount", "showPotionDoseCount", "showGuthixRestDoses", "showBraceletOfClayCharges", "recoilNotification", "bindingNotification", "ringOfForgingNotification", "braceletOfClayNotification");
+        order("npcindicators", "highlightHull", "highlightTile", "highlightTrueTile", "highlightSouthWestTile", "highlightSouthWestTrueTile", "highlightOutline", "npcColor", "fillColor", "borderWidth", "outlineFeather", "npcToHighlight", "drawNames", "drawMinimapNames", "highlightMenuStyle", "ignoreDeadNpcs", "deadNpcMenuColor", "showRespawnTimer", "ignorePets");
+        order("slayer", "infobox", "itemoverlay", "statTimeout", "highlightHull", "highlightTile", "highlightOutline", "targetColor", "weaknessPrompt", "taskCommand");
         resetToDefaults();
     }
 

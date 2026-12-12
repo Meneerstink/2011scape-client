@@ -2549,6 +2549,9 @@ public final class InterfaceManager {
         if (op == 0 && component.invObject != -1 && component.layer == (670 << 16) && !RspsEquipOps.wearable(component.invObject)) {
             return null;
         }
+        if (RspsCompass.isCompass(component)) {
+            return null; // replaced by OSRS's Look North / East / South / West (RspsCompass)
+        }
         if (serverActiveProperties(component).isOpEnabled(op) || component.onOp != null) {
             if (component.ops != null && op < component.ops.length && component.ops[op] != null && component.ops[op].trim().length() != 0) {
                 return component.ops[op];
@@ -3340,6 +3343,10 @@ public final class InterfaceManager {
         RspsPrayerFilters.addOptions(component);
         // RUNELITE-PLUGINS-12/16: Ground Markers Export / Import / Clear on the world map orb.
         RspsGroundMarkers.addOptions(component);
+        // OSRS compass: Look North / East / South / West.
+        RspsCompass.addOptions(component);
+        // RuneLite XP Tracker: "Add to canvas" on the stats tab.
+        RspsXpTracker.addOptions(component);
 
         if (targetMode) {
             @Pc(16) ParamType param = targetParam == -1 ? null : ParamTypeList.instance.list(targetParam);

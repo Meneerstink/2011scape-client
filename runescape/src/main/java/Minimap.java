@@ -160,7 +160,7 @@ public final class Minimap {
                 @Pc(370) int local370 = (int) ((stack.key >> 14) & 0x3FFFL) - WorldMap.areaBaseZ;
                 @Pc(381) int stackX = ((local222 * 4) + 2) - (selfX / 128);
                 @Pc(392) int stackZ = ((local370 * 4) + 2) - (selfZ / 128);
-                drawDot(screenY, clippingMask, Sprites.mapdots[0], stackZ, stackX, component, screenX);
+                drawDot(screenY, clippingMask, RspsMinimapPlugin.dot(toolkit, 0), stackZ, stackX, component, screenX);
             }
         }
 
@@ -184,7 +184,7 @@ public final class Minimap {
                     if (type.mapElement != -1) {
                         drawMapElement(npcZ, screenX, clippingMask, toolkit, type.mapElement, screenY, npcX, component);
                     } else {
-                        drawDot(screenY, clippingMask, Sprites.mapdots[1], npcZ, npcX, component, screenX);
+                        drawDot(screenY, clippingMask, RspsMinimapPlugin.dot(toolkit, 1), npcZ, npcX, component, screenX);
                     }
                 }
             }
@@ -222,17 +222,17 @@ public final class Minimap {
             }
 
             if (player.showPIcon) {
-                drawDot(screenY, clippingMask, Sprites.mapdots[6], playerZ, playerX, component, screenX);
+                drawDot(screenY, clippingMask, RspsMinimapPlugin.dot(toolkit, 6), playerZ, playerX, component, screenX);
             } else if (teammate) {
-                drawDot(screenY, clippingMask, Sprites.mapdots[4], playerZ, playerX, component, screenX);
+                drawDot(screenY, clippingMask, RspsMinimapPlugin.dot(toolkit, 4), playerZ, playerX, component, screenX);
             } else if (player.clanmate) {
-                drawDot(screenY, clippingMask, Sprites.mapdots[7], playerZ, playerX, component, screenX);
+                drawDot(screenY, clippingMask, RspsMinimapPlugin.dot(toolkit, 7), playerZ, playerX, component, screenX);
             } else if (friend) {
-                drawDot(screenY, clippingMask, Sprites.mapdots[3], playerZ, playerX, component, screenX);
+                drawDot(screenY, clippingMask, RspsMinimapPlugin.dot(toolkit, 3), playerZ, playerX, component, screenX);
             } else if (chatmate) {
-                drawDot(screenY, clippingMask, Sprites.mapdots[5], playerZ, playerX, component, screenX);
+                drawDot(screenY, clippingMask, RspsMinimapPlugin.dot(toolkit, 5), playerZ, playerX, component, screenX);
             } else {
-                drawDot(screenY, clippingMask, Sprites.mapdots[2], playerZ, playerX, component, screenX);
+                drawDot(screenY, clippingMask, RspsMinimapPlugin.dot(toolkit, 2), playerZ, playerX, component, screenX);
             }
         }
 

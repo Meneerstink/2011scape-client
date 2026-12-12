@@ -46,6 +46,9 @@ public final class RspsHudRegressionTest {
         sections.put("sidebar", RspsHudRegressionTest::sidebar);
         sections.put("crowdedGround", RspsHudRegressionTest::crowdedGround);
         sections.put("lootTracker", RspsHudRegressionTest::lootTracker);
+        sections.put("minimapPlugin", RspsHudRegressionTest::minimapPlugin);
+        sections.put("runeliteOrder", RspsHudRegressionTest::runeliteOrder);
+        sections.put("xpLogoutPause", RspsHudRegressionTest::xpLogoutPause);
         sections.put("chatbox", RspsHudRegressionTest::chatbox);
         sections.put("slayerWeakness", RspsHudRegressionTest::slayerWeakness);
         sections.put("itemChargeInfoboxes", RspsHudRegressionTest::itemChargeInfoboxes);
@@ -868,6 +871,66 @@ public final class RspsHudRegressionTest {
             "loot: RuneLite quantityToStackSize");
         RspsLootTracker.handle("lootclear", "");
         check(RspsLootTracker.records().isEmpty(), "loot: Reset All");
+        // RuneLite ignoredEvents: "Hide loot" and the text box are one list, and it survives a relog.
+        RspsHudConfig.clearTextsForTest();
+        RspsLootTracker.toggle(RspsLootTracker.IGNORED_EVENTS, "Hill Giant");
+        RspsLootTracker.toggle(RspsLootTracker.IGNORED_EVENTS, "Barrows");
+        check("Hill Giant, Barrows".equals(RspsHudConfig.text("loottracker.ignoredEvents")), "loot: hidden sources are the config item");
+        RspsLootTracker.reset("another");
+        check(RspsLootTracker.eventIgnored("Barrows") && !RspsLootTracker.eventIgnored("Goblin"), "loot: hidden sources stay after a relog");
+        RspsLootTracker.toggle(RspsLootTracker.IGNORED_EVENTS, "Barrows");
+        check(!RspsLootTracker.eventIgnored("Barrows"), "loot: Include loot takes it off the list");
+        RspsHudConfig.resetTexts("loottracker");
+        check(RspsHudConfig.text("loottracker.ignoredEvents").isEmpty(), "loot: Reset empties the list");
+    }
+
+    /** RUNELITE-GELIJK-1212/03: RuneLite MinimapPlugin - dot colours (unset = the game's own dot) and "Hide minimap" (resizable only). */
+    private static void minimapPlugin() {
+        RspsHudConfig.resetToDefaults();
+        for (int dot = 0; dot < 8; dot++) {
+            check(RspsMinimapPlugin.dotColour(dot) == -1, "minimap: no colour picked = the game's dot " + dot);
+        }
+        RspsHud.handle("cfg|minimap.npc=ff00ff00;minimap.clanchat=80123456");
+        check(RspsMinimapPlugin.dotColour(1) == 0x00FF00 && RspsMinimapPlugin.dotColour(7) == 0x123456, "minimap: picked colours");
+        check(RspsMinimapPlugin.dotColour(2) == -1 && RspsMinimapPlugin.dotColour(6) == -1, "minimap: only the picked dots change");
+        int[] p = RspsMinimapPlugin.pixels(0x00FF00);
+        check(p.length == 20 && p[0] == 0 && p[1] == 0xFF00FF00 && p[12] == 0xFF000001 && p[16] == 0, "minimap: MinimapDot's 4x5 shape");
+        check(!RspsMinimapPlugin.hide(746), "minimap: shown by default");
+        RspsHud.handle("cfg|minimap.hideMinimap=true");
+        check(RspsMinimapPlugin.hide(746) && !RspsMinimapPlugin.hide(548), "minimap: hidden in resizable only");
+        RspsHud.handle("cfg|minimap.enabled=false");
+        check(!RspsMinimapPlugin.hide(746) && RspsMinimapPlugin.dotColour(1) == -1, "minimap: plugin off = the game's own minimap");
+        // The colour button: an unset colour becomes visible, an @Alpha colour keeps its alpha, the alpha slider counts.
+        check("ff00ff00".equals(RspsSidebar.pickedColour("00000000", 0xFF00FF00)), "colour: first pick is opaque");
+        check("3200ff00".equals(RspsSidebar.pickedColour("32000000", 0xFF00FF00)), "colour: a plain swatch keeps the alpha");
+        check("8000ff00".equals(RspsSidebar.pickedColour("32000000", 0x8000FF00)), "colour: the alpha slider counts");
+        check("00ff00".equals(RspsSidebar.pickedColour("ffffff", 0xFF00FF00)), "colour: no alpha item");
+        RspsHudConfig.resetToDefaults();
+    }
+
+    /** RUNELITE-GELIJK-1212/01: a page stands in RuneLite's order and no item got lost by sorting. */
+    private static void runeliteOrder() {
+        StringBuilder loot = new StringBuilder();
+        java.util.Set<String> keys = new java.util.HashSet<String>();
+        for (RspsHudConfig.Setting s : RspsHudConfig.SETTINGS) {
+            check(keys.add(s.key), "one item per key: " + s.key);
+            if (s.plugin.equals("loottracker")) {
+                loot.append(s.key.substring(12)).append(' ');
+            }
+        }
+        check("ignoredItems ignoredEvents priceType syncPanel npcKillChatMessage pvpKillChatMessage showRaidsLootValue showPriceType ".contentEquals(loot),
+            "Loot Tracker in RuneLite's order: " + loot);
+    }
+
+    /** RuneLite XP Tracker "Pause on logout": the time between logout and login counts only when it is off. */
+    private static void xpLogoutPause() {
+        for (boolean pause : new boolean[]{true, false}) {
+            RspsHudConfig.resetToDefaults();
+            RspsHud.handle("cfg|xptracker.logoutPausing=" + pause);
+            long time = RspsXpTracker.trainedAfterGapForTest(600_000L);
+            check(pause ? time <= 2_000L : time >= 600_000L, "xp tracker: 10 minutes logged out, pause on logout " + pause + ": " + time);
+        }
+        RspsHudConfig.resetToDefaults();
     }
 
     /**
