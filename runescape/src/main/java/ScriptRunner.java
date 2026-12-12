@@ -5140,10 +5140,10 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETHISTORY_BYTYPEANDLINE) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(198) String message = "";
                 if (line != null && line.message != null) {
-                    message = line.message;
+                    message = RspsChatNotifications.colours(line.type, RspsChatFilter.text(index));
                 }
                 stringStack[stringStackPointer++] = message;
                 return;
@@ -5151,7 +5151,7 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETHISTORY_BYUID) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 RspsChatTimestamps.reading(line); // A33: the line the chatbox script builds next
                 @Pc(109) int type = -1;
                 if (line != null) {
@@ -5205,7 +5205,7 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETHISTORYNAME) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(198) String name = "";
                 if (line != null && line.name != null) {
                     name = line.name;
@@ -5216,7 +5216,7 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETHISTORYCLAN) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(198) String clan = "";
                 if (line != null && line.clan != null) {
                     clan = line.clan;
@@ -5227,7 +5227,7 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETHISTORYPHRASE) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(109) int quickChatId = -1;
                 if (line != null) {
                     quickChatId = line.quickChatId;
@@ -5259,7 +5259,7 @@ public final class ScriptRunner {
 
             if (opcode == 5018) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(109) int flags = 0;
                 if (line != null) {
                     flags = line.flags;
@@ -5270,7 +5270,7 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETHISTORYNAME_UNFILTERED) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(198) String name = "";
                 if (line != null && line.nameUnfiltered != null) {
                     name = line.nameUnfiltered;
@@ -5292,7 +5292,7 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETNEXTUID) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(109) int uid = -1;
                 if (line != null) {
                     uid = line.uid;
@@ -5303,7 +5303,7 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETPREVUID) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(109) int clock = -1;
                 if (line != null) {
                     clock = line.clock;
@@ -5314,7 +5314,7 @@ public final class ScriptRunner {
 
             if (opcode == CHAT_GETHISTORYDISPLAYNAME) {
                 @Pc(192) int index = intStack[--intStackPointer];
-                @Pc(196) ChatLine line = ChatHistory.getLine(index);
+                @Pc(196) ChatLine line = RspsChatFilter.line(index);
                 @Pc(198) String name = "";
                 if (line != null && line.displayName != null) {
                     name = line.displayName;

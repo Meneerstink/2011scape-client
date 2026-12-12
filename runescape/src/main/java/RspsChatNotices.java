@@ -39,14 +39,19 @@ final class RspsChatNotices {
         if (!RspsHudConfig.bool(NOTIFY_PM_KEY)) {
             return;
         }
+        String clean = name == null ? "" : name.replaceAll("<[^>]*>", "");
+        String text = message == null ? "" : message.replaceAll("<[^>]*>", "");
+        notifyUnfocused("78 - private message", "From " + clean + ": " + text);
+    }
+
+    /** RuneLite Notifier with its default settings: a tray message and a taskbar flash, never while the window is active. */
+    static void notifyUnfocused(String title, String text) {
         Frame window = DesktopDisplay.window();
         if (window != null && window.isFocused()) {
             return;
         }
-        String clean = name == null ? "" : name.replaceAll("<[^>]*>", "");
-        String text = message == null ? "" : message.replaceAll("<[^>]*>", "");
-        lastNotification = "From " + clean + ": " + text;
-        java.awt.EventQueue.invokeLater(() -> show(window, "78 - private message", lastNotification));
+        lastNotification = text;
+        java.awt.EventQueue.invokeLater(() -> show(window, title, text));
     }
 
     private static void show(Frame window, String title, String text) {

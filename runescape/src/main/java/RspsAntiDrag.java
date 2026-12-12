@@ -34,7 +34,7 @@ public final class RspsAntiDrag {
     }
 
     static boolean covered(Component component) {
-        int group = component.id >>> 16;
+        int group = component.slot >>> 16; // slot = interface << 16 | component; id = the script-made item slot in it
         return group == INVENTORY || group == BANK || group == BANK_INVENTORY;
     }
 

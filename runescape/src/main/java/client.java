@@ -1015,6 +1015,10 @@ public final class client extends GameShell {
             if (RspsPkHotkeys.key(log)) {
                 continue;
             }
+            // RuneLite Chat History: Tab cycles the target of the private message being typed.
+            if (RspsChatHistory.key(log)) {
+                continue;
+            }
             // OSRS keybinding (owner 2026-10-11): F1-F12 / Esc open the bound side tab; the key still reaches the server.
             RspsFunctionKeys.key(log);
             @Pc(102) int type = log.getType();

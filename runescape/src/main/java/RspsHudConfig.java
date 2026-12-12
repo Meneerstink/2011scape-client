@@ -86,8 +86,12 @@ final class RspsHudConfig {
         return "";
     }
 
+    /** Every change of a text item (the plugins that compile their lists). */
+    static volatile int textRevision;
+
     static synchronized void setText(String key, String value) {
         loadTexts();
+        textRevision++;
         texts.setProperty(key, value == null ? "" : value.trim());
         java.io.File f = textFile();
         f.getParentFile().mkdirs();
@@ -111,6 +115,7 @@ final class RspsHudConfig {
     static synchronized void clearTextsForTest() {
         texts.clear();
         textsLoaded = true;
+        textRevision++;
     }
 
     private static void text(String plugin, String key, String name, String description, String def, String section) {
@@ -164,6 +169,10 @@ final class RspsHudConfig {
         {"loottracker", "Loot Tracker", "Tracks loot from monsters and minigames"},
         // Owner 2026-10-01: the resizable/fullscreen chatbox background (RspsChatbox).
         {"chatbox", "Chatbox", "Chatbox look, friend login/logout messages and private-message notifications"},
+        // RUNELITE-GELIJK-1212/14: RuneLite's three chat plugins (RspsChatFilter / RspsChatHistory / RspsChatNotifications).
+        {"chatfilter", "Chat Filter", "Censor user configurable words or patterns from chat"},
+        {"chathistory", "Chat History", "Retain your chat history when logging in/out or world hopping"},
+        {"chatnotification", "Chat Notifications", "Highlight and notify you of chat messages"},
         // Owner 2026-10-07: the Quest Helper as a plugin (RuneLite Quest Helper: "An in-game interactive guide for quests").
         {"questhelper", "Quest Helper", "An in-game interactive guide for quests"},
         // Owner 2026-10-11 (bug 012046 "we need the runelite stretched plugin"): RuneLite's Stretched Mode (com.jagex.StretchedMode).
@@ -409,6 +418,41 @@ final class RspsHudConfig {
         bool("chatbox", "friendLogin", "Friend login/logout messages", "Show 'Name has logged in.' / 'has logged out.' for your friends.", true, null);
         bool("chatbox", "timestamps", "Chat timestamps", "Show the time each message arrived in front of it, [HH:mm] (local time).", false, null);
         bool("chatbox", "notifyOnPM", "Notify on private message", "Notifies you whenever you receive a private message while the game window is not active.", false, null);
+
+        // RuneLite ChatFilterConfig / ChatHistoryConfig / ChatNotificationsConfig (RUNELITE-GELIJK-1212/14), RuneLite's order.
+        String cf = "chatfilter";
+        String filterLists = "Filter lists";
+        SECTION_DESCRIPTIONS.put(filterLists, "Custom word, regex, and username filter lists.");
+        text(cf, "filteredWords", "Filtered words", "List of filtered words, separated by commas.", "", filterLists);
+        text(cf, "filteredRegex", "Filtered regex", "List of regular expressions to filter, one per line.", "", filterLists);
+        text(cf, "filteredNames", "Filtered names", "List of filtered names, one per line. Accepts regular expressions.", "", filterLists);
+        choice(cf, "filterType", "Filter type", "Configures how the messages are filtered.", "CENSOR_WORDS",
+            new String[] {"CENSOR_WORDS", "CENSOR_MESSAGE", "REMOVE_MESSAGE"}, new String[] {"Censor words", "Censor message", "Remove message"}, null);
+        bool(cf, "filterFriends", "Filter friends", "Filter your friends' messages.", false, null);
+        bool(cf, "filterClan", "Filter friends chat members", "Filter your friends chat members' messages.", false, null);
+        bool(cf, "filterClanChat", "Filter clan chat members", "Filter your clan chat members' messages.", false, null);
+        bool(cf, "filterGameChat", "Filter game chat", "Filter your game chat messages.", false, null);
+        bool(cf, "collapseGameChat", "Collapse game chat", "Collapse duplicate game chat messages into a single line.", false, null);
+        bool(cf, "collapsePlayerChat", "Collapse player chat", "Collapse duplicate player chat messages into a single line.", false, null);
+        integer(cf, "maxRepeatedPublicChats", "Repeat filter", "Block player chat message if repeated this many times. 0 is off.", 0, 1000, null);
+        bool(cf, "stripAccents", "Strip accents", "Remove accents before applying filters.", false, null);
+        String ch = "chathistory";
+        bool(ch, "retainChatHistory", "Retain chat history", "Retains chat history when logging in/out or world hopping.", true, null);
+        bool(ch, "pmTargetCycling", "PM target cycling", "Pressing tab while sending a PM will cycle the target username based on PM history.", true, null);
+        bool(ch, "copyToClipboard", "Copy to clipboard", "Add option on chat messages to copy them to clipboard.", true, null);
+        bool(ch, "clearHistory", "Clear history option for all tabs", "Add 'Clear history' option chatbox tab buttons.", true, null);
+        String cn = "chatnotification";
+        String words = "Highlight lists";
+        SECTION_DESCRIPTIONS.put(words, "Custom single word and regex filter lists.");
+        text(cn, "highlightWordsString", "Highlight words", "Highlights the following words in chat, separated by commas.", "", words);
+        text(cn, "highlightRegexString", "Highlight regex", "Highlights the following regular expressions in chat, one per line.", "", words);
+        bool(cn, "highlightOwnName", "Highlight own name", "Highlights any instance of your username in chat.", true, null);
+        bool(cn, "notifyOnOwnName", "Notify on own name", "Notifies you whenever someone mentions you by name.", false, null);
+        bool(cn, "notifyOnHighlight", "Notify on highlight", "Notifies you whenever a highlighted word is matched.", false, null);
+        bool(cn, "notifyOnTrade", "Notify on trade", "Notifies you whenever you are traded.", false, null);
+        bool(cn, "notifyOnDuel", "Notify on duel", "Notifies you whenever you are challenged to a duel.", false, null);
+        bool(cn, "notifyOnBroadcast", "Notify on broadcast", "Notifies you whenever you receive a broadcast message.", false, null);
+        bool(cn, "notifyOnPM", "Notify on private message", "Notifies you whenever you receive a private message.", false, null);
 
         // RuneLite QuestHelperConfig items this helper has (the server ClientHudConfig keeps the same keys).
         String q = "questhelper";
@@ -1079,6 +1123,9 @@ final class RspsHudConfig {
         values.put("antidrag.enabled", "false");
         values.put("tileindicators.enabled", "false");
         values.put("statusbars.enabled", "false");
+        // RUNELITE-GELIJK-1212/14: ChatFilterPlugin and ChatNotificationsPlugin enabledByDefault = false.
+        values.put("chatfilter.enabled", "false");
+        values.put("chatnotification.enabled", "false");
         values.put("menuentryswapper.enabled", "false");
         // RUNELITE-PLUGINS-12/55: Loot Beams Deluxe is a plugin-hub plugin, off by default (server ClientHudConfig too); on here,
         // it replaced the Ground Items beams before the server's settings came in (and in the regression tests).

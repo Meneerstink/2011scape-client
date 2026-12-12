@@ -104,6 +104,16 @@ val chatNoticesRegression by tasks.registering(JavaExec::class) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
 
+val chatPluginsRegression by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "RUNELITE-GELIJK-1212/14: RuneLite Chat Filter, Chat History and Chat Notifications."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("ChatPluginsRegressionTest")
+    jvmArgs("-Djava.awt.headless=true")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
+}
+
 val dungeoneeringRemovedRegression by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "DGN: the stats tab has no Dungeoneering cell and the total level does not count it."

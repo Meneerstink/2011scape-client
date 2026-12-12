@@ -119,6 +119,7 @@ final class RspsSidebar extends JPanel {
         collapsedSections.add("Save keys");
         // RuneLite closedByDefault: LootTrackerConfig and every section of MenuEntrySwapperConfig.
         collapsedSections.add("loottracker/Ignored entries");
+        collapsedSections.add("chatfilter/Filter lists");
         for (String s : new String[]{"Item swaps", "NPC swaps", "Object swaps", "UI swaps", "Ground item swaps"}) {
             collapsedSections.add("menuentryswapper/" + s);
         }

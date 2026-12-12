@@ -2152,7 +2152,7 @@ public final class ServerConnectionReader {
                         quickChatText = StringTools.escapeBrackets(WordPack.decode(bitPacket));
                     }
 
-                    player.setChatLine(quickChatText.trim(), flags >> 8, flags & 0xFF);
+                    player.setChatLine(RspsChatFilter.overhead(player, quickChatText.trim()), flags >> 8, flags & 0xFF);
 
                     @Pc(1449) int type;
                     if (rank == 1 || rank == 2) {

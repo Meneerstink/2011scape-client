@@ -627,6 +627,8 @@ public final class MainLogicManager {
         Static443.method5981();
         // Transparent / opaque chatbox in resizable and fullscreen (78 Plugins "Chatbox"): re-applied after a change.
         RspsChatbox.tick();
+        // RuneLite Chat Filter: a changed setting redraws the chat.
+        RspsChatFilter.tick();
         // RuneLite Camera: Ctrl for "Control function" (Hold to zoom / Reset zoom on release).
         CameraZoomController.tickControl(KeyboardMonitor.instance.isPressed(82), com.jagex.game.runetek6.client.GameShell.focus);
         // RuneLite Camera plugin (mouse remapping, menu state) and OSRS's mouse camera, once per 20 ms cycle.
