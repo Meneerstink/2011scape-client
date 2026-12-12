@@ -1,3 +1,5 @@
+import com.jagex.TestHook;
+
 import static com.jagex.core.constants.ClientScriptOpCode.*;
 
 /**
@@ -66,7 +68,14 @@ public final class RspsAnimatedLogin {
     static void migrateOnce() {
         int[] varcs = Static511.varcs;
         ClientOptions options = ClientOptions.instance;
-        if (varcs == null || varcs.length <= VARC_SHOWS_PAINTING || options == null || options.animatedLoginApplied) {
+        if (varcs == null || varcs.length <= VARC_SHOWS_PAINTING || options == null) {
+            return;
+        }
+        if (TestHook.START_LOW) {
+            varcs[VARC_SHOWS_PAINTING] = 1;
+            return;
+        }
+        if (options.animatedLoginApplied) {
             return;
         }
         varcs[VARC_SHOWS_PAINTING] = 0;

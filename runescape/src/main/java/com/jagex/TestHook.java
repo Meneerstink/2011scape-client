@@ -51,6 +51,17 @@ public final class TestHook {
      */
     public static final boolean SILENT = System.getProperty("rsps.testHook") != null && !Boolean.getBoolean("rsps.testSound");
 
+    /**
+     * Owner 2026-12-12 ("zo moeten ze altijd openen he op low en zonder bewegende achtergrond tenzij t echt anders moet"): every
+     * test client, however it was started, opens on Min with the still login painting. {@code -Drsps.testDetail=keep} = the
+     * graphics and background saved in its preferences, for items about what a player sees.
+     */
+    public static final boolean START_LOW = startsLow(System.getProperty("rsps.testHook"), System.getProperty("rsps.testDetail"));
+
+    static boolean startsLow(String hook, String detail) {
+        return hook != null && !hook.isEmpty() && (detail == null || detail.isEmpty() || detail.equals("min"));
+    }
+
     private static volatile CompletableFuture<int[]> frameRequest;
 
     /** "detail min|mid" waiting for the game thread ({@link #processPending}). */
@@ -80,6 +91,11 @@ public final class TestHook {
         } catch (NumberFormatException e) {
             System.out.println("[testhook] bad port " + value);
             return;
+        }
+        if (START_LOW) {
+            detailWanted = "min";
+            detailRequest.set(new CompletableFuture<>());
+            System.out.println("[testhook] opens on low (rsps.testDetail=keep = saved graphics)");
         }
         final Thread thread = new Thread(() -> serve(port), "rsps-testhook");
         thread.setDaemon(true);
