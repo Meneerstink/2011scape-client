@@ -38,6 +38,8 @@ val rspsHudRegression by tasks.registering(JavaExec::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("RspsHudRegressionTest")
     jvmArgs("-Djava.awt.headless=true")
+    // The text settings (plugintext.properties) of whoever runs this stay out of it.
+    systemProperty("rsps.preferencesDir", temporaryDir.absolutePath)
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
 
