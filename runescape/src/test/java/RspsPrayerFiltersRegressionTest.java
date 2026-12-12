@@ -128,6 +128,13 @@ public final class RspsPrayerFiltersRegressionTest {
         RspsPrayerFilters.hiddenSlots.putAll(savedHidden);
         RspsPrayerFilters.save();
 
+        // The live client keeps varc 1052 at -1 after every login (LoginManager): the stat adjustments are shut then, only 1 is open.
+        Static511.varcs = new int[1100];
+        for (int[] v : new int[][] {{-1, 0}, {0, 0}, {1, 1}}) {
+            Static511.varcs[RspsPrayerFilters.STATS_VARC] = v[0];
+            check(RspsPrayerFilters.statsShown() == (v[1] == 1), "stat adjustments with varc 1052 = " + v[0]);
+        }
+
         quickSelectionHitTests();
 
         System.out.println("RspsPrayerFiltersRegressionTest: " + assertions + " assertions OK");

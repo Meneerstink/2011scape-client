@@ -65,12 +65,16 @@ final class RspsIconDrag {
         return InterfaceList.getComponent(c.slot, -1) == c;
     }
 
+    /**
+     * The icon at ([x], [y]). For a press ([except] null) only an icon that can be moved now: the other tab's icons keep their last
+     * rectangle in the same place of the screen (a spell could not be dragged once the prayer tab had been open, test client 2026-12-12).
+     */
     static Component at(int x, int y, Component except) {
         drawn.keySet().removeIf(c -> !current(c));
         for (Map.Entry<Component, int[]> e : drawn.entrySet()) {
             Component c = e.getKey();
             int[] r = e.getValue();
-            if (c != except && !c.hidden && x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3] && (except == null || sameGrid(c, except))) {
+            if (c != except && !c.hidden && x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3] && (except == null ? movable(c) : sameGrid(c, except))) {
                 return c;
             }
         }

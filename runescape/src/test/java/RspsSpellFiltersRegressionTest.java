@@ -186,7 +186,64 @@ public final class RspsSpellFiltersRegressionTest {
             "menu layers = book struct param 688 (735/736/737)");
 
         reset();
+        dragAfterPrayerTab();
+        reset();
         System.out.println("RspsSpellFiltersRegressionTest OK (" + assertions + " assertions)");
+    }
+
+    /**
+     * Test client 2026-12-12: with the prayer tab opened before, a prayer's old rectangle lay under the mouse in the magic tab and the
+     * drag became a cast; and the enchants that moved to the Jewellery Enchantments page stood loose between the spells.
+     */
+    private static void dragAfterPrayerTab() {
+        Component[][] savedInterfaces = InterfaceList.interfaces;
+        int savedTop = InterfaceManager.topLevelInterface;
+        try {
+            InterfaceList.interfaces = new Component[1200][];
+            InterfaceList.interfaces[192] = new Component[110];
+            for (int id : new int[] {24, 29, 41, 53, 61, 76, 88, 102}) {
+                InterfaceList.interfaces[192][id] = component((192 << 16) | id, -1);
+            }
+            Component spell = InterfaceList.interfaces[192][24];
+            Component prayers = component(RspsPrayerFilters.ICONS, -1);
+            InterfaceList.interfaces[RspsPrayerFilters.ICONS >>> 16] = new Component[50];
+            InterfaceList.interfaces[RspsPrayerFilters.ICONS >>> 16][RspsPrayerFilters.ICONS & 0xFFFF] = prayers;
+            prayers.staticComponents = new Component[] {component(RspsPrayerFilters.ICONS, 0)};
+            RspsSpellFilters.layoutSpells.add(spell.slot);
+            RspsIconDrag.drawn.clear();
+            RspsIconDrag.drawn(prayers.staticComponents[0], 550, 210);
+            InterfaceManager.topLevelInterface = 192; // the magic tab is on screen, the prayer tab is not
+            RspsSpellbookEdit.reordering = true;
+            check(RspsIconDrag.at(560, 217, null) == null, "a prayer of the closed prayer tab is not under the mouse");
+            RspsIconDrag.drawn(spell, 550, 205);
+            check(RspsIconDrag.at(560, 217, null) == spell, "the spell is, also with the prayer tab opened before");
+            RspsSpellbookEdit.reordering = false;
+            check(RspsIconDrag.at(560, 217, null) == null, "not reordering: nothing to drag, the press is a cast");
+
+            RspsSpellFilters.hideSubpageSpells(192);
+            for (int id : RspsSpellFilters.SUBPAGE_SPELLS) {
+                check(InterfaceList.interfaces[192][id].hidden, "enchant 192:" + id + " is only on the Jewellery Enchantments page");
+            }
+            check(!spell.hidden, "the book's own spells stay");
+            InterfaceList.interfaces[192][29].hidden = false;
+            RspsSpellFilters.layoutSpells.add((192 << 16) | 29);
+            RspsSpellFilters.hideSubpageSpells(192);
+            check(!InterfaceList.interfaces[192][29].hidden, "an enchant the cache layout does place is left alone");
+        } finally {
+            RspsIconDrag.drawn.clear();
+            RspsSpellbookEdit.reordering = false;
+            InterfaceManager.topLevelInterface = savedTop;
+            InterfaceList.interfaces = savedInterfaces;
+        }
+    }
+
+    private static Component component(int slot, int id) {
+        Component c = new Component();
+        c.slot = slot;
+        c.id = id;
+        c.width = 24;
+        c.height = 24;
+        return c;
     }
 
     private static int bits(int... b) {

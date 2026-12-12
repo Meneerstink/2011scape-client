@@ -337,7 +337,7 @@ public final class RspsPrayerFilters {
     /** Cache script 1237 rebuilt the icons: a tooltip shown then lost its icon's mouse-leave (cache script 40). */
     static boolean iconsRebuilt;
     static final int TOOLTIP_CLEAR_SCRIPT = 41;
-    /** varc 1052: "Show stat adjustments" is open (cache scripts 1237 / 1704). */
+    /** varc 1052: 1 = "Show stat adjustments" is open (cache scripts 1698 / 1704); 0 after closing, -1 after every login. */
     static final int STATS_VARC = 1052;
 
     /** ScriptRunner: a script starts. The grid builders mark the layout for redoing; a prayer tooltip is checked after it ran. */
@@ -355,7 +355,7 @@ public final class RspsPrayerFilters {
     }
 
     static boolean statsShown() {
-        return Static511.varcs != null && STATS_VARC < Static511.varcs.length && Static511.varcs[STATS_VARC] != 0;
+        return Static511.varcs != null && STATS_VARC < Static511.varcs.length && Static511.varcs[STATS_VARC] == 1;
     }
 
     /** The stat-adjustments panel is shut (not opening or closing either: cache script 1702 grows it from 19 to 63 px). */

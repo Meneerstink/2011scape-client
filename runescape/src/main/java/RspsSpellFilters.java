@@ -580,6 +580,7 @@ public final class RspsSpellFilters {
             optionRows[i] = null;
             optionHighlights[i] = null;
         }
+        hideSubpageSpells(iface);
         RspsSpellbookEdit.apply(iface); // the player's own order, hidden spells dimmed while reordering
         Component area = spellArea(iface);
         osrsGrid(iface, area, !panelOpen, !bit(BIT_ICON_RESIZING_OFF));
@@ -656,6 +657,22 @@ public final class RspsSpellFilters {
             lockedShown.add(hash);
             int size = spell.originalWidth;
             RspsFilterUi.graphic(area, padlocks, size >= BIG_ICON ? "padlock-40" : "padlock-24", spell.originalX, spell.originalY, size, size, false);
+        }
+    }
+
+    /** Lvl-1 to Lvl-7 Enchant (192): since "Jewellery Enchantments" (192:101) they live on its page (interface 1251). */
+    static final int[] SUBPAGE_SPELLS = {29, 41, 53, 61, 76, 88, 102};
+
+    /** The cache layout no longer knows the enchants, so it neither places nor hides them: they stayed at their old 667 spots. */
+    static void hideSubpageSpells(int iface) {
+        if (iface != 192) {
+            return;
+        }
+        for (int id : SUBPAGE_SPELLS) {
+            int hash = (iface << 16) | id;
+            if (!layoutSpells.contains(hash)) {
+                setHidden(InterfaceList.getComponent(hash, -1), true);
+            }
         }
     }
 
