@@ -202,6 +202,9 @@ public final class NPCEntity extends PathingEntity {
         }
         local22.rotate(local27);
         local22.translate(super.x, -super.anInt10732 + super.y - 5, super.z);
+        if (RspsFootProbe.ENABLED && RspsGroundContour.isPet(this.type)) {
+            RspsFootProbe.sample(this, this.type.id, local22, super.aModelArray3[0]);
+        }
         if (local123 == null) {
             local123 = Static642.method8441(this.method9330(), super.aModelArray3.length);
         }
@@ -251,6 +254,10 @@ public final class NPCEntity extends PathingEntity {
         if (local50 != 0 || local53 != 0 || basType.rollTargetAngle != 0 || basType.pitchTargetAngle != 0) {
             arg0 |= 0x7;
         }
+        boolean contour = local50 == 0 && local53 == 0 && RspsGroundContour.isPet(this.type) && RspsGroundContour.needed(this);
+        if (contour) {
+            arg0 |= RspsGroundContour.FUNCTION_MASK;
+        }
         @Pc(100) boolean local100 = super.recolScale != 0 && super.recolStart <= TimeUtils.clock && TimeUtils.clock < super.recolEnd;
         if (local100) {
             arg0 |= 0x80000;
@@ -265,6 +272,9 @@ public final class NPCEntity extends PathingEntity {
         this.method9306(local134);
         if (local50 == 0 && local53 == 0) {
             this.method9314(yaw, 0, 0, this.getSize() << 9, this.getSize() << 9, -86);
+            if (contour) {
+                RspsGroundContour.apply(this, local134, yaw);
+            }
         } else {
             this.method9314(yaw, basType.hillMaxAngleX, basType.hillMaxAngleY, local50, local53, -119);
             if (super.modelRotateX != 0) {

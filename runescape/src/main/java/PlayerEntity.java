@@ -574,6 +574,9 @@ public final class PlayerEntity extends PathingEntity {
         }
         local22.rotate(local27);
         local22.translate(super.x, -super.anInt10732 + super.y - 5, super.z);
+        if (RspsFootProbe.ENABLED && self == this) {
+            RspsFootProbe.sample(this, -1, local22, super.aModelArray3[0]);
+        }
         if (local114 == null) {
             local114 = Static642.method8441(true, super.aModelArray3.length);
         }
@@ -812,6 +815,10 @@ public final class PlayerEntity extends PathingEntity {
         if (hillWidth != 0 || hillHeight != 0 || basType.rollTargetAngle != 0 || basType.pitchTargetAngle != 0) {
             functionMask |= 0x7;
         }
+        boolean contour = hillWidth == 0 && hillHeight == 0 && RspsGroundContour.needed(this);
+        if (contour) {
+            functionMask |= RspsGroundContour.FUNCTION_MASK;
+        }
 
         @Pc(95) int yaw = super.yaw.getValue(16383);
         @Pc(119) boolean recol = super.recolScale != 0 && TimeUtils.clock >= super.recolStart && TimeUtils.clock < super.recolEnd;
@@ -848,6 +855,9 @@ public final class PlayerEntity extends PathingEntity {
         this.method9306(local152);
         if (hillWidth == 0 && hillHeight == 0) {
             this.method9314(yaw, 0, 0, this.getSize() << 9, this.getSize() << 9, -81);
+            if (contour) {
+                RspsGroundContour.apply(this, local152, yaw);
+            }
         } else {
             this.method9314(yaw, basType.hillMaxAngleX, basType.hillMaxAngleY, hillWidth, hillHeight, -104);
 
