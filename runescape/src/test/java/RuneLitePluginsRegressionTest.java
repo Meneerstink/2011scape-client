@@ -127,7 +127,7 @@ public final class RuneLitePluginsRegressionTest {
             frameY += strip.getHeight();
         }
         require(frameY == 168, "the three strips fill the corner, " + frameY);
-        int[][] holes = {{131, 84, 74}, {47, 24, 14}, {214, 140, 14}}; // map, compass, world map orb: centre + radius
+        int[][] holes = {{131, 84, 74}, {64, 21, 14}, {214, 140, 14}}; // map, compass, world map orb: centre + radius
         for (int y = 0; y < 168; y++) {
             for (int x = 0; x < 249; x++) {
                 boolean open = (frame.getRGB(x, y) >>> 24) == 0;

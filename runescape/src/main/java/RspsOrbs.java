@@ -59,8 +59,8 @@ final class RspsOrbs {
      */
     static final int[][] FIXED_MOVES = {
         {176, 20, 0},       // minimap (152x152 at 35,9) - centre 131,85 (OSRS 126,84)
-        {177, 29, -7},      // compass (11,8) -> 40,1, above and to the right of the HP orb
-        {178, 29, -7},      // keep the Face North click layer aligned with the compass
+        {177, 37, -3},      // compass (11,8) -> 48,5, in the relocated socket
+        {178, 37, -3},      // keep the Face North click layer aligned with the compass
         {190, 0, -46},      // XP button layer (0,46) -> 0,0, left of the compass
         {180, 187, 0},      // world map orb (10,124) -> 197,124, in its socket bottom right
     };
