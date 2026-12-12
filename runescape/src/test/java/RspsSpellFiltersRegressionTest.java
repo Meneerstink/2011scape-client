@@ -154,6 +154,16 @@ public final class RspsSpellFiltersRegressionTest {
         check(RspsSprites.spellIcon(FIRE_SURGE, true) != 0 && RspsSprites.spellIcon(FIRE_SURGE, true) != RspsSprites.spellIcon(FIRE_SURGE, false)
             && RspsSprites.spellIcon(ICE_BARRAGE, true) != RspsSprites.spellIcon(VENGEANCE, true), "big icons per spell");
         check(RspsSprites.spellIcon((192 << 16) | 99, true) == 0, "Storm of Armadyl has no OSRS art");
+        // SPELER-20261212-12: a selected spell (if_setoutline 2) has a black and a white edge, on the 40 px art too.
+        int[] dot = new int[49];
+        dot[24] = 0xFF123456;
+        check(java.util.Arrays.equals(dot, RspsSprites.outline(dot, 7, 7, 0)), "not selected: the art as it is");
+        int[] selected = RspsSprites.outline(dot, 7, 7, 2);
+        check(selected[24] == 0xFF123456 && selected[25] == 0xFF000001 && selected[26] == 0xFFFFFFFF && selected[17] == 0xFF000001
+            && selected[10] == 0xFFFFFFFF && selected[27] == 0 && dot[25] == 0, "selected: black, then white around the art");
+        for (int book : new int[] {FIRE_SURGE, ICE_BARRAGE, VENGEANCE}) {
+            check(edgePixels(book) > 40, "spell " + (book >>> 16) + ":" + (book & 0xFFFF) + " selected at 40 px: a visible white edge, " + edgePixels(book) + " px");
+        }
 
         RspsSpellFilters.panelOpen = true;
         check(RspsSpellFilters.hidden(ICE_BARRAGE), "the open filter menu replaces the whole grid");
@@ -244,6 +254,29 @@ public final class RspsSpellFiltersRegressionTest {
         c.width = 24;
         c.height = 24;
         return c;
+    }
+
+    /** White pixels the selected look adds to spell [hash]'s 40 px art. */
+    private static int edgePixels(int hash) {
+        try (java.io.InputStream in = RspsSprites.class.getResourceAsStream("/" + RspsSprites.spellFile(RspsSprites.spellIcon(hash, true)) + ".png")) {
+            java.awt.image.BufferedImage png = javax.imageio.ImageIO.read(in);
+            int w = png.getWidth();
+            int h = png.getHeight();
+            int[] art = png.getRGB(0, 0, w, h, null, 0, w);
+            for (int i = 0; i < art.length; i++) {
+                art[i] = (art[i] >>> 24) < 128 ? 0 : art[i] | 0xFF000000;
+            }
+            int[] selected = RspsSprites.outline(art, w, h, 2);
+            int edge = 0;
+            for (int i = 0; i < art.length; i++) {
+                if (art[i] == 0 && selected[i] == 0xFFFFFFFF) {
+                    edge++;
+                }
+            }
+            return edge;
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static int bits(int... b) {

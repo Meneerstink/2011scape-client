@@ -126,7 +126,7 @@ final class RspsSprites {
         return i == null ? 0 : SPELL_BASE - 2 * i - (lit ? 0 : 1);
     }
 
-    private static String spellFile(int id) {
+    static String spellFile(int id) {
         int i = SPELL_BASE - id;
         return spellNames == null || i < 0 || i / 2 >= spellNames.size() ? null : "spell40/" + spellNames.get(i / 2) + (i % 2 == 0 ? "-on" : "-off");
     }
@@ -189,6 +189,10 @@ final class RspsSprites {
     }
 
     private static Sprite resource(Toolkit toolkit, int id) {
+        return resource(toolkit, id, 0);
+    }
+
+    private static Sprite resource(Toolkit toolkit, int id, int outline) {
         String name = id == RES_VENOM ? "hitsplats/venom" : id == RES_BURN ? "hitsplats/burn"
             : id == RES_DEBUFFED ? "boosts/debuffed" : id == RES_BUFFED ? "boosts/buffed"
             : id == RES_FILTER_ON ? "spellbook/filter-on" : id == RES_FILTER_OFF ? "spellbook/filter-off"
@@ -211,10 +215,50 @@ final class RspsSprites {
             for (int i = 0; i < pixels.length; i++) {
                 pixels[i] = (pixels[i] >>> 24) < 128 ? 0 : pixels[i] | 0xFF000000;
             }
-            return toolkit.createSprite(width, width, height, pixels);
+            return toolkit.createSprite(width, width, height, outline(pixels, width, height, outline));
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * Component.sprite's outline for a resource (IF_SETOUTLINE; IndexedImage.setOutlineColour): 1 = a black edge around the art, 2 = a
+     * white edge around that, which is how a selected spell shows (OSRS script 2617: if_setoutline(2)). Stays on the canvas.
+     */
+    static int[] outline(int[] pixels, int width, int height, int outline) {
+        int[] out = pixels;
+        for (int pass = 1; pass <= Math.min(outline, 2); pass++) {
+            int colour = pass == 1 ? 0xFF000001 : 0xFFFFFFFF;
+            int[] from = out;
+            out = from.clone();
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    int i = y * width + x;
+                    if (from[i] == 0 && (x > 0 && from[i - 1] != 0 || y > 0 && from[i - width] != 0
+                        || x < width - 1 && from[i + 1] != 0 || y < height - 1 && from[i + width] != 0)) {
+                        out[i] = colour;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Resource sprite [id] with a component's [outline] (SPELER-20261212-12: the 40 px spell icons never showed that they were selected). */
+    static Sprite outlined(int id, int outline) {
+        Sprite plain = sprite(id); // clears both maps after a toolkit switch
+        if (outline <= 0 || plain == null) {
+            return plain;
+        }
+        long key = (long) id << 2 | Math.min(outline, 2);
+        Sprite sprite = outlined.get(key);
+        if (sprite == null) {
+            sprite = resource(Toolkit.active, id, outline);
+            if (sprite != null) {
+                outlined.put(key, sprite);
+            }
+        }
+        return sprite;
     }
 
     /** Skill id (client order) -> stats-tab icon. */
@@ -223,6 +267,7 @@ final class RspsSprites {
     };
 
     private static final Map<Integer, Sprite> sprites = new HashMap<Integer, Sprite>();
+    private static final Map<Long, Sprite> outlined = new HashMap<Long, Sprite>();
     private static Toolkit builtFor;
 
     private RspsSprites() {
@@ -240,6 +285,7 @@ final class RspsSprites {
         }
         if (builtFor != toolkit) {
             sprites.clear();
+            outlined.clear();
             builtFor = toolkit;
         }
         Sprite sprite = sprites.get(id);
