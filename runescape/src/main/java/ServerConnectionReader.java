@@ -739,6 +739,11 @@ public final class ServerConnectionReader {
             }
             // A2 round 6 (class 206): the gameframe a window-mode switch waits for - the mode changes in this same frame.
             GameframeSwitch.gameframeOpened(id);
+            if (type != 2 && InterfaceManager.topLevelInterface == WorldMap.INTERFACE_ID && id != WorldMap.INTERFACE_ID) {
+                // A window-mode switch replaces the map using an ordinary IF_OPENTOP.
+                // Closing it here also restores the renderer and rebuilds the scene and minimap.
+                WorldMap.close();
+            }
             InterfaceManager.topLevelInterface = id;
             InterfaceManager.restartInterfaceAnims(id);
             InterfaceManager.refreshTopLevelInterface(false);
