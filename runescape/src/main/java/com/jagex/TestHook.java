@@ -97,9 +97,43 @@ public final class TestHook {
             detailRequest.set(new CompletableFuture<>());
             System.out.println("[testhook] opens on low (rsps.testDetail=keep = saved graphics)");
         }
+        if (IDLE_MINUTES > 0) {
+            final Thread idle = new Thread(TestHook::closeWhenIdle, "rsps-testhook-idle");
+            idle.setDaemon(true);
+            idle.start();
+        }
         final Thread thread = new Thread(() -> serve(port), "rsps-testhook");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Owner 2026-12-12 (a test client stood open for nothing and slowed his laptop): a test client that gets no hook command for
+     * this many minutes closes itself, whichever agent started it. {@code -Drsps.testIdleMinutes=<n>}, 0 = never. The view-only
+     * window the owner watches has its own time ({@link #viewUntil}) and stays open until that has passed.
+     */
+    private static final int IDLE_MINUTES = Integer.getInteger("rsps.testIdleMinutes", 5);
+
+    private static volatile long lastCommand = System.nanoTime();
+
+    static boolean idleTooLong(long now, long last, int minutes, boolean watched) {
+        return minutes > 0 && !watched && now - last > minutes * 60_000_000_000L;
+    }
+
+    private static void closeWhenIdle() {
+        while (true) {
+            try {
+                Thread.sleep(10_000L);
+            } catch (InterruptedException e) {
+                return;
+            }
+            final boolean watched = viewOnly && System.currentTimeMillis() <= viewUntil;
+            if (idleTooLong(System.nanoTime(), lastCommand, IDLE_MINUTES, watched)) {
+                System.out.println("[testhook] no command for " + IDLE_MINUTES + " minutes - closing this test client");
+                System.out.flush();
+                Runtime.getRuntime().halt(0);
+            }
+        }
     }
 
     private static void serve(int port) {
@@ -112,11 +146,13 @@ public final class TestHook {
                     String line;
                     while ((line = in.readLine()) != null) {
                         String answer;
+                        lastCommand = System.nanoTime();
                         try {
                             answer = handle(line.trim());
                         } catch (Exception e) {
                             answer = "err " + e;
                         }
+                        lastCommand = System.nanoTime();
                         out.println(answer);
                     }
                 } catch (Exception e) {

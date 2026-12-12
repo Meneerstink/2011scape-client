@@ -38,6 +38,8 @@ tasks.named<JavaExec>("run") {
     providers.gradleProperty("rsps.testSound").orNull?.let { systemProperty("rsps.testSound", it) }
     // Owner 2026-12-12: a test client opens on low with the still login painting; -Prsps.testDetail=keep = its saved graphics.
     providers.gradleProperty("rsps.testDetail").orNull?.let { systemProperty("rsps.testDetail", it) }
+    // Owner 2026-12-12: a test client closes itself after 5 minutes without a hook command; -Prsps.testIdleMinutes=<n>, 0 = never.
+    providers.gradleProperty("rsps.testIdleMinutes").orNull?.let { systemProperty("rsps.testIdleMinutes", it) }
     // N462 skeletal proof (2026-11-06): sidecar directory with real OSRS rig/clip/skin files; test clients only (RestartClient -Skeletal).
     providers.gradleProperty("rsps.skeletalDir").orNull?.let { systemProperty("rsps.skeletalDir", it) }
 
