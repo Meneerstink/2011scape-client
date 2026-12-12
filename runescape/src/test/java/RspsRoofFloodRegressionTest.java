@@ -27,6 +27,7 @@ public final class RspsRoofFloodRegressionTest {
         outsideTest();
         hallCorner();
         noBalconyUnchanged();
+        feroxUpperFloor();
         System.out.println("RSPS roof flood regression checks passed: " + assertions);
     }
 
@@ -72,6 +73,35 @@ public final class RspsRoofFloodRegressionTest {
             check(Static328.aByteArrayArrayArray4[1][9][z] == MARK, "ring wall 9," + z + " reached by a west step hides");
         }
         check(Static328.aByteArrayArrayArray4[1][8][11] != MARK, "flood does not leave a building without balconies");
+    }
+
+    private static void feroxUpperFloor() throws Exception {
+        reset();
+        WorldMap.areaBaseX = 3104;
+        WorldMap.areaBaseZ = 3584;
+        PlayerEntity.self = (PlayerEntity) unsafe().allocateInstance(PlayerEntity.class);
+        PlayerEntity.self.x = 37 << 9;
+        PlayerEntity.self.z = 51 << 9;
+        Static198.anInt3276 = MARK;
+        Static280.tileFlags[1][32][51] = 0x8;
+        Static276.hideFeroxUpperFloors();
+        byte[][][] marks = Static328.aByteArrayArrayArray4;
+        check(marks[1][33][51] == MARK, "Ferox upper floor hides even without a roof flag");
+        check(marks[1][32][51] == 0x0, "upper tile belonging to ground level stays visible");
+        check(marks[0][33][51] == 0x0 && marks[1][17][51] == 0x0, "ground and tiles outside Ferox stay visible");
+
+        reset();
+        PlayerEntity.self.level = 1;
+        Camera.renderingLevel = 1;
+        Static276.hideFeroxUpperFloors();
+        check(Static328.aByteArrayArrayArray4[1][33][51] == 0x0
+                && Static328.aByteArrayArrayArray4[2][33][51] == 0x0, "upper floor follows normal roof handling");
+
+        reset();
+        PlayerEntity.self.level = 0;
+        PlayerEntity.self.x = 17 << 9;
+        Static276.hideFeroxUpperFloors();
+        check(Static328.aByteArrayArrayArray4[1][33][51] == 0x0, "player outside Ferox uses normal roof handling");
     }
 
     private static Tile[][][] reset() {

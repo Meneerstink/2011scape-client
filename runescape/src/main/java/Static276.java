@@ -193,9 +193,12 @@ public final class Static276 {
         return;
     }
 
-    private static void hideFeroxUpperFloors() {
+    static void hideFeroxUpperFloors() {
         // FeroxImportTool's map bounds. The plane 1 floor over the western hall has tiles
         // beyond the reach of the roof-flag flood from (3141, 3635).
+        if (PlayerEntity.self.level != 0 || Camera.renderingLevel != 0) {
+            return;
+        }
         int baseX = WorldMap.areaBaseX;
         int baseZ = WorldMap.areaBaseZ;
         int minX = 3122 - baseX;
@@ -211,7 +214,7 @@ public final class Static276 {
         byte hidden = (byte) Static198.anInt3276;
         int endX = Math.min(maxX, Static720.mapWidth - 1);
         int endZ = Math.min(maxZ, Static501.mapLength - 1);
-        for (int level = Camera.renderingLevel + 1; level < 4; level++) {
+        for (int level = 1; level < 4; level++) {
             byte[][] marks = Static328.aByteArrayArrayArray4[level];
             byte[][] flags = Static280.tileFlags[level];
             for (int x = Math.max(0, minX); x <= endX; x++) {
