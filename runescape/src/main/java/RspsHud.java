@@ -117,6 +117,8 @@ final class RspsHud {
                 RspsPhotoPanel.handlePreset(rest);
             } else if (kind.equals("tmr")) {
                 RspsHudTimers.update(rest);
+            } else if (kind.equals("buf")) {
+                RspsBuffTimers.update(rest); // RUNELITE-GELIJK-1212/13: the other Timers & Buffs (server BuffTimers)
             } else if (kind.equals("multi")) {
                 RspsWildyLines.handle(rest); // RUNELITE-PLUGINS-12/09: Wilderness Lines (server multi chunks)
             } else if (kind.equals("heal")) {
@@ -192,6 +194,7 @@ final class RspsHud {
         if (resetBots) RspsBotPanel.reset(); // General resets still revoke permission and pending staff commands.
         if (resetBots) resetPhotoStudio();
         RspsHudTimers.reset();
+        RspsBuffTimers.reset();
         RspsBossTimers.reset();
         RspsSlayer.reset();
         RspsProtectItem.reset();

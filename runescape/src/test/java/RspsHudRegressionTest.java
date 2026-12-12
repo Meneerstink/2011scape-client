@@ -379,7 +379,7 @@ public final class RspsHudRegressionTest {
         RspsInfoBoxes.clear();
         RspsHudTimers.addInfoboxes();
         check(RspsInfoBoxes.count() == 3, "venom, burn and antivenom infoboxes: " + RspsInfoBoxes.count());
-        RspsHud.handle("cfg|timers.showPoison=false;timers.showBurn=false;timers.showAntiPoison=false");
+        RspsHud.handle("cfg|timers.showPoison=false;timers.showBurnDamageNextHit=false;timers.showAntipoison=false");
         RspsInfoBoxes.clear();
         RspsHudTimers.addInfoboxes();
         check(RspsInfoBoxes.count() == 0, "poison / burn / antipoison switchable");
@@ -391,6 +391,27 @@ public final class RspsHudRegressionTest {
         check(RspsHudTimers.recasting() == RspsHudTimers.RECAST_HOME, "home teleport cooldown");
         RspsHud.handle("tmr|0|50|0|0|0|0|0|0|0|0|0|0|0|2000|1");
         check(RspsHudTimers.recasting() == (RspsHudTimers.RECAST_VENGEANCE | RspsHudTimers.RECAST_MINIGAME | RspsHudTimers.RECAST_IMBUE), "vengeance, minigame teleport, imbue");
+        // RUNELITE-GELIJK-1212/13: the freeze box shows the spell, an unnamed freeze Ice Barrage.
+        RspsHud.handle("tmr|0|0|0|8|0|0|0|0|0|0|0|0|0|0|0|319");
+        check(RspsHudTimers.freezeKind() == 0, "bind");
+        RspsHud.handle("tmr|0|0|0|8|0|0|0|0|0|0|0|0|0|0|0|0");
+        check(RspsHudTimers.freezeKind() == 6, "another freeze: ice barrage");
+        // Teleport cooldown timers and the buf payload: one box per active buff, each with its own setting, gone when not named.
+        RspsHud.handle("tmr|0|0|0|0|0|0|0|0|0|0|0|0|3000|2000|0|0");
+        RspsHud.handle("buf|sta:200;af:600;ovl:500;salt:800;tzh:101;burn:27;unknown:5");
+        RspsInfoBoxes.clear();
+        RspsHudTimers.addInfoboxes();
+        check(RspsInfoBoxes.count() == 8, "two teleports, four countdowns, the Fight Caves clock and the burn damage: " + RspsInfoBoxes.count());
+        check(RspsBuffTimers.showing("sta") && !RspsBuffTimers.showing("saf"), "stamina runs, super antifire does not");
+        check("61:05".equals(RspsBuffTimers.elapsed(3_665_000L, false)) && "01:01:05".equals(RspsBuffTimers.elapsed(3_665_000L, true)), "ElapsedTimer formats");
+        RspsHud.handle("cfg|timers.showOverload=false;timers.showHomeMinigameTeleports=false;timers.showBurnDamageAccumulated=false");
+        RspsInfoBoxes.clear();
+        RspsHudTimers.addInfoboxes();
+        check(RspsInfoBoxes.count() == 3, "overload (with smelling salts), teleports and burn off: " + RspsInfoBoxes.count());
+        RspsHud.handle("buf|");
+        RspsInfoBoxes.clear();
+        RspsHudTimers.addInfoboxes();
+        check(RspsInfoBoxes.count() == 0, "nothing named: nothing left");
         RspsHudConfig.resetToDefaults();
         RspsHud.reset();
     }
