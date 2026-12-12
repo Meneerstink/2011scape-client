@@ -85,6 +85,8 @@ final class RspsPvpPerformance {
 
     static final class Fight {
         long id, start, end;
+        /** Client clock at the last update of this fight. */
+        long received;
         String opponent;
         int result; // 0 ongoing, 1 won, 2 lost, 3 ended
         Stats me, them;
@@ -132,6 +134,7 @@ final class RspsPvpPerformance {
                 return;
             }
             Fight fight = new Fight();
+            fight.received = System.currentTimeMillis();
             try {
                 fight.id = Long.parseLong(f[0]);
                 fight.opponent = f[1];
@@ -173,9 +176,21 @@ final class RspsPvpPerformance {
         return new ArrayList<Fight>(fights);
     }
 
-    /** The donor's current fight: the newest one (it stays on the overlay until the next fight starts). */
+    /** Donor FightPerformance.NEW_FIGHT_DELAY: a fight without an attack for this long is over. */
+    static final long NEW_FIGHT_DELAY_MS = 21_000L;
+
+    /**
+     * The donor's current fight (PvpPerformanceTrackerPlugin.currentFight): the newest one while it is going on. onFightEnded sets
+     * it to null, so a finished fight leaves the overlay at once and stays in the Fight History (SPELER-20261212-14: it stayed for
+     * ever). The server only closes a silent fight at the next one or at logout, so the 21 seconds are counted here, from the last update.
+     */
     static synchronized Fight current() {
-        return fights.isEmpty() ? null : fights.get(fights.size() - 1);
+        return current(System.currentTimeMillis());
+    }
+
+    static synchronized Fight current(long now) {
+        Fight f = fights.isEmpty() ? null : fights.get(fights.size() - 1);
+        return f == null || f.result != 0 || f.end != 0 || now - f.received > NEW_FIGHT_DELAY_MS ? null : f;
     }
 
     // ---- texts (Fighter.get*Stats) ---------------------------------------------------------------------------------------

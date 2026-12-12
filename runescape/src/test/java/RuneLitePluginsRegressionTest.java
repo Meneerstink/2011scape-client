@@ -83,6 +83,14 @@ public final class RuneLitePluginsRegressionTest {
         // RUNELITE-PLUGINS-12/59: favourite field 8, live updates keep it, '::fav' / name filter, hide, delete, Fight Log rows.
         RspsPvpPerformance.reset();
         String stats = "1,1,150,24,1,1,50,0,0,0,0,0,0,0";
+        // SPELER-20261212-14: on the overlay only while the fight goes on (donor currentFight), never after it ended.
+        RspsPvpPerformance.handle("pvpf", "10|Dave|1|0|0|" + stats + "|" + stats + "|0");
+        long seen = RspsPvpPerformance.snapshot().get(0).received;
+        require(RspsPvpPerformance.current(seen + 21_000L) != null, "pvp overlay during a fight");
+        require(RspsPvpPerformance.current(seen + 21_001L) == null, "pvp overlay gone 21 s after the last attack");
+        RspsPvpPerformance.handle("pvpf", "10|Dave|1|9|1|" + stats + "|" + stats);
+        require(RspsPvpPerformance.current(seen) == null && RspsPvpPerformance.snapshot().size() == 1, "pvp overlay gone after a death, history stays");
+        RspsPvpPerformance.handle("pvpdel", "10|Dave");
         RspsPvpPerformance.handle("pvpf", "11|Bob|1|2|1|" + stats + "|" + stats + "|1");
         RspsPvpPerformance.handle("pvpf", "12|Carol Two|3|4|2|" + stats + "|" + stats + "|0");
         RspsPvpPerformance.handle("pvpf", "11|Bob|1|5|1|" + stats + "|" + stats);
