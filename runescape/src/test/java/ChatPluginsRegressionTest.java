@@ -151,9 +151,9 @@ public final class ChatPluginsRegressionTest {
 
         Component row = new Component();
         row.onOp = new Object[] {86, 1, "Bob", 0};
-        row.ops = new String[10];
-        require(RspsChatHistory.copyLine(row) == null, "no copy option on a game line / your own line");
-        row.ops[6] = "Add ignore";
+        say(PUBLIC, "Own Name", "mine");
+        require(RspsChatHistory.copyLine(row) == null, "no copy option on your own line");
+        row.onOp[3] = 1;
         ChatLine line = RspsChatHistory.copyLine(row);
         require(line != null && "hi".equals(line.message), "copy option on another player's line");
         require(RspsChatHistory.handle(RspsChatHistory.ACTION_COPY, line.uid) && "hi".equals(RspsChatHistory.lastCopied), "copy");
@@ -165,7 +165,7 @@ public final class ChatPluginsRegressionTest {
             require(left == null || left.type != PM_IN && left.type != PM_OUT, "private lines gone");
         }
         require(RspsChatHistory.findPreviousFriend("Bob") == null, "and the targets");
-        require("before".equals(shown(1)), "the other lines stay: " + shown(1));
+        require("before".equals(shown(2)), "the other lines stay: " + shown(2));
         RspsChatHistory.handle(RspsChatHistory.ACTION_CLEAR, 0);
         require(ChatHistory.getLine(0) == null, "All clears everything");
         RspsChatHistory.login();

@@ -24,8 +24,8 @@ final class RspsChatHistory {
     private static final int CHAT_TABS = 751;
     /** Script 175: a chat tab's onOp = [175, op, tab]. */
     private static final int TAB_SCRIPT = 175;
-    /** Script 84's op for another player's line: "Add ignore" (OSRS: "Report"). */
-    private static final int OP_ADD_IGNORE = 6;
+    /** Script 84's onOp for a player's line: [86, op, name, line]. */
+    private static final int LINE_SCRIPT = 86;
     /** varc 5 = 6: typing a private message; varcstr 22 the text so far, 23 its target (script 107). */
     private static final int VARC_INPUT_MODE = 5;
     private static final int INPUT_PRIVATE_MESSAGE = 6;
@@ -139,13 +139,15 @@ final class RspsChatHistory {
         }
     }
 
-    /** The line a chatbox component shows (script 84: onOp = [86, op, name, line]) when it is another player's, else null. */
+    /** The line a chatbox component shows when it is another player's (RuneLite: the lines with a Report option), friend or not; else null. */
     static ChatLine copyLine(Component component) {
-        if (component.ops == null || component.ops.length <= OP_ADD_IGNORE || component.ops[OP_ADD_IGNORE] == null || component.onOp == null
-            || component.onOp.length < 4 || !(component.onOp[3] instanceof Integer)) {
+        Object[] hook = component.onOp;
+        if (hook == null || hook.length < 4 || !Integer.valueOf(LINE_SCRIPT).equals(hook[0]) || !(hook[3] instanceof Integer)) {
             return null;
         }
-        return RspsChatFilter.line((Integer) component.onOp[3]);
+        ChatLine line = RspsChatFilter.line((Integer) hook[3]);
+        boolean other = line != null && RspsChatFilter.isPlayerChat(line.type) && !RspsChatFilter.sanitize(line.name).equalsIgnoreCase(RspsChatFilter.ownName());
+        return other ? line : null;
     }
 
     /** The chat tab of a 751 button, -1 = another button (Report). */
