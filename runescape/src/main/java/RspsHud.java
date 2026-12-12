@@ -493,6 +493,47 @@ final class RspsHud {
         int boxHeight = lines.length * lineHeight + TOOLTIP_PADDING * 2;
         int bx = Math.max(viewX, Math.min(viewX + viewWidth - boxWidth, mouseX));
         int by = Math.max(viewY, Math.min(viewY + viewHeight - boxHeight, mouseY + TOOLTIP_UNDER));
+        drawTooltipLines(lines, font, metrics, bx, by, boxWidth, boxHeight, lineHeight);
+    }
+
+    static void specialAttackTooltip(String description, int right, int mouseY, int viewBottom) {
+        FontMetrics metrics = metrics();
+        int availableWidth = Math.min(250, right - TOOLTIP_PADDING * 2);
+        if (availableWidth <= 0) {
+            return;
+        }
+        String[] lines = wrapSpecialAttackTooltip(description, metrics, availableWidth);
+        int lineHeight = metrics == null ? 14 : metrics.verticalSpacing;
+        int boxWidth = TOOLTIP_PADDING * 2;
+        for (String line : lines) {
+            boxWidth = Math.max(boxWidth, width(metrics, line) + TOOLTIP_PADDING * 2);
+        }
+        int boxHeight = lines.length * lineHeight + TOOLTIP_PADDING * 2;
+        int y = specialAttackTooltipY(mouseY, boxHeight, viewBottom);
+        drawTooltipLines(lines, font(), metrics, right - boxWidth, y, boxWidth, boxHeight, lineHeight);
+    }
+
+    static int specialAttackTooltipY(int mouseY, int boxHeight, int viewBottom) {
+        return Math.max(0, Math.min(mouseY - boxHeight / 2, viewBottom - boxHeight));
+    }
+
+    static String[] wrapSpecialAttackTooltip(String description, FontMetrics metrics, int maxWidth) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        String line = "";
+        for (String word : description.split("\\s+")) {
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (!line.isEmpty() && width(metrics, next) > maxWidth) {
+                lines.add(line);
+                line = word;
+            } else {
+                line = next;
+            }
+        }
+        lines.add(line);
+        return lines.toArray(new String[0]);
+    }
+
+    private static void drawTooltipLines(String[] lines, Font font, FontMetrics metrics, int bx, int by, int boxWidth, int boxHeight, int lineHeight) {
         box(bx, by, boxWidth, boxHeight);
         int descent = metrics == null ? 3 : Math.max(0, lineHeight - metrics.paddingTop);
         for (int i = 0; i < lines.length; i++) {

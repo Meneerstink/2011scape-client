@@ -40,6 +40,7 @@ public final class RspsHudRegressionTest {
         sections.put("timers", RspsHudRegressionTest::timers);
         sections.put("opponent", RspsHudRegressionTest::opponent);
         sections.put("layout", RspsHudRegressionTest::layout);
+        sections.put("specialAttackTooltip", RspsHudRegressionTest::specialAttackTooltip);
         sections.put("deadmanHudPerMode", RspsHudRegressionTest::deadmanHudPerMode);
         sections.put("deadmanHudClearOfChat", RspsHudRegressionTest::deadmanHudClearOfChat);
         sections.put("deadmanHudOsrsSpot", RspsHudRegressionTest::deadmanHudOsrsSpot);
@@ -1088,6 +1089,22 @@ public final class RspsHudRegressionTest {
         check(RspsSlayer.weaknessItem("Lizard") == -1 && RspsSlayer.weaknessItem("Abyssal demon") == -1 && RspsSlayer.weaknessItem(null) == -1, "no weakness for other npcs (RuneLite: lizards have none)");
         check(RspsHudConfig.bool(RspsSlayer.PLUGIN + ".weaknessPrompt"), "Show monster weakness is on by default");
         check(RspsHudOpponent.npcHealth() == -1, "no opponent = no health");
+    }
+
+    private static void specialAttackTooltip() {
+        String text = "Break Shackles: Attack with increased accuracy and damage based on the duration of any binding "
+            + "spells affecting them and ending said effect. This special attack requires the full Blue Moon set to be worn.";
+        String[] lines = RspsHud.wrapSpecialAttackTooltip(text, null, 250);
+        check(lines.length > 1, "long special attack text wraps");
+        check(text.equals(String.join(" ", lines)), "all words of the special attack remain visible");
+        for (String line : lines) {
+            check(RspsHud.width(null, line) <= 250, "the special attack fits within the tooltip width");
+        }
+        int boxHeight = lines.length * 14 + 8;
+        check(RspsHud.specialAttackTooltipY(425, boxHeight, 333) + boxHeight == 333,
+            "fixed tooltip finishes above the chatbox");
+        check(RspsHud.specialAttackTooltipY(495, boxHeight, 503) + boxHeight <= 503,
+            "resizable tooltip finishes within the canvas");
     }
 
     private static void check(boolean condition, String message) {

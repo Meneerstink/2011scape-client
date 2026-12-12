@@ -634,6 +634,7 @@ public final class InterfaceManager {
                 }
             }
             RspsIconDrag.drawn(child, offsetX, offsetY); // N482 / N72: where each prayer / spell is, for Shift + drag
+            RspsUi.interfaceDrawn(child, offsetX, offsetY);
             RspsUiTrace.drawn(child, offsetX, offsetY); // N606: where each interface really draws (overlap check)
             RspsHud.interfaceDrawn(child, offsetX, offsetY); // N609: ToA HUD/lobby = RuneLite managed TOP_LEFT overlay
             if (child.slot == RspsPkHotkeys.PRAYER_HASH) RspsPkHud.prayerCell(child.id, offsetX, offsetY, child.width, child.height); // 78Legacy v5 PK HUD
@@ -1476,6 +1477,7 @@ public final class InterfaceManager {
         lastDrawCycle = TimeUtils.clock;
         setOptions(-1, -1, null);
 
+        RspsUi.beginInterfaceDraw();
         if (topLevelInterface != -1) {
             rectangleCount = 0;
             method3833();
@@ -1555,6 +1557,7 @@ public final class InterfaceManager {
             dirtyRectangles[local23] = false;
         }
         lastDrawCycle = TimeUtils.clock;
+        RspsUi.beginInterfaceDraw();
         if (topLevelInterface != -1) {
             rectangleCount = 0;
             method3833();

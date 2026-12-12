@@ -3,6 +3,7 @@ import com.jagex.core.datastruct.key.HashTableIterator;
 import com.jagex.game.runetek6.client.GameShell;
 import com.jagex.game.runetek6.config.iftype.SubInterface;
 import rs2.client.event.mouse.MouseMonitor;
+import java.awt.Rectangle;
 import java.util.HashMap;
 import java.util.Map;
 import rs2.client.event.keyboard.KeyLog;
@@ -31,6 +32,9 @@ import rs2.client.event.keyboard.KeyLog;
 public final class RspsUi {
 
     public static final String PREFIX = "__RSPS_UI__:";
+    private static final int SPECIAL_ATTACK_BAR = (884 << 16) | 4;
+    private static final Rectangle specialBarBounds = new Rectangle();
+    private static Component specialBar;
 
     private static final int KEY_ENTER = 84;
     private static final int KEY_BACKSPACE = 85;
@@ -412,9 +416,20 @@ public final class RspsUi {
         return child.objNumMode;
     }
 
+    static void beginInterfaceDraw() {
+        specialBar = null;
+    }
+
+    static void interfaceDrawn(Component child, int x, int y) {
+        if (child.slot == SPECIAL_ATTACK_BAR) {
+            specialBar = child;
+            specialBarBounds.setBounds(x, y, child.width, child.height);
+        }
+    }
+
     /** After every interface, before the menu: the hovered component's tooltip. */
     public static synchronized void drawTooltip() {
-        if (tips.isEmpty() || MiniMenu.open || MouseMonitor.instance == null) {
+        if (MiniMenu.open || MouseMonitor.instance == null) {
             return;
         }
         MiniMenuEntryInner top = MiniMenu.topEntry;
@@ -425,12 +440,18 @@ public final class RspsUi {
         if (action != MiniMenuAction.IF_BUTTONX1 && action != MiniMenuAction.IF_BUTTONX2) {
             return;
         }
+        int mx = MouseMonitor.instance.getRecordedX();
+        int my = MouseMonitor.instance.getRecordedY();
+        if (top.v3 == SPECIAL_ATTACK_BAR && specialBar != null && specialBarBounds.contains(mx, my)
+            && specialBar.text != null && !specialBar.text.isEmpty()) {
+            int viewBottom = InterfaceManager.topLevelInterface == 548 ? Math.min(333, GameShell.canvasHei) : GameShell.canvasHei;
+            RspsHud.specialAttackTooltip(specialBar.text, specialBarBounds.x - 25, my, viewBottom);
+            return;
+        }
         String tip = tips.get(top.v3);
         if (tip == null || !interfaceOpen(top.v3)) {
             return;
         }
-        int mx = MouseMonitor.instance.getRecordedX();
-        int my = MouseMonitor.instance.getRecordedY();
         RspsHud.tooltip(tip, mx, my, 0, 0, GameShell.canvasWid, GameShell.canvasHei);
     }
 }
