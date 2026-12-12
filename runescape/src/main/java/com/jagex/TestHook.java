@@ -240,6 +240,36 @@ public final class TestHook {
                         });
                         return found.get() == null ? "err no component " + p[1] : "ok sidebar click " + p[1] + " (" + found.get() + ")";
                     }
+                    case "text": {
+                        // RUNELITE-GELIJK-1212/14: 'sidebar text <componentName> [text...]' = fill a text box and leave it (that saves it).
+                        final java.lang.reflect.Field inst = sidebar.getDeclaredField("instance");
+                        inst.setAccessible(true);
+                        final Object bar = inst.get(null);
+                        if (bar == null) return "err no sidebar";
+                        final java.lang.reflect.Method find = sidebar.getDeclaredMethod("find", String.class);
+                        find.setAccessible(true);
+                        final String text = String.join(" ", java.util.Arrays.copyOfRange(p, 2, p.length));
+                        final java.util.concurrent.atomic.AtomicReference<String> res = new java.util.concurrent.atomic.AtomicReference<>();
+                        EventQueue.invokeAndWait(() -> {
+                            try {
+                                final Object c = find.invoke(bar, p[1]);
+                                if (!(c instanceof javax.swing.text.JTextComponent)) {
+                                    res.set("err no text box " + p[1]);
+                                    return;
+                                }
+                                final javax.swing.text.JTextComponent box = (javax.swing.text.JTextComponent) c;
+                                box.setText(text);
+                                final java.awt.event.FocusEvent left = new java.awt.event.FocusEvent(box, java.awt.event.FocusEvent.FOCUS_LOST);
+                                for (java.awt.event.FocusListener listener : box.getFocusListeners()) {
+                                    listener.focusLost(left);
+                                }
+                                res.set("ok sidebar text " + p[1] + " = '" + box.getText() + "'");
+                            } catch (Exception e) {
+                                res.set("err " + e);
+                            }
+                        });
+                        return res.get();
+                    }
                     case "popup": {
                         // RUNELITE-PLUGINS-12/59: 'sidebar popup <componentName> [item text...]' = show that component's right-click menu
                         // (for a photo), or click the item with that text in it.
