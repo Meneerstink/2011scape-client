@@ -372,7 +372,8 @@ public final class RuneLitePluginsRegressionTest {
 
         // Anti Drag: only on the inventory and bank, only while on (and with Shift when "on Shift only").
         Component slot = new Component();
-        slot.id = 679 << 16;
+        slot.slot = 679 << 16;
+        slot.id = 4;
         slot.dragDeadTime = 5;
         require(RspsAntiDrag.deadTime(slot) == 5, "Anti Drag off: the component's own dead time");
         RspsHudConfig.put("antidrag.enabled", "true");
@@ -380,7 +381,7 @@ public final class RuneLitePluginsRegressionTest {
         RspsHudConfig.put("antidrag.onShiftOnly", "false");
         require(RspsAntiDrag.deadTime(slot) == 30, "always on: 30 ticks on the inventory");
         Component prayer = new Component();
-        prayer.id = 271 << 16;
+        prayer.slot = 271 << 16;
         prayer.dragDeadTime = 5;
         require(RspsAntiDrag.deadTime(prayer) == 5, "not on other interfaces");
         RspsHudConfig.resetToDefaults();

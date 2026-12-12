@@ -22,6 +22,9 @@ public final class Static102 {
             ChatHistory.lines[local15] = null;
         }
         ChatHistory.length = 0;
+        ChatHistory.version++;
+        RspsChatFilter.login();
+        RspsChatHistory.login();
     }
 
     @OriginalMember(owner = "client!dd", name = "b", descriptor = "(IIII)I")

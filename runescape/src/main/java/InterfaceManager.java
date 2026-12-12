@@ -3347,6 +3347,8 @@ public final class InterfaceManager {
         RspsCompass.addOptions(component);
         // RuneLite XP Tracker: "Add to canvas" on the stats tab.
         RspsXpTracker.addOptions(component);
+        // RuneLite Chat History: "Copy to clipboard" on a chat line, "Clear history" on the chat tabs.
+        RspsChatHistory.addOptions(component);
 
         if (targetMode) {
             @Pc(16) ParamType param = targetParam == -1 ? null : ParamTypeList.instance.list(targetParam);

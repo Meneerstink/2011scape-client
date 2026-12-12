@@ -397,7 +397,7 @@ public final class PlayerList {
                 ChatHistory.add(ChatLineType.PUBLIC, 0, player.getName(false, true), player.getNameUnfiltered(), player.displayName, message);
             }
 
-            player.setChatLine(message, 0, 0);
+            player.setChatLine(RspsChatFilter.overhead(player, message), 0, 0);
         }
 
         if ((flags & PlayerExtendedInfoFlag.P_ICON) != 0) {

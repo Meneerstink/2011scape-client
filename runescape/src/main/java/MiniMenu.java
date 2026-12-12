@@ -1387,6 +1387,11 @@ public final class MiniMenu {
             return;
         }
 
+        // RuneLite Chat History: Copy to clipboard / Clear history (client only).
+        if (RspsChatHistory.handle(action, v1Long)) {
+            return;
+        }
+
         // OSRS compass (client only).
         if (action == RspsCompass.ACTION_LOOK) {
             RspsCompass.look((int) v1Long);
