@@ -41,28 +41,35 @@ public final class RspsSpellFiltersRegressionTest {
         RspsSpellFilters.enter(21, new int[] {VENGEANCE, 1, 2, 94, 0, 557, 10, 9075, 4, 560, 2, -1, 0});
         check(RspsSpellFilters.args.size() == 3 && RspsSpellFilters.dirty.size() == 3, "every real spell redraw is remembered and marked for a probe");
 
-        // N494 (owner 2026-10-31 20:5x): the filters work with filtering disabled too ("Enable" is only the editing mode).
+        // SPELLBOOK-FILTER-OSRS (owner 2026-12-12): the game's "spell filtering" (off = every spell) ...
         Static581.statLevels[6] = 1;
         Static498.statBaseLevels[6] = 1;
+        check(bits() == 0 && RspsSpellFilters.BIT_DISABLED == 18, "a new account: filtering enabled");
         RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_HIDE_LEVEL, RspsSpellFilters.BIT_HIDE_RUNES);
-        check(RspsSpellFilters.hidden(FIRE_SURGE), "filtering disabled: lacks level crossed still hides Fire Surge at Magic 1");
-        RspsSpellFilters.forcedVarp = 0;
-        check(!RspsSpellFilters.hidden(FIRE_SURGE), "filtering disabled, every line ticked: nothing hidden");
+        check(RspsSpellFilters.filtering() && RspsSpellFilters.hidden(FIRE_SURGE), "filtering enabled: lacks level crossed hides Fire Surge at Magic 1");
+        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_DISABLED, RspsSpellFilters.BIT_HIDE_LEVEL, RspsSpellFilters.BIT_HIDE_RUNES);
+        check(!RspsSpellFilters.filtering() && !RspsSpellFilters.hidden(FIRE_SURGE), "filtering disabled: the crossed lines hide nothing");
 
-        // N495: a spell the player hid stays (dimmed) while editing and leaves the book once filtering is disabled.
+        // ... and RuneLite's "spell reordering": a spell the player hid stays (dimmed) while reordering, else it is gone.
         RspsSpellbookEdit.isHidden(FIRE_SURGE); // loads the saved file first, so the test's own choice is not overwritten
         java.util.Map<Integer, java.util.Set<Integer>> savedHidden = new java.util.HashMap<>(RspsSpellbookEdit.hiddenSpells);
         RspsSpellbookEdit.hiddenSpells.clear();
         RspsSpellbookEdit.hiddenSpells.put(FIRE_SURGE >>> 16, new java.util.LinkedHashSet<>(java.util.Collections.singleton(FIRE_SURGE)));
-        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_ENABLED);
-        check(!RspsSpellFilters.hidden(FIRE_SURGE), "editing (enabled): the hidden Fire Surge still shows");
         RspsSpellFilters.forcedVarp = 0;
-        check(RspsSpellFilters.hidden(FIRE_SURGE) && !RspsSpellFilters.hidden(ICE_BARRAGE), "done (disabled): the hidden Fire Surge is gone, the rest stays");
+        check(!RspsSpellbookEdit.reordering, "reordering starts off");
+        check(RspsSpellFilters.hidden(FIRE_SURGE) && !RspsSpellFilters.hidden(ICE_BARRAGE), "not reordering: the hidden Fire Surge is gone, the rest stays");
+        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_DISABLED);
+        check(RspsSpellFilters.hidden(FIRE_SURGE), "filtering disabled leaves the own Hide alone");
+        RspsSpellbookEdit.reordering = true;
+        check(!RspsSpellFilters.hidden(FIRE_SURGE), "reordering: the hidden Fire Surge shows");
+        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_HIDE_LEVEL);
+        check(RspsSpellFilters.hidden(FIRE_SURGE), "reordering: what the game's own filter keeps out stays out (RuneLite)");
+        RspsSpellbookEdit.reordering = false;
         RspsSpellbookEdit.hiddenSpells.clear();
         RspsSpellbookEdit.hiddenSpells.putAll(savedHidden);
 
         // Lacks the Magic level (boosted level, base level when the spell's flag says so) - every book.
-        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_ENABLED, RspsSpellFilters.BIT_HIDE_LEVEL);
+        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_HIDE_LEVEL);
         check(RspsSpellFilters.hidden(FIRE_SURGE) && RspsSpellFilters.hidden(ICE_BARRAGE) && RspsSpellFilters.hidden(VENGEANCE),
             "a level-1 account: lacks-level off hides Fire Surge, Ice Barrage and Vengeance");
         Static581.statLevels[6] = 99;
@@ -102,26 +109,47 @@ public final class RspsSpellFiltersRegressionTest {
         RspsSpellFilters.status.put(FIRE_SURGE, RspsSpellFilters.LACKS_RUNES);
         RspsSpellFilters.status.put(VENGEANCE, RspsSpellFilters.LACKS_REQUIREMENTS);
         RspsSpellFilters.status.put(ICE_BARRAGE, RspsSpellFilters.OK);
-        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_ENABLED, RspsSpellFilters.BIT_HIDE_RUNES);
+        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_HIDE_RUNES);
         check(RspsSpellFilters.hidden(FIRE_SURGE) && !RspsSpellFilters.hidden(VENGEANCE) && !RspsSpellFilters.hidden(ICE_BARRAGE),
             "lacks-runes off hides only the spells the rune counter fails");
-        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_ENABLED, RspsSpellFilters.BIT_HIDE_REQUIREMENTS);
+        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_HIDE_REQUIREMENTS);
         check(!RspsSpellFilters.hidden(FIRE_SURGE) && RspsSpellFilters.hidden(VENGEANCE), "lacks-requirements off hides only those");
         // The two filters on their own (OSRS 2620 / 4131): a spell failing its requirements is asked about its runes separately.
-        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_ENABLED, RspsSpellFilters.BIT_HIDE_RUNES);
+        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_HIDE_RUNES);
         RspsSpellFilters.runesOk.put(VENGEANCE, false);
         check(RspsSpellFilters.hidden(VENGEANCE), "requirements failed AND no runes: hidden by lacks-runes alone");
         RspsSpellFilters.runesOk.put(VENGEANCE, true);
         check(!RspsSpellFilters.hidden(VENGEANCE), "requirements failed but runes in hand: lacks-runes does not hide it");
         RspsSpellFilters.runesOk.clear();
-        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_ENABLED);
+        RspsSpellFilters.forcedVarp = 0;
         check(!RspsSpellFilters.hidden(FIRE_SURGE) && !RspsSpellFilters.hidden(VENGEANCE), "all shown: nothing hidden");
+        // OSRS 2614: a padlock when only a requirement is missing - the level and the runes are there.
+        RspsSpellFilters.status.put(VENGEANCE, RspsSpellFilters.LACKS_REQUIREMENTS);
+        RspsSpellFilters.runesOk.put(VENGEANCE, true);
+        check(RspsSpellFilters.locked(VENGEANCE), "99 Magic, runes in hand, requirement missing: padlock");
+        check(!RspsSpellFilters.locked(FIRE_SURGE) && !RspsSpellFilters.locked(ICE_BARRAGE), "no runes / castable: no padlock");
+        RspsSpellFilters.runesOk.put(VENGEANCE, false);
+        check(!RspsSpellFilters.locked(VENGEANCE), "requirement and runes missing: no padlock");
+        RspsSpellFilters.runesOk.clear();
+        // Filtering disabled: the fixed OSRS grids (script 6419) hold every spell of our books inside the 261 px tab.
+        int[][] books = {{192, 68, 7, 0, 0}, {193, 29, 4, 20, 4}, {430, 52, 6, 6, 4}};
+        for (int[] b : books) {
+            int[] g = RspsSpellFilters.fixedGrid(b[0], b[1]);
+            check(g[0] == b[2] && g[2] == 24 && g[3] == b[3] && g[4] == b[4], "book " + b[0] + ": " + java.util.Arrays.toString(g));
+            check(g[0] * g[1] >= b[1] && g[5] <= 184 && g[8] + g[6] <= 261, "book " + b[0] + " fits the tab: " + java.util.Arrays.toString(g));
+        }
+        check(RspsSpellFilters.fixedGrid(430, 48)[4] == 5, "Lunar with OSRS' own 48 places keeps the OSRS gap of 5");
+        // The 40 px art (OSRS params 599 / 600): lit and dark differ, a 667-only spell has none.
+        check(RspsSprites.spellIcon(FIRE_SURGE, true) != 0 && RspsSprites.spellIcon(FIRE_SURGE, true) != RspsSprites.spellIcon(FIRE_SURGE, false)
+            && RspsSprites.spellIcon(ICE_BARRAGE, true) != RspsSprites.spellIcon(VENGEANCE, true), "big icons per spell");
+        check(RspsSprites.spellIcon((192 << 16) | 99, true) == 0, "Storm of Armadyl has no OSRS art");
+
         RspsSpellFilters.panelOpen = true;
         check(RspsSpellFilters.hidden(ICE_BARRAGE), "the open filter menu replaces the whole grid");
         RspsSpellFilters.panelOpen = false;
 
         // Layout script 2059: the category lookup (enum 727) of a hidden spell forces the array read to "hidden".
-        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_ENABLED, RspsSpellFilters.BIT_HIDE_RUNES);
+        RspsSpellFilters.forcedVarp = bits(RspsSpellFilters.BIT_HIDE_RUNES);
         int category = RspsSpellFilters.layoutCategory(2059, 727, FIRE_SURGE, -1);
         check(category == 0, "a hidden spell without a 667 category gets one, so the cache script reads its array");
         check(RspsSpellFilters.layoutArray(2059, 0) == 1, "... and that array read says hidden");

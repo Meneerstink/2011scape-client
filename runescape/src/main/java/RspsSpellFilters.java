@@ -16,18 +16,20 @@ import java.util.Set;
  *
  * OSRS (Wiki "Spellbook"; cache 2686 / rev241 scripts 907 / 2603 / 2604 / 2606 / 2607 / 2611 / 2619 / 2620, interface 218; research
  * team\dossiers\N72-ONDERZOEK-SPELLFILTER.txt): the magic tab stone's right-click "Enable spell filtering" / "Disable spell filtering";
- * while enabled a "Filters" button at the bottom centre of the book (nine-tile grey button, red while open, white label under the mouse)
- * opens the "Spell Filters" menu in place of the spells: seven rows (full-row click "Change", hover / click light, sound 2266), green tick
+ * while enabled (the default) a "Filters" button at the bottom centre of the book (nine-tile grey button, red while open, white label
+ * under the mouse) opens the "Spell Filters" menu in place of the spells: seven rows (full-row click "Change", hover / click light, sound 2266), green tick
  * = shown, red cross = hidden; the spells that pass close up in level order in the OSRS grid of script 2611 (icon resizing: 40 px for up
  * to 20 spells, then 24 px, 3-7 columns by count); "No spells match your selected filters." when none is left. The three filters work on
  * their own: a spell lacks the level only when both its base and its current level are below it (2619), the runes / staff (2620) and
  * the other requirements (4131) are separate questions.
  *
- * Owner's choices (N72.txt DEFINITIEF; N494 / N495 / N497 owner 2026-10-31 20:5x "Ja, zo"): icon resizing everywhere ("Enable icon
- * resizing", no PvP limit); the Filters button and its seven lines ALWAYS work (the OSRS grid always); "Enable spell filtering" = EDITING:
- * every spell the filters let through shows, the ones the player hid half see-through, right-click "Hide" / "Unhide" and Shift + drag
- * moves (RuneLite SpellbookPlugin, kept per book on this machine by {@link RspsSpellbookEdit}); "Disable spell filtering" = DONE: the
- * hidden spells leave the book, the order stays. "Reset spellbook layout" on the magic tab stone puts the open book back.
+ * Disabled: no button, no filters, the fixed grid of script 6419 over the full height (Standard 7, Ancient 4, Lunar 6 columns).
+ *
+ * RuneLite (Spellbook plugin), which the OSRS players the owner compares with all run (SPELLBOOK-FILTER-OSRS, owner 2026-12-12; replaces
+ * N494 / N495 / N497's one switch): the tab stone's second switch "Enable spell reordering" / "Disable spell reordering" (kept by
+ * {@link RspsSpellbookEdit}): a red haze, Hide / Unhide, a drag puts a spell in another one's place. Icon resizing works everywhere
+ * (N72: OSRS allows it on a Deadman world in PvP too, script 2611 deadman_world). "Reset spellbook layout" (ours; RuneLite resets in
+ * its config) shows while reordering.
  *
  * The state is the server's (SpellFilters.kt, varp 1376, saved with the account): bits 9-17 are the 667 category filters the cache's own
  * layout script 2059 applies (a projection of the OSRS Combat / Teleport / Utility choice); bits 18-25 the OSRS state read here. This
@@ -48,7 +50,8 @@ import java.util.Set;
 public final class RspsSpellFilters {
 
     static final int VARP = 1376;
-    static final int BIT_ENABLED = 18;
+    /** OSRS varbit 6718 magic_spellbook_hidefilterbutton: set = "Disable spell filtering" chosen. */
+    static final int BIT_DISABLED = 18;
     static final int BIT_HIDE_COMBAT = 19;
     static final int BIT_HIDE_TELEPORT = 20;
     static final int BIT_HIDE_UTILITY = 21;
@@ -167,10 +170,35 @@ public final class RspsSpellFilters {
         return (varp() & (1 << b)) != 0;
     }
 
-    /** "Enable spell filtering" = the editing mode (N495): hidden spells shown half see-through, Hide / Unhide, moving. */
-    static boolean enabled() {
-        return bit(BIT_ENABLED);
+    /** OSRS: the filters work and the Filters button is there ("Disable spell filtering" not chosen). */
+    static boolean filtering() {
+        return !bit(BIT_DISABLED);
     }
+
+    /** The size icon resizing gives up to 20 spells (OSRS 2611). */
+    static final int BIG_ICON = 40;
+
+    /** Component.sprite: the OSRS 40 px art for spell button [c] (0 = none, or no spell). */
+    static int bigIcon(Component c) {
+        if (c.originalWidth != BIG_ICON || !layoutSpells.contains(c.slot)) {
+            return 0;
+        }
+        int[] a = args.get(c.slot);
+        return RspsSprites.spellIcon(c.slot, a == null || c.graphic != a[2]);
+    }
+
+    /**
+     * OSRS 2614: a padlock on a spell the player has the level and the runes for but not the requirement (its quest).
+     */
+    static boolean locked(int hash) {
+        int[] a = args.get(hash);
+        Integer s = status.get(hash);
+        return a != null && s != null && s == LACKS_REQUIREMENTS && Static581.statLevels[MAGIC] >= a[3] && Boolean.TRUE.equals(runesOk.get(hash));
+    }
+
+    /** The padlocks of the last layout: the spells and their components in the spell area. */
+    static final Set<Integer> lockedShown = new LinkedHashSet<>();
+    static final List<Component> padlocks = new ArrayList<>();
 
     static int currentBook() {
         int book = TimedVarDomain.instance == null ? 0 : TimedVarDomain.instance.getVarBitValue(CLIENT_SPELLBOOK_VARBIT);
@@ -197,14 +225,17 @@ public final class RspsSpellFilters {
         return s == LACKS_RUNES || s == LACKS_REQUIREMENTS && Boolean.FALSE.equals(runesOk.get(hash));
     }
 
-    /** True when the OSRS filters hide spell [hash] (N494: enabled or not); the panel being open hides the whole grid. */
+    /** True when spell [hash] is out of the book: the player's own Hide, an OSRS filter; the panel being open hides the whole grid. */
     static boolean hidden(int hash) {
         if (panelOpen) {
             return true;
         }
-        // The player's own Hide (owner 2026-10-31): gone once filtering is disabled, shown dimmed while editing (N495).
-        if (RspsSpellbookEdit.isHidden(hash) && !enabled()) {
+        // The player's own Hide: gone, but shown dimmed while reordering (RuneLite).
+        if (RspsSpellbookEdit.isHidden(hash) && !RspsSpellbookEdit.reordering) {
             return true;
+        }
+        if (!filtering()) {
+            return false;
         }
         int[] a = args.get(hash);
         if (a == null) {
@@ -305,6 +336,9 @@ public final class RspsSpellFilters {
         int now = varp();
         if (now != lastVarp) {
             lastVarp = now;
+            if (!filtering()) {
+                panelOpen = false; // OSRS 2611 -> 2603(null)
+            }
             relayout();
         }
         // A hidden spell's own redraw (script 21 on its inventory / stat triggers) does not run while it is hidden, so it could never come
@@ -323,7 +357,7 @@ public final class RspsSpellFilters {
             for (Integer hash : dirty.toArray(new Integer[0])) {
                 probe(hash);
                 Boolean before = laidOut.get(hash);
-                if (before != null && before != hidden(hash)) {
+                if (before != null && (before != hidden(hash) || !before && locked(hash) != lockedShown.contains(hash))) {
                     changed = true;
                 }
             }
@@ -492,8 +526,7 @@ public final class RspsSpellFilters {
                 InterfaceManager.redraw(frame);
             }
         }
-        // N494: the book is always OSRS's (enabled() is only the editing mode, N495): no 667 bar art, no scrollbar (the OSRS grid
-        // always fits), the 240 px spell area, the Filters button.
+        // The book is always OSRS's: no 667 bar art, no scrollbar (the OSRS grid always fits).
         setHidden(InterfaceList.list((iface << 16) | b[2]), true);
         setHidden(InterfaceList.list((iface << 16) | b[6]), true);
         Component bar = InterfaceList.list((iface << 16) | (b[2]));
@@ -511,16 +544,19 @@ public final class RspsSpellFilters {
             optionRows[i] = null;
             optionHighlights[i] = null;
         }
-        RspsSpellbookEdit.apply(iface); // the player's own order, hidden spells dimmed while editing
+        RspsSpellbookEdit.apply(iface); // the player's own order, hidden spells dimmed while reordering
         Component area = spellArea(iface);
         osrsGrid(iface, area, !panelOpen, !bit(BIT_ICON_RESIZING_OFF));
+        padlocks(iface, area);
         // The Filters button, bottom centre (OSRS 218:207 / 209: 17 high, bottom-aligned, the label's width + 14).
-        int w = RspsFilterUi.buttonWidth("Filters");
-        int bx = (WIDTH - w) / 2;
-        int by = BOOK_HEIGHT - OSRS_BUTTON_HEIGHT;
-        RspsFilterUi.nineSlice(layer, null, panelOpen ? "btn-on" : "btn-off", bx, by, w, OSRS_BUTTON_HEIGHT);
-        filtersButton = RspsFilterUi.text(layer, null, "Filters", bx, by, w, OSRS_BUTTON_HEIGHT, 1, RspsFilterUi.FONT, RspsFilterUi.ORANGE);
-        filtersButton.hasHook = true;
+        if (filtering()) {
+            int w = RspsFilterUi.buttonWidth("Filters");
+            int bx = (WIDTH - w) / 2;
+            int by = BOOK_HEIGHT - OSRS_BUTTON_HEIGHT;
+            RspsFilterUi.nineSlice(layer, null, panelOpen ? "btn-on" : "btn-off", bx, by, w, OSRS_BUTTON_HEIGHT);
+            filtersButton = RspsFilterUi.text(layer, null, "Filters", bx, by, w, OSRS_BUTTON_HEIGHT, 1, RspsFilterUi.FONT, RspsFilterUi.ORANGE);
+            filtersButton.hasHook = true;
+        }
         if (panelOpen) {
             // OSRS 2603 / 2604: 180 wide, 28 + 25 per row, centred in the 184 x 240 top; the indicator 17 x 17 at (5, row + 4).
             int height = RspsFilterUi.TITLE_HEIGHT + LINE * OPTIONS.length;
@@ -537,9 +573,54 @@ public final class RspsSpellFilters {
             // OSRS 2611: p12, orange, shadow, centred both ways over the whole spell layer.
             RspsFilterUi.text(layer, null, "No spells match your selected filters.", 5, 0, WIDTH - 10, OSRS_TOP_HEIGHT, 1, RspsFilterUi.FONT_P12, RspsFilterUi.ORANGE);
         }
+        if (RspsSpellbookEdit.reordering) {
+            // RuneLite SpellbookPlugin.createWarning: the whole tab red, setOpacity(220).
+            Component warning = RspsFilterUi.create(layer, Component.TYPE_RECTANGLE, null);
+            RspsFilterUi.place(warning, 0, 0, WIDTH, BOOK_HEIGHT);
+            warning.colour = RspsPrayerFilters.WARNING_COLOUR;
+            warning.filled = true;
+            warning.transparency = RspsPrayerFilters.WARNING_TRANSPARENCY;
+        }
         InterfaceManager.redraw(layer);
-        trace("decorate book=" + iface + " varp=0x" + Integer.toHexString(varp()) + " editing=" + enabled() + " panel=" + panelOpen + " layer=" + (layer.slot >>> 16) + ":"
+        trace("decorate book=" + iface + " varp=0x" + Integer.toHexString(varp()) + " filtering=" + filtering() + " reordering=" + RspsSpellbookEdit.reordering
+            + " locks=" + padlocks.size() + " area=" + (area == null ? "-" : area.originalX + "," + area.originalY + " " + area.width + "x" + area.height) + " panel=" + panelOpen + " layer=" + (layer.slot >>> 16) + ":"
             + (layer.slot & 0xFFFF) + " children=" + (layer.staticComponents == null ? 0 : layer.staticComponents.length) + " spells=" + layoutSpells.size());
+    }
+
+    /** OSRS 2614 / 2611: the padlocks, over the icons of the spells that are there. */
+    static void padlocks(int iface, Component area) {
+        lockedShown.clear();
+        if (!padlocks.isEmpty()) {
+            Set<Component> old = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            old.addAll(padlocks);
+            padlocks.clear();
+            for (int[] b : BOOKS) {
+                Component layer = spellArea(b[0]);
+                if (layer == null || layer.staticComponents == null) {
+                    continue;
+                }
+                List<Component> keep = new ArrayList<>();
+                for (Component c : layer.staticComponents) {
+                    if (c != null && !old.contains(c)) {
+                        c.id = keep.size();
+                        keep.add(c);
+                    }
+                }
+                layer.staticComponents = layer.dynamicComponents = keep.isEmpty() ? null : keep.toArray(new Component[0]);
+            }
+        }
+        if (area == null || panelOpen) {
+            return;
+        }
+        for (Integer hash : layoutSpells) {
+            Component spell = (hash >>> 16) == iface ? InterfaceList.getComponent(hash, -1) : null;
+            if (spell == null || spell.hidden || !locked(hash)) {
+                continue;
+            }
+            lockedShown.add(hash);
+            int size = spell.originalWidth;
+            RspsFilterUi.graphic(area, padlocks, size >= BIG_ICON ? "padlock-40" : "padlock-24", spell.originalX, spell.originalY, size, size, false);
+        }
     }
 
     static void setHidden(Component c, boolean hide) {
@@ -600,7 +681,7 @@ public final class RspsSpellFilters {
             native0 = new int[] {area.originalY, area.originalHeight};
             normalArea.put(area.slot, native0);
         }
-        int wantHeight = OSRS_TOP_HEIGHT;
+        int wantHeight = filtering() ? OSRS_TOP_HEIGHT : BOOK_HEIGHT;
         if (area.originalHeight != wantHeight) {
             area.originalHeight = wantHeight;
             InterfaceManager.resizeAndReposition(area);
@@ -612,13 +693,17 @@ public final class RspsSpellFilters {
         area.scrollY = 0;
         area.scrollHeight = 0;
         shown.sort((a, b) -> a.originalY != b.originalY ? Integer.compare(a.originalY, b.originalY) : Integer.compare(a.originalX, b.originalX));
-        int[] g = grid(shown.size(), OSRS_TOP_WIDTH, OSRS_TOP_HEIGHT, resize);
+        int[] g = filtering() ? grid(shown.size(), OSRS_TOP_WIDTH, OSRS_TOP_HEIGHT, resize) : fixedGrid(iface, shown.size());
         int columns = g[0];
         int size = g[2];
         int gapX = g[3];
         int gapY = g[4];
         int left = (area.width - g[5]) / 2;
         int top = (OSRS_TOP_HEIGHT - g[6]) / 2;
+        if (!filtering()) {
+            left += g[7];
+            top = g[8];
+        }
         for (int i = 0; i < shown.size(); i++) {
             Component spell = shown.get(i);
             int x = left + (i % columns) * (size + gapX);
@@ -672,6 +757,24 @@ public final class RspsSpellFilters {
         return new int[] {columns, rows, size, gapX, gapY, gridWidth, gridHeight};
     }
 
+    /**
+     * OSRS 2611 with filtering disabled: script 6419's columns, rows and gaps for 24 px icons and the spot of the grid (x from the
+     * middle, y from the top): {columns, rows, icon size, gap x, gap y, grid width, grid height, x, y}.
+     */
+    static int[] fixedGrid(int iface, int count) {
+        return iface == 193 ? fixedGrid(count, 4, 7, 20, 4, 2, 8) : iface == 430 ? fixedGrid(count, 6, 8, 6, 5, 0, 8)
+            : fixedGrid(count, 7, 10, 0, 0, 1, 15);
+    }
+
+    /** A book with more spells than the OSRS one gets more rows, closer together when they would leave the tab. */
+    private static int[] fixedGrid(int count, int columns, int rows, int gapX, int gapY, int x, int y) {
+        rows = Math.max(rows, (count + columns - 1) / columns);
+        while (gapY > 0 && y + rows * 24 + (rows - 1) * gapY > BOOK_HEIGHT) {
+            gapY--;
+        }
+        return new int[] {columns, rows, 24, gapX, gapY, columns * 24 + (columns - 1) * gapX, rows * 24 + (rows - 1) * gapY, x, y};
+    }
+
     /** One client-log line per menu draw / click (the evidence: "[spellfilters]"). */
     static void trace(String line) {
         System.out.println("[spellfilters] " + line);
@@ -707,8 +810,8 @@ public final class RspsSpellFilters {
             return;
         }
         if (component.id == -1 && (component.slot == TAB_FIXED || component.slot == TAB_RESIZABLE)) {
-            String verb = enabled() ? "Disable spell filtering" : "Enable spell filtering";
-            RspsSpellbookEdit.addResetOption(component); // N497: added first = listed under the switch
+            String verb = filtering() ? "Disable spell filtering" : "Enable spell filtering";
+            RspsSpellbookEdit.addTabOptions(component); // added first = listed under the game's switch
             MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, verb, ACTION_TAB + LOW, true, -1, "", 0L, false);
             return;
         }

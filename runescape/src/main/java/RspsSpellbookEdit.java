@@ -15,11 +15,13 @@ import java.util.Set;
  * per boek"; 2026-10-31 18:2x DEFINITIEF: "met enable spellfiltering kun je vervolgens rechtermuisknop op spell doen hide unhide en je
  * kunt em ook verslepen"): RuneLite's Spellbook plugin inside the OSRS spell filtering of the three 667 books.
  * <ul>
- *   <li>With spell filtering enabled (= editing, N495 owner 2026-10-31 20:5x) every spell of the open book has right-click "Hide" /
- *       "Unhide" and a hidden spell stays, half see-through; Shift + drag puts a spell in another spell's place ({@link RspsIconDrag}).</li>
- *   <li>Filtering disabled (= done): the hidden spells leave the book (the same layout route as the OSRS filters,
- *       {@link RspsSpellFilters#hidden}); the player's order stays.</li>
- *   <li>Right-click on the magic tab stone: "Reset spellbook layout" (N497: every spell back, the cache's order) for the open book.</li>
+ *   <li>"Enable spell reordering" / "Disable spell reordering" on the magic tab stone (RuneLite's own switch, apart from the game's "spell
+ *       filtering"; SPELLBOOK-FILTER-OSRS, owner 2026-12-12), with RuneLite's chat line;</li>
+ *   <li>while reordering every spell the filters let through has right-click "Hide" / "Unhide", a hidden spell stays, see-through
+ *       (opacity 100), and a drag (no Shift) puts a spell in another spell's place, the ones between move up ({@link RspsIconDrag});</li>
+ *   <li>not reordering: the hidden spells leave the book (the same layout route as the OSRS filters, {@link RspsSpellFilters#hidden}), the
+ *       rest closes up; the player's order stays;</li>
+ *   <li>while reordering "Reset spellbook layout" (N497: every spell back, the cache's order) for the open book.</li>
  * </ul>
  * Kept per book on the player's machine ({@code spellbook.properties} beside RuneLite-style {@code overlays.properties}), as RuneLite
  * keeps its plugin config.
@@ -28,9 +30,12 @@ final class RspsSpellbookEdit {
 
     static final int ACTION_RESET = 1974;
     static final int ACTION_HIDE = 1975;
+    static final int ACTION_REORDER = 1976;
     private static final int LOW = 2000;
-    /** Transparency of a hidden spell while shown (0 opaque .. 255 invisible). */
-    static final int DIMMED = 170;
+    /** RuneLite SpellbookPlugin: a hidden spell shown while reordering, setOpacity(100). */
+    static final int DIMMED = 100;
+    /** RuneLite SpellbookPlugin.reordering. Not saved; a new client starts with it off. */
+    static boolean reordering;
 
     /** Per book: the player's order (component hashes) and hidden spells. */
     static final Map<Integer, List<Integer>> order = new HashMap<>();
@@ -61,9 +66,9 @@ final class RspsSpellbookEdit {
         save();
     }
 
-    /** Moving / hiding is on: filtering enabled, no filter menu open, the book on screen. */
+    /** Moving / hiding is on: reordering, no filter menu open, the book on screen. */
     static boolean editable(int iface) {
-        return RspsSpellFilters.enabled() && !RspsSpellFilters.panelOpen && iface == RspsSpellFilters.currentBook() && RspsSpellFilters.bookShown(iface);
+        return reordering && !RspsSpellFilters.panelOpen && iface == RspsSpellFilters.currentBook() && RspsSpellFilters.bookShown(iface);
     }
 
     /**
@@ -102,12 +107,11 @@ final class RspsSpellbookEdit {
     // ------------------------------------------------------------------------------------- after every cache layout
 
     /**
-     * RspsSpellFilters.decorate, before the OSRS grid: the shown spells take the cache's places in the player's order (N495: enabled
-     * or not); while editing the hidden ones (still shown) are half see-through.
+     * RspsSpellFilters.decorate, before the OSRS grid: the shown spells take the cache's places in the player's order; while
+     * reordering the hidden ones (still shown) are see-through.
      */
     static void apply(int iface) {
         load();
-        boolean editing = RspsSpellFilters.enabled();
         List<Component> shown = new ArrayList<>();
         for (Integer hash : RspsSpellFilters.layoutSpells) {
             if ((hash >>> 16) != iface) {
@@ -117,7 +121,7 @@ final class RspsSpellbookEdit {
             if (spell == null) {
                 continue;
             }
-            int wanted = editing && isHidden(hash) ? DIMMED : 0;
+            int wanted = reordering && isHidden(hash) ? DIMMED : 0;
             if (spell.transparency != wanted) {
                 spell.transparency = wanted;
                 InterfaceManager.redraw(spell);
@@ -158,38 +162,56 @@ final class RspsSpellbookEdit {
         return c != null && c.id == -1 && isSpellOfBook(c.slot) && editable(c.slot >>> 16);
     }
 
-    /** RspsIconDrag: spell [moved] dropped on spell [target] - it takes the target's place in the order on screen. */
+    /**
+     * RspsIconDrag: spell [moved] dropped on spell [target] - it takes the target's place. RuneLite counts over the whole book, also the
+     * spells a filter keeps out right now: those keep their place between their neighbours.
+     */
     static void drop(int moved, int target) {
         if (moved == target || (target >>> 16) != (moved >>> 16)) {
             return;
         }
         int iface = moved >>> 16;
-        List<Component> spells = new ArrayList<>();
-        for (Integer hash : RspsSpellFilters.layoutSpells) {
-            Component spell = (hash >>> 16) == iface ? InterfaceList.getComponent(hash, -1) : null;
-            if (spell != null && !spell.hidden) {
-                spells.add(spell);
-            }
-        }
-        spells.sort((a, b) -> a.originalY != b.originalY ? Integer.compare(a.originalY, b.originalY) : Integer.compare(a.originalX, b.originalX));
-        List<Integer> onScreen = new ArrayList<>();
-        for (Component spell : spells) {
-            onScreen.add(spell.slot);
-        }
-        List<Integer> next = move(onScreen, moved, target);
-        // Spells a filter keeps out of the book right now keep their saved place at the end of the list.
-        List<Integer> saved = order.get(iface);
-        if (saved != null) {
-            for (Integer hash : saved) {
-                if (!next.contains(hash)) {
-                    next.add(hash);
-                }
-            }
-        }
-        order.put(iface, next);
+        order.put(iface, move(wholeBook(iface), moved, target));
         save();
         RspsSpellFilters.trace("moved " + (moved >>> 16) + ":" + (moved & 0xFFFF) + " to the place of " + (target & 0xFFFF));
         RspsSpellFilters.relayout();
+    }
+
+    /** Every spell of [iface] in the player's order (default: by level, the ones on screen as they stand there). */
+    static List<Integer> wholeBook(int iface) {
+        List<Component> spells = new ArrayList<>();
+        List<Integer> out = new ArrayList<>();
+        List<Integer> book = new ArrayList<>();
+        for (Integer hash : RspsSpellFilters.layoutSpells) {
+            if ((hash >>> 16) != iface) {
+                continue;
+            }
+            Component spell = InterfaceList.getComponent(hash, -1);
+            if (spell != null && !spell.hidden) {
+                spells.add(spell);
+            } else {
+                out.add(hash);
+            }
+        }
+        spells.sort((a, b) -> a.originalY != b.originalY ? Integer.compare(a.originalY, b.originalY) : Integer.compare(a.originalX, b.originalX));
+        for (Component spell : spells) {
+            book.add(spell.slot);
+        }
+        // A spell that is out goes in front of the first one on screen with a higher level.
+        for (Integer hash : out) {
+            int at = 0;
+            while (at < book.size() && level(book.get(at)) <= level(hash)) {
+                at++;
+            }
+            book.add(at, hash);
+        }
+        return ordered(book, order.get(iface));
+    }
+
+    /** The Magic level of spell [hash] (script 21's argument; 0 before its first redraw). */
+    static int level(int hash) {
+        int[] a = RspsSpellFilters.args.get(hash);
+        return a == null ? 0 : a[3];
     }
 
     // ------------------------------------------------------------------------------------------------- menu
@@ -197,13 +219,18 @@ final class RspsSpellbookEdit {
     /** InterfaceManager.addMiniMenuOptions (through RspsSpellFilters.addOptions): Hide / Unhide under the spell's own options. */
     static void addOptions(Component component) {
         if (component.id == -1 && isSpellOfBook(component.slot) && editable(component.slot >>> 16)) {
-            MiniMenu.addEntryInner(false, -1, component.slot, component.id, component.slot, isHidden(component.slot) ? "Unhide" : "Hide", ACTION_HIDE + LOW, true, -1, "", 0L, false);
+            MiniMenu.addEntryInner(false, -1, component.slot, component.id, component.slot, isHidden(component.slot) ? "Unhide" : "Hide", ACTION_HIDE + LOW, true, -1,
+                component.opBase == null ? "" : component.opBase, 0L, false);
         }
     }
 
-    /** N497, the magic tab stone's right-click: the open book's order and hidden spells back to the cache's. */
-    static void addResetOption(Component component) {
-        MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, "Reset spellbook layout", ACTION_RESET + LOW, true, -1, "", 0L, false);
+    /** The magic tab stone's right-click: RuneLite's switch and, while reordering, our reset (N497) - added first = listed lower. */
+    static void addTabOptions(Component component) {
+        if (reordering) {
+            MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, "Reset spellbook layout", ACTION_RESET + LOW, true, -1, "", 0L, false);
+        }
+        MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, reordering ? "Disable spell reordering" : "Enable spell reordering",
+            ACTION_REORDER + LOW, true, -1, "", 0L, false);
     }
 
     static boolean handle(int action, long v1) {
@@ -214,6 +241,12 @@ final class RspsSpellbookEdit {
             hiddenSpells.remove(iface);
             save();
             RspsSpellFilters.trace("reset book " + iface);
+            RspsSpellFilters.relayout();
+            return true;
+        }
+        if (action == ACTION_REORDER) {
+            reordering = !reordering;
+            ChatHistory.add(0, 0, "", "", "", "Spell book reordering is now " + (reordering ? "enabled." : "disabled."));
             RspsSpellFilters.relayout();
             return true;
         }

@@ -26,20 +26,23 @@ import java.util.WeakHashMap;
  * OSRS (Wiki "Prayer" > Prayer filtering; osrs-dumps rev241 scripts 907 / 547 / 3154 / 3156 / 3158 / 3308 / 3309, interface 541):
  * <ul>
  *   <li>the prayer tab stone's right-click "Enable prayer filtering" / "Disable prayer filtering" (548:135 fixed, 746:45 resizable);</li>
- *   <li>while enabled a "Filters" button in the bottom row (the level on the left, the button on the right, script 3154) opens the
- *       "Prayer Filters" menu in the tab: the five "Show ..." lines (green tick = shown, red cross = hidden; the second line is
- *       grey and without effect while the first is ticked, script 2758);</li>
- *   <li>the prayers that pass take the first places of the grid in order, no gaps, the icons keep their size (script 547);</li>
+ *   <li>while filtering is enabled (the default, varbit 6579 = 0) a "Filters" button in the bottom row (the level on the left, the
+ *       button on the right, script 3154) opens the "Prayer Filters" menu in the tab: the five "Show ..." lines (green tick = shown,
+ *       red cross = hidden; the second line is grey and without effect while the first is ticked, script 2758); disabled: no
+ *       button, the level in the middle, every prayer shown;</li>
  *   <li>the quick-prayer selection is never filtered (script 466).</li>
  * </ul>
- * Owner's own additions (N482.txt DEFINITIEF; N494 / N495 / N497 owner 2026-10-31 20:5x "Ja, zo"):
+ * RuneLite (Prayer plugin, PrayerReorder.java), which the OSRS players the owner compares with all run (PRAYER-FILTER-OSRS, owner
+ * 2026-12-12 "trek de prayerbook filtering helemaal gelijk", 67 photos of his own client; replaces N494 / N495 / N497's one switch):
  * <ul>
- *   <li>the Filters button is ALWAYS there (not in the quick-prayer selection) and its five lines always work;</li>
- *   <li>"Enable prayer filtering" = EDITING: every prayer the filters let through shows, the ones the player hid half see-through,
- *       right-click "Hide" / "Unhide" and Shift + drag to move (RuneLite PrayerReorder);</li>
- *   <li>"Disable prayer filtering" = DONE: the hidden prayers leave the grid, the player's order stays;</li>
- *   <li>right-click on the prayer tab stone "Reset prayer layout": the open book's order and hidden prayers back to the cache's.</li>
+ *   <li>the tab stone's second switch "Enable prayer reordering" / "Disable prayer reordering", a chat line for each;</li>
+ *   <li>while reordering: every prayer shows (also the filtered ones), the hidden ones nearly see-through (opacity 200), a red haze over
+ *       the whole tab, right-click "Hide" / "Unhide", and a drag (no Shift) SWAPS two prayers;</li>
+ *   <li>otherwise every prayer keeps its own place: a hidden or filtered prayer leaves its place empty;</li>
+ *   <li>the quick-prayer selection follows the player's order.</li>
  * </ul>
+ * Our own: "Reset prayer layout" on the tab stone (RuneLite resets in its config), only while reordering; the 667 "Show stat
+ * adjustments" bar does not exist in OSRS and stood where the OSRS grid has its last row: it opens from the prayer level now.
  *
  * State: the five OSRS choices and the master switch are the server's (varp 1376 bits 26-31, saved with the account, sent by
  * IF_BUTTON1 on 271:4); hidden prayers, order and "Show hidden prayers" are kept on this machine (prayer.properties beside
@@ -47,6 +50,7 @@ import java.util.WeakHashMap;
  *
  * The grid stays the cache's (scripts 1237 icons into 271:8, 1293 glows into 271:7, child id = the prayer's slot): this class
  * only moves and hides those children after every build, so every click, tooltip and glow still belongs to the prayer's own slot.
+ * Every place below is inside the 190 x 261 tab, so it is the same in fixed and resizable, with or without Stretched Mode.
  */
 public final class RspsPrayerFilters {
 
@@ -57,6 +61,9 @@ public final class RspsPrayerFilters {
     static final int GLOWS = (IFACE << 16) | 7;
     static final int ICONS = (IFACE << 16) | 8;
     static final int STATS = (IFACE << 16) | 9;
+    static final int BOTTOM = IFACE << 16;
+    /** The 667 line above the bottom row (sprite 851); OSRS has none. */
+    static final int DIVIDER = (IFACE << 16) | 3;
     static final int LEVEL_ICON = (IFACE << 16) | 1;
     static final int LEVEL_TEXT = (IFACE << 16) | 2;
     static final int QUICK = (IFACE << 16) | 42;
@@ -65,7 +72,8 @@ public final class RspsPrayerFilters {
     static final int TAB_RESIZABLE = (746 << 16) | 45;
 
     static final int VARP = 1376;
-    static final int BIT_ENABLED = 26;
+    /** OSRS varbit 6579 prayer_hidefilterbutton: set = "Disable prayer filtering" chosen. */
+    static final int BIT_DISABLED = 26;
     /** F1-F5 (OSRS varbits 6574-6578): set = the "Show ..." line is crossed. */
     static final int BIT_BLOCK_LOWER = 27;
     static final int BIT_ALLOW_COMBINED = 28;
@@ -92,6 +100,8 @@ public final class RspsPrayerFilters {
     static final int ACTION_OPTION = 1982;
     static final int ACTION_HIDE = 1983;
     static final int ACTION_RESET = 1984;
+    static final int ACTION_REORDER = 1985;
+    static final int ACTION_STATS = 1986;
     private static final int LOW = 2000;
 
     /** OSRS script 3156 lines (menu slots 1-5). The owner's "Show prayers you have hidden" went with N495 (Enable = editing). */
@@ -195,10 +205,11 @@ public final class RspsPrayerFilters {
 
     // ------------------------------------------------------------------------------------------------------------ state
 
-    static int forcedVarp = Integer.MIN_VALUE;
+    /** Tests: the varp instead of the live one (null = live; every int is a valid value, bit 31 alone is Integer.MIN_VALUE). */
+    static Integer forcedVarp;
 
     static int varp() {
-        if (forcedVarp != Integer.MIN_VALUE) {
+        if (forcedVarp != null) {
             return forcedVarp;
         }
         TimedVarDomain vars = TimedVarDomain.instance;
@@ -219,10 +230,13 @@ public final class RspsPrayerFilters {
         return TimedVarDomain.instance == null ? 0 : TimedVarDomain.instance.getVarBitValue(id);
     }
 
-    /** "Enable prayer filtering" = the editing mode (N495): hidden prayers shown half see-through, Hide / Unhide, moving. */
-    static boolean enabled() {
-        return bit(BIT_ENABLED);
+    /** OSRS: the filters work and the Filters button is there ("Disable prayer filtering" not chosen). */
+    static boolean filtering() {
+        return !bit(BIT_DISABLED);
     }
+
+    /** RuneLite PrayerReorder.reordering: Hide / Unhide and dragging are on. Not saved; a new client starts with it off. */
+    static boolean reordering;
 
     static int book() {
         if (varbit(BOOK_VARBIT) == 0) {
@@ -269,6 +283,8 @@ public final class RspsPrayerFilters {
     /** Our own components (CC children appended to 271:4). */
     static final List<Component> ours = new ArrayList<>();
     static Component filtersButton;
+    /** Over the prayer level: opens the 667 stat adjustments (their bar is not in the OSRS tab). */
+    static Component levelArea;
     static final Component[] optionRows = new Component[OPTIONS.length];
     static final Component[] optionHighlights = new Component[OPTIONS.length];
     /** N504: whether the prayer book was on screen last frame (the menu is laid out again when it comes back). */
@@ -285,20 +301,26 @@ public final class RspsPrayerFilters {
         return set != null && set.contains(slot);
     }
 
-    /**
-     * The slots of [book] that the grid shows, in the order shown: the five filters always (N494); the player's hidden prayers only
-     * while editing ([editing] = filtering enabled, N495), dimmed by the caller.
-     */
-    static List<Integer> shownSlots(int book, int count, boolean editing) {
+    /** Every slot of [book] in the player's order: the place in this list is the place in the grid (RuneLite rebuildPrayers). */
+    static List<Integer> places(int book, int count) {
         load();
         List<Integer> base = new ArrayList<>();
         for (int slot = 0; slot < count; slot++) {
             base.add(slot);
         }
-        List<Integer> ordered = RspsSpellbookEdit.ordered(base, order.get(book));
+        return RspsSpellbookEdit.ordered(base, order.get(book));
+    }
+
+    /** Whether the prayer of [slot] shows: all of them while reordering, else what OSRS lets through and the player did not hide. */
+    static boolean shows(int book, int slot) {
+        return reordering || (!filtering() || passes(book, slot)) && !userHidden(book, slot);
+    }
+
+    /** The slots on screen in the player's order (the places between them stay empty). */
+    static List<Integer> shownSlots(int book, int count) {
         List<Integer> out = new ArrayList<>();
-        for (Integer slot : ordered) {
-            if (slot < LEVELS[book].length && passes(book, slot) && (editing || !userHidden(book, slot))) {
+        for (Integer slot : places(book, count)) {
+            if (slot < LEVELS[book].length && shows(book, slot)) {
                 out.add(slot);
             }
         }
@@ -335,6 +357,14 @@ public final class RspsPrayerFilters {
     static boolean statsShown() {
         return Static511.varcs != null && STATS_VARC < Static511.varcs.length && Static511.varcs[STATS_VARC] != 0;
     }
+
+    /** The stat-adjustments panel is shut (not opening or closing either: cache script 1702 grows it from 19 to 63 px). */
+    static boolean statsClosed() {
+        Component stats = InterfaceList.list(STATS);
+        return !statsShown() && (stats == null || stats.height <= STATS_BAR_HEIGHT);
+    }
+
+    static final int STATS_BAR_HEIGHT = 19;
 
     /** [c]'s top in the coordinates of the interface the prayer tab is drawn in (every layer's scroll taken off). */
     static int absY(Component c) {
@@ -447,6 +477,9 @@ public final class RspsPrayerFilters {
             if (book != lastBook && lastBook != -1 || quick && !lastQuick) {
                 panelOpen = false; // OSRS 3156(null): a new book or the quick selection closes the menu
             }
+            if (!filtering()) {
+                panelOpen = false; // OSRS 3154: "Disable prayer filtering" closes it too
+            }
             lastVarp = now;
             lastBook = book;
             lastPrayerBase = prayer;
@@ -457,7 +490,7 @@ public final class RspsPrayerFilters {
         }
         // N492: the stat-adjustments bar gets its new place a frame after the cache scripts ran (1698 / 1704): the rows follow it.
         Component stats = InterfaceList.list(STATS);
-        int statsTop = stats == null || stats.hidden ? Integer.MIN_VALUE : absY(stats) * 2 + (statsShown() ? 1 : 0);
+        int statsTop = stats == null ? Integer.MIN_VALUE : absY(stats) * 4 + (statsShown() ? 2 : 0) + (statsClosed() ? 1 : 0);
         if (statsTop != lastStatsTop) {
             lastStatsTop = statsTop;
             dirty = true;
@@ -487,47 +520,90 @@ public final class RspsPrayerFilters {
         }
         int book = book();
         boolean quick = quickSelect();
-        // N494: the filters and the Filters button work whether filtering is enabled or not; only the quick-prayer selection is the
-        // cache's own grid (OSRS 466). N495: enabled = editing.
+        // Only the quick-prayer selection is the cache's own grid (OSRS 466), in the player's order (RuneLite).
         boolean on = !quick;
-        boolean editing = on && enabled();
         if (!on) {
             panelOpen = false;
         }
+        // The stat-adjustments panel (667) takes the bottom of the tab while it is open: then the cache's own rows; else OSRS.
+        boolean osrs = on && statsClosed();
         Component[] icons = iconLayer.staticComponents;
         Component[] glows = glowLayer.staticComponents;
+        Component quickLayer = InterfaceList.list(QUICK);
+        Component[] cells = quick && quickLayer != null ? quickLayer.staticComponents : null;
         int count = icons == null ? 0 : Math.min(icons.length, LEVELS[book].length);
         for (int i = 0; i < count; i++) {
             remember(icons[i]);
             remember(glows != null && i < glows.length ? glows[i] : null);
+            remember(cells != null && i < cells.length ? cells[i] : null);
         }
-        List<Integer> shown = on ? shownSlots(book, count, editing) : null;
-        Set<Integer> visible = shown == null ? null : new LinkedHashSet<>(shown);
-        int[] rows = rows(icons, shown == null ? count : shown.size(), quick);
-        for (int slot = 0; slot < count; slot++) {
+        if (osrs) {
+            fullGrid();
+        }
+        List<Integer> places = places(book, count);
+        int[] rows = osrs ? null : rows(icons, count, quick);
+        for (int place = 0; place < places.size(); place++) {
+            int slot = places.get(place);
             Component icon = icons[slot];
             Component glow = glows != null && slot < glows.length ? glows[slot] : null;
             if (icon == null) {
                 continue;
             }
-            int place = shown == null ? slot : shown.indexOf(slot);
-            boolean hide = shown != null && (panelOpen || !visible.contains(slot));
+            boolean hide = on && (panelOpen || !shows(book, slot));
             setHidden(icon, hide);
             setHidden(glow, hide);
-            if (!hide) {
+            if (osrs) {
+                int x = GRID_X + place % COLUMNS * STEP;
+                int y = GRID_Y + place / COLUMNS * STEP;
+                put(icon, x + 2, y + 2);
+                put(glow, x, y);
+            } else {
                 int dy = rows == null ? 0 : rows[place];
                 moveTo(icon, icons[place], dy);
                 if (glow != null && glows != null && place < glows.length) {
                     moveTo(glow, glows[place], dy);
                 }
+                if (cells != null && slot < cells.length && place < cells.length && cells[slot] != null) {
+                    moveTo(cells[slot], cells[place]);
+                }
             }
-            setDimmed(icon, editing && userHidden(book, slot));
+            setDimmed(icon, on && reordering && userHidden(book, slot));
         }
         InterfaceManager.redraw(iconLayer);
         InterfaceManager.redraw(glowLayer);
-        decorate(on, book, shown == null ? count : shown.size());
-        trace("layout book=" + BOOK_NAMES[book] + " on=" + on + " editing=" + editing + " quick=" + quick + " panel=" + panelOpen + " varp=0x" + Integer.toHexString(varp())
-            + " shown=" + (shown == null ? "all" : shown.toString()));
+        decorate(on, osrs, book);
+        trace("layout book=" + BOOK_NAMES[book] + " on=" + on + " osrs=" + osrs + " filtering=" + filtering() + " reordering=" + reordering + " quick=" + quick
+            + " panel=" + panelOpen + " varp=0x" + Integer.toHexString(varp()) + " shown=" + (on ? shownSlots(book, count).toString() : "all"));
+    }
+
+    /**
+     * The OSRS grid (interface 541, script 547): container 182 x 252 at 4,9 of the tab, buttons 34 x 34 every 37 px, five a row, the
+     * icon 30 x 30 in the middle. These are the same spots inside 271:5 (2 px down).
+     */
+    static final int COLUMNS = 5;
+    static final int STEP = 37;
+    static final int GRID_X = 4;
+    static final int GRID_Y = 9 - 2;
+
+    /** 271:5 to the bottom of the tab: the cache script (1698) ends it above the stat-adjustments bar, through the last OSRS row. */
+    static void fullGrid() {
+        Component grid = InterfaceList.list(GRID);
+        if (grid != null && (grid.originalHeight != TAB_HEIGHT - 2 || grid.resizeModeY != 0)) {
+            grid.originalHeight = TAB_HEIGHT - 2;
+            grid.resizeModeY = 0;
+            grid.scrollY = 0;
+            InterfaceManager.resizeAndReposition(grid);
+            InterfaceManager.redraw(grid);
+        }
+    }
+
+    static void put(Component c, int x, int y) {
+        if (c != null && (c.originalX != x || c.originalY != y)) {
+            c.originalX = x;
+            c.originalY = y;
+            InterfaceManager.resizeAndReposition(c);
+            InterfaceManager.redraw(c);
+        }
     }
 
     static void remember(Component c) {
@@ -603,8 +679,8 @@ public final class RspsPrayerFilters {
         }
     }
 
-    /** RuneLite PrayerReorder: a hidden prayer shown while editing is half see-through. */
-    static final int DIMMED = 160;
+    /** RuneLite PrayerReorder: a hidden prayer shown while reordering, setOpacity(200). */
+    static final int DIMMED = 200;
 
     static void setDimmed(Component c, boolean dim) {
         if (dim && c.transparency != DIMMED) {
@@ -625,12 +701,14 @@ public final class RspsPrayerFilters {
     // ------------------------------------------------------------------------------------------------------------- UI
 
     static final int WIDTH = 190;
-    /** The bottom row (271:0): y 239, 22 high; OSRS 3154: the Filters button 18 high. */
-    static final int ROW_Y = 239;
-    static final int ROW_HEIGHT = 22;
+    static final int TAB_HEIGHT = 261;
+    /** OSRS 541:bottom: the last 28 px of the tab; the level and the 18 px Filters button in its middle. */
+    static final int ROW_HEIGHT = 28;
+    static final int ROW_Y = TAB_HEIGHT - ROW_HEIGHT;
     static final int BUTTON_HEIGHT = 18;
-    /** The area above the stat-adjustments bar (271:9 at y 219). */
-    static final int MENU_AREA = 219;
+    /** RuneLite PrayerReorder.createWarning: the whole tab red, setOpacity(220). */
+    static final int WARNING_COLOUR = 0xff0000;
+    static final int WARNING_TRANSPARENCY = 220;
 
     /** Our components out of 271:4 again. */
     static void clearOurs(Component root) {
@@ -649,56 +727,71 @@ public final class RspsPrayerFilters {
         }
         ours.clear();
         filtersButton = null;
+        levelArea = null;
         for (int i = 0; i < OPTIONS.length; i++) {
             optionRows[i] = null;
             optionHighlights[i] = null;
         }
     }
 
-    static void decorate(boolean on, int book, int shownCount) {
+    static void decorate(boolean on, boolean osrs, int book) {
         Component root = InterfaceList.list(ROOT);
         if (root == null) {
             return;
         }
         clearOurs(root);
-        setStaticHidden(GRID, false);
-        // The menu replaces the grid: its scrollbar and the stat-adjustments bar go while it is open (no overlap).
-        setStaticHidden(SCROLLBAR, on && panelOpen);
-        setStaticHidden(STATS, on && panelOpen);
-        Component levelIcon = InterfaceList.list(LEVEL_ICON);
-        Component levelText = InterfaceList.list(LEVEL_TEXT);
-        remember(levelIcon);
-        remember(levelText);
+        Component stats = InterfaceList.list(STATS);
         if (!on) {
-            moveTo(levelIcon, levelIcon);
-            moveTo(levelText, levelText);
+            hiddenByUs.remove(stats); // the quick-prayer selection: cache script 1717 hides the bar itself
+            hiddenByUs.remove(InterfaceList.list(SCROLLBAR));
             InterfaceManager.redraw(root);
             return;
         }
-        // OSRS script 3154: Filters = parawidth("Filters") + 14 wide, the level box 24 + parawidth("99 / 99"); three equal gaps.
+        setStaticHidden(GRID, false);
+        // The menu replaces the grid: its scrollbar and the stat adjustments go while it is open (no overlap).
+        setStaticHidden(SCROLLBAR, panelOpen);
+        setStaticHidden(STATS, panelOpen || osrs);
+        setStaticHidden(DIVIDER, true);
+        // OSRS script 3154: the level box is 24 + parawidth("99 / 99") wide (icon left, text from 24); Filters = its label + 14. Two
+        // boxes: three equal gaps. Filtering disabled: no button, the level in the middle.
+        int levelWidth = LEVEL_TEXT_X + RspsFilterUi.textWidth("99 / 99", RspsFilterUi.FONT_P12, 43);
         int buttonWidth = RspsFilterUi.buttonWidth("Filters");
-        int levelWidth = levelText == null || levelIcon == null ? 69 : nativeX(levelText) + levelText.originalWidth - nativeX(levelIcon);
-        int gap = Math.max(2, (WIDTH - buttonWidth - levelWidth) / 3);
+        int gap = filtering() ? (WIDTH - buttonWidth - levelWidth) / 3 : (WIDTH - levelWidth) / 2;
+        Component bottom = InterfaceList.list(BOTTOM);
+        Component levelIcon = InterfaceList.list(LEVEL_ICON);
+        Component levelText = InterfaceList.list(LEVEL_TEXT);
+        if (bottom != null && bottom.originalHeight != ROW_HEIGHT) {
+            bottom.originalHeight = ROW_HEIGHT;
+            InterfaceManager.resizeAndReposition(bottom);
+        }
+        int by = (ROW_HEIGHT - BUTTON_HEIGHT) / 2;
         if (levelIcon != null && levelText != null) {
-            int shift = gap - nativeX(levelIcon);
-            RspsFilterUi.place(levelIcon, nativeX(levelIcon) + shift, levelIcon.originalY, levelIcon.originalWidth, levelIcon.originalHeight);
-            RspsFilterUi.place(levelText, nativeX(levelText) + shift, levelText.originalY, levelText.originalWidth, levelText.originalHeight);
+            RspsFilterUi.place(levelIcon, gap, by, levelIcon.originalWidth, levelIcon.originalHeight);
+            RspsFilterUi.place(levelText, gap + LEVEL_TEXT_X, by, levelText.originalWidth, levelText.originalHeight);
             InterfaceManager.redraw(levelIcon);
             InterfaceManager.redraw(levelText);
         }
-        int bx = WIDTH - gap - buttonWidth;
-        int by = ROW_Y + (ROW_HEIGHT - BUTTON_HEIGHT) / 2;
-        filtersButton = RspsFilterUi.button(root, ours, "Filters", bx, by, buttonWidth, panelOpen);
+        levelArea = RspsFilterUi.create(root, Component.TYPE_RECTANGLE, ours);
+        RspsFilterUi.place(levelArea, gap, ROW_Y + by, levelWidth, BUTTON_HEIGHT);
+        levelArea.transparency = 255;
+        levelArea.hasHook = true;
+        if (filtering()) {
+            filtersButton = RspsFilterUi.button(root, ours, "Filters", WIDTH - gap - buttonWidth, ROW_Y + by, buttonWidth, panelOpen);
+        }
         if (panelOpen) {
             menu(root);
+        }
+        if (reordering) {
+            Component warning = RspsFilterUi.create(root, Component.TYPE_RECTANGLE, ours);
+            RspsFilterUi.place(warning, 0, 0, WIDTH, TAB_HEIGHT);
+            warning.colour = WARNING_COLOUR;
+            warning.filled = true;
+            warning.transparency = WARNING_TRANSPARENCY;
         }
         InterfaceManager.redraw(root);
     }
 
-    static int nativeX(Component c) {
-        int[] at = nativePlace.get(c);
-        return at == null ? c.originalX : at[0];
-    }
+    static final int LEVEL_TEXT_X = 24;
 
     /**
      * OSRS 3156 / 3158 / 6067: a 180 wide stone panel, the title "Prayer Filters" in its 28 px top, one row per line: max(25, lines * 11
@@ -715,7 +808,7 @@ public final class RspsPrayerFilters {
         }
         int height = RspsFilterUi.TITLE_HEIGHT + body;
         int x = (WIDTH - RspsFilterUi.MENU_WIDTH) / 2;
-        int y = Math.max(0, (MENU_AREA - height) / 2);
+        int y = (TAB_HEIGHT - height) / 2; // OSRS 541:filtermenu_container: in the middle of the tab
         RspsFilterUi.panel(root, ours, "Prayer Filters", x, y, RspsFilterUi.MENU_WIDTH, height);
         int rowY = y + 26;
         for (int i = 0; i < OPTIONS.length; i++) {
@@ -767,11 +860,20 @@ public final class RspsPrayerFilters {
             return false;
         }
         if (component.id == -1 && (component.slot == TAB_FIXED || component.slot == TAB_RESIZABLE)) {
-            String verb = enabled() ? "Disable prayer filtering" : "Enable prayer filtering";
-            // N497 (owner 20:5x): the open book's order and hidden prayers back to the cache's; added first = listed under the switch.
-            MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, "Reset prayer layout", ACTION_RESET + LOW, true, -1, "", 0L, false);
-            MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, verb, ACTION_TAB + LOW, true, -1, "", 0L, false);
+            // Added first = listed lower: "Prayer", the game's switch, RuneLite's switch, our reset.
+            if (reordering) {
+                MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, "Reset prayer layout", ACTION_RESET + LOW, true, -1, "", 0L, false);
+            }
+            MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, reordering ? "Disable prayer reordering" : "Enable prayer reordering",
+                ACTION_REORDER + LOW, true, -1, "", 0L, false);
+            MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, filtering() ? "Disable prayer filtering" : "Enable prayer filtering",
+                ACTION_TAB + LOW, true, -1, "", 0L, false);
             return false;
+        }
+        if (levelArea != null && component == levelArea) {
+            MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, statsShown() ? "Hide stat adjustments" : "Show stat adjustments",
+                ACTION_STATS, true, -1, "", 0L, false);
+            return true;
         }
         if (filtersButton != null && component == filtersButton) {
             MiniMenu.addEntryInner(false, -1, 0L, component.id, component.slot, "Prayer Filters", ACTION_FILTERS, true, -1, "", 0L, false);
@@ -788,10 +890,10 @@ public final class RspsPrayerFilters {
         if (ours.contains(component)) {
             return true; // the panel itself: no options, nothing beneath it
         }
-        if (isPrayer(component) && enabled() && !quickSelect() && !panelOpen) {
+        if (isPrayer(component) && reordering && !quickSelect() && !panelOpen) {
             int book = book();
             String verb = userHidden(book, component.id) ? "Unhide" : "Hide";
-            MiniMenu.addEntryInner(false, -1, component.id, component.id, component.slot, verb, ACTION_HIDE + LOW, true, -1, "", 0L, false);
+            MiniMenu.addEntryInner(false, -1, component.id, component.id, component.slot, verb, ACTION_HIDE + LOW, true, -1, component.opBase == null ? "" : component.opBase, 0L, false);
         }
         return false;
     }
@@ -800,6 +902,16 @@ public final class RspsPrayerFilters {
     static boolean handle(int action, long v1) {
         if (action == ACTION_TAB) {
             send(0);
+            return true;
+        }
+        if (action == ACTION_REORDER) {
+            reordering = !reordering;
+            dirty = true;
+            ChatHistory.add(0, 0, "", "", "", "Prayer book reordering is now " + (reordering ? "enabled." : "disabled."));
+            return true;
+        }
+        if (action == ACTION_STATS) {
+            toggleStats();
             return true;
         }
         if (action == ACTION_FILTERS) {
@@ -837,6 +949,18 @@ public final class RspsPrayerFilters {
         return false;
     }
 
+    static final int STATS_SCRIPT = 1701;
+
+    /** The bar's own click (271:12 onOp, cache script 1701); its timer (1702) only runs on a bar that is there. */
+    static void toggleStats() {
+        panelOpen = false;
+        setStaticHidden(STATS, false);
+        HookRequest hook = new HookRequest();
+        hook.arguments = new Object[] {STATS_SCRIPT};
+        ScriptRunner.executeHookInner(hook);
+        dirty = true;
+    }
+
     static void send(int slot) {
         if (MainLogicManager.step != 11) {
             return;
@@ -859,26 +983,27 @@ public final class RspsPrayerFilters {
 
     // ------------------------------------------------------------------------------------------------- moving
 
-    /** A dragged prayer was dropped on [target] (both slots of the open book): it takes the target's place. */
+    /** A dragged prayer was dropped on [target] (both slots of the open book): they change places (RuneLite setPrayerOrder / swap). */
     static void drop(int moved, int target) {
         int book = book();
         Component iconLayer = InterfaceList.list(ICONS);
         int count = iconLayer == null || iconLayer.staticComponents == null ? LEVELS[book].length : Math.min(iconLayer.staticComponents.length, LEVELS[book].length);
-        load();
-        List<Integer> base = new ArrayList<>();
-        for (int slot = 0; slot < count; slot++) {
-            base.add(slot);
+        List<Integer> all = places(book, count);
+        int from = all.indexOf(moved);
+        int to = all.indexOf(target);
+        if (from < 0 || to < 0 || from == to) {
+            return;
         }
-        List<Integer> all = RspsSpellbookEdit.ordered(base, order.get(book));
-        order.put(book, RspsSpellbookEdit.move(all, moved, target));
+        Collections.swap(all, from, to);
+        order.put(book, all);
         save();
         dirty = true;
-        trace("moved " + BOOK_NAMES[book] + " slot " + moved + " to the place of " + target);
+        trace("swapped " + BOOK_NAMES[book] + " slot " + moved + " and " + target);
     }
 
-    /** Whether moving / hiding is on for the grid now (filtering enabled, the grid on screen, no menu, no quick selection). */
+    /** Whether dragging is on for the grid now (reordering, the grid on screen, no menu, no quick selection). */
     static boolean editable() {
-        return enabled() && !quickSelect() && !panelOpen && InterfaceList.list(ICONS) != null && RspsSpellFilters.bookShown(IFACE);
+        return reordering && !quickSelect() && !panelOpen && InterfaceList.list(ICONS) != null && RspsSpellFilters.bookShown(IFACE);
     }
 
     // ------------------------------------------------------------------------------------------------- storage
