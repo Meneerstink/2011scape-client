@@ -48,8 +48,6 @@ final class RspsHudGroundItems {
     private static final int PIE = 10;
     private static final int PUBLIC_TIMER = 0xFFFFFF00;
     private static final int PRIVATE_TIMER = 0xFF00FF00;
-    /** Lootbeam height in world units (about two tiles). */
-    private static final int BEAM_HEIGHT = 1100;
 
     static final int FLAG_UNTRADEABLE = 1;
     static final int FLAG_MINE = 2;
@@ -64,6 +62,8 @@ final class RspsHudGroundItems {
 
     /** Labels per tile (tile key -> its labels, bottom row first). */
     private static final Map<Long, List<Label>> labels = new LinkedHashMap<Long, List<Label>>();
+    /** The loot beam per tile (SPELER-20261212-5); RspsLootBeams plays them in the scene. */
+    private static final Map<Long, RspsLootBeams.Resolution> beams = new HashMap<Long, RspsLootBeams.Resolution>();
     private static boolean dirty = true;
     private static final Set<Long> dirtyTiles = new HashSet<Long>();
     private static int configRevision = -1;
@@ -92,8 +92,6 @@ final class RspsHudGroundItems {
         boolean highlighted;
         boolean beam;
         int beamColour;
-        /** RUNELITE-PLUGINS-12/27: Loot Beams Deluxe's beam for this tile (null = the Ground Items beam). */
-        RspsLootBeams.Beam deluxe;
         int row;
     }
 
@@ -120,6 +118,7 @@ final class RspsHudGroundItems {
         SERVER.clear();
         freshDrops.clear();
         labels.clear();
+        beams.clear();
         dirtyTiles.clear();
         boxes.clear();
         dirty = true;
@@ -246,6 +245,7 @@ final class RspsHudGroundItems {
             dirty = false;
             dirtyTiles.clear();
             labels.clear();
+            beams.clear();
             // Server entries of stacks the client no longer holds (map rebuild, zone reset) go with them.
             HashSet<Long> live = new HashSet<Long>();
             for (ObjStack stack = (ObjStack) Static497.objStacks.first(); stack != null; stack = (ObjStack) Static497.objStacks.next()) {
@@ -261,6 +261,7 @@ final class RspsHudGroundItems {
         Set<Long> emptied = null;
         for (Long key : dirtyTiles) {
             labels.remove(key);
+            beams.remove(key);
             ObjStack stack = (ObjStack) Static497.objStacks.get(key);
             if (stack != null) {
                 buildTile(key, stack, names);
@@ -313,6 +314,8 @@ final class RspsHudGroundItems {
         String prices = RspsHudConfig.get("grounditems.priceDisplayMode");
         int beamTier = RspsHudConfig.tierSetting("grounditems.showLootbeamTier");
         boolean beamHighlighted = RspsHudConfig.bool("grounditems.showLootbeamForHighlighted");
+        boolean deluxe = RspsLootBeams.active();
+        List<RspsLootBeams.Stack> stacks = new ArrayList<RspsLootBeams.Stack>();
         List<Label> tile = new ArrayList<Label>();
         for (int i = 0; i < order.size(); i++) {
             int id = order.get(i);
@@ -343,6 +346,9 @@ final class RspsHudGroundItems {
             label.hidden = label.listedHidden || (!label.highlighted && underValue);
             if (onlyHighlighted && !label.highlighted) {
                 label.hidden = true;
+            }
+            if (deluxe) {
+                stacks.add(new RspsLootBeams.Stack(name, count, ge, ha, (flags & FLAG_MINE) != 0));
             }
             if (onlyMine && (flags & FLAG_MINE) == 0) {
                 continue;
@@ -380,6 +386,13 @@ final class RspsHudGroundItems {
                 notifyDrop(label, tier);
             }
         }
+        // RUNELITE-PLUGINS-12/27: Loot Beams Deluxe replaces the Ground Items beam (its own tiers, colours, styles, fanfares, filter).
+        if (deluxe) {
+            RspsLootBeams.Resolution resolution = RspsLootBeams.resolve(stacks);
+            if (resolution != null) {
+                beams.put(key, resolution);
+            }
+        }
         if (tile.isEmpty()) {
             return;
         }
@@ -387,25 +400,7 @@ final class RspsHudGroundItems {
         // in the highlight colour, else the most valuable item not on the hidden list when it is above the beam tier, in its tier's
         // colour. Under-value hiding and the label overlay do not matter.
         Label beam = null;
-        if (RspsLootBeams.active()) {
-            // RUNELITE-PLUGINS-12/27: Loot Beams Deluxe replaces the Ground Items beam (its own tiers, colours, styles, fanfares).
-            Label best = null;
-            Label lit = null;
-            for (Label label : tile) {
-                if (lit == null && (label.highlighted || RspsLootBeams.alsoHighlighted(label.name))) {
-                    lit = label;
-                }
-                if (!label.listedHidden && (best == null || label.value > best.value)) {
-                    best = label;
-                }
-            }
-            RspsLootBeams.Beam deluxe = RspsLootBeams.pick(lit != null, best == null ? 0L : best.value);
-            Label at = lit != null && RspsHudConfig.bool(RspsLootBeams.PLUGIN + ".showHighlightBeam") ? lit : best;
-            if (deluxe != null && at != null) {
-                at.deluxe = deluxe;
-                at.beam = true;
-                at.beamColour = 0xFF000000 | deluxe.colour;
-            }
+        if (deluxe || !RspsHudConfig.enabled("grounditems")) {
             beamHighlighted = false;
             beamTier = Integer.MAX_VALUE;
         }
@@ -433,6 +428,7 @@ final class RspsHudGroundItems {
         }
         if (beam != null) {
             beam.beam = true;
+            beams.put(key, RspsLootBeams.groundItems(beam.beamColour));
         }
         // Most valuable at the bottom, nearest the item, like RuneLite's stacking.
         Collections.sort(tile, new Comparator<Label>() {
@@ -602,8 +598,6 @@ final class RspsHudGroundItems {
         String mode = RspsHudConfig.get("grounditems.itemHighlightMode");
         boolean overlay = (mode.equals("OVERLAY") || mode.equals("BOTH")) && !hideAll;
         boolean tiles = RspsHudConfig.bool("grounditems.highlightTiles") && !hideAll;
-        // Loot beams first: RuneLite's are scene objects, there whatever the label overlay or the double-tap hide does.
-        drawBeams(screenX, screenY);
         if (!overlay && !tiles && !hotkey) {
             return;
         }
@@ -726,50 +720,11 @@ final class RspsHudGroundItems {
         }
     }
 
-    /** Every tile's loot beam on the player's level (GroundItemsPlugin.handleLootbeam picked it in buildTile). */
-    private static void drawBeams(int screenX, int screenY) {
-        int selfLevel = PlayerEntity.self.level;
-        for (List<Label> tile : labels.values()) {
-            for (Label label : tile) {
-                if (!label.beam || label.level != selfLevel) {
-                    continue;
-                }
-                int localX = label.x - WorldMap.areaBaseX;
-                int localZ = label.z - WorldMap.areaBaseZ;
-                if (localX < 0 || localZ < 0 || localX >= Static720.mapWidth || localZ >= Static501.mapLength) {
-                    continue;
-                }
-                if (label.deluxe != null) {
-                    int fx = (localX << 9) + 256;
-                    int fz = (localZ << 9) + 256;
-                    int[] base = project(label.level, fx, fz, 0, screenX, screenY);
-                    int[] top = project(label.level, fx, fz, BEAM_HEIGHT, screenX, screenY);
-                    if (base != null && top != null) {
-                        RspsLootBeams.draw(RspsLootBeams.tileKey(label.level, label.x, label.z), label.deluxe, base, top,
-                            project(label.level, fx, fz, BEAM_HEIGHT * 3, screenX, screenY));
-                    }
-                    continue;
-                }
-                lootbeam(label.level, (localX << 9) + 256, (localZ << 9) + 256, label.beamColour, screenX, screenY);
-            }
+    /** Every tile with a loot beam, brought up to date: RuneLite's beams are there whatever the label overlay or the double-tap hide does. */
+    static Map<Long, RspsLootBeams.Resolution> beams() {
+        if (isDirty()) {
+            rebuild();
         }
-    }
-
-    /** A lootbeam: a light column from the tile, modern (a bright core in a soft glow) or legacy (a wide pale column). */
-    private static void lootbeam(int level, int fineX, int fineZ, int colour, int screenX, int screenY) {
-        int[] base = project(level, fineX, fineZ, 0, screenX, screenY);
-        int[] top = project(level, fineX, fineZ, BEAM_HEIGHT, screenX, screenY);
-        if (base == null || top == null || base[1] <= top[1]) {
-            return;
-        }
-        int rgb = colour & 0xFFFFFF;
-        int height = base[1] - top[1];
-        if (RspsHudConfig.is("grounditems.lootbeamStyle", "LEGACY")) {
-            Toolkit.active.fillRect(base[0] - 5, top[1], 11, height, 0x50000000 | rgb);
-            Toolkit.active.outlineRect(base[0] - 5, top[1], 11, height, 0x90000000 | rgb);
-        } else {
-            Toolkit.active.fillRect(base[0] - 4, top[1], 9, height, 0x30000000 | rgb);
-            Toolkit.active.fillRect(base[0] - 1, top[1], 3, height, 0xC0000000 | rgb);
-        }
+        return beams;
     }
 }
