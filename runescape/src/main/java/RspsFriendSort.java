@@ -67,16 +67,21 @@ final class RspsFriendSort {
     private RspsFriendSort() {
     }
 
+    /** A chosen order, not an old divider position and not the -1 of a varc that was never set (a new player). */
+    private static boolean chosen(int state) {
+        return state >>> 24 == MARKER >>> 24;
+    }
+
     static int friendMode(int state) {
-        return (state & MARKER) == 0 ? 0 : state & 0xF;
+        return !chosen(state) ? 0 : state & 0xF;
     }
 
     static int previousMode(int state) {
-        return (state & MARKER) == 0 ? 0 : state >> 4 & 0xF;
+        return !chosen(state) ? 0 : state >> 4 & 0xF;
     }
 
     static int ignoreMode(int state) {
-        return (state & MARKER) == 0 ? 0 : state >> 8 & 0xF;
+        return !chosen(state) ? 0 : state >> 8 & 0xF;
     }
 
     static int state(int state, int column) {

@@ -3635,8 +3635,8 @@ public final class ScriptRunner {
 
             // SPELER-20261211-2: the sort buttons of the OSRS friends and ignore list.
             if (op == RspsFriendSort.OP_STATE) {
-                intStack[intStackPointer] = RspsFriendSort.state(intStack[--intStackPointer]);
-                intStackPointer++;
+                int column = intStack[--intStackPointer];
+                intStack[intStackPointer++] = RspsFriendSort.state(column);
                 return;
             }
             if (op == RspsFriendSort.OP_CLICK) {

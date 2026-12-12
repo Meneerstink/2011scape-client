@@ -13,8 +13,8 @@ public final class FriendSortRegressionTest {
     private static final int OWN = 345;
 
     public static void main(String[] args) {
-        // the old divider positions the varc may still hold (74 from the cache, 60 sent by the server) mean legacy
-        for (int old : new int[]{-1 & ~RspsFriendSort.MARKER, 0, 60, 74}) {
+        // never set (-1) and the old divider positions the varc may still hold (74 from the cache, 60 sent by the server) mean legacy
+        for (int old : new int[]{-1, -1 & ~RspsFriendSort.MARKER, 0, 60, 74}) {
             require(RspsFriendSort.friendMode(old) == 0 && RspsFriendSort.ignoreMode(old) == 0, "old divider value " + old + " = legacy");
             require(RspsFriendSort.state(old, LEGACY) == 1, "legacy button active for " + old);
         }
