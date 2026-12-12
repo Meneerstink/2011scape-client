@@ -282,6 +282,13 @@ final class RspsOrbs {
                 }
             }
         }
+        // CS2 2460 uses 784 on hover in fixed mode, with the number box on the right.
+        // Use the stock left-box hover sprite to match the mirrored Summoning orb.
+        if (InterfaceManager.topLevelInterface == FIXED && iface == 747
+            && (component.slot & 0xFFFF) == 2 && component.graphic == 784) {
+            component.graphic = 1127;
+            component.horizontalFlip = false;
+        }
         if (component.graphic == ORB_FRAME_SPRITE && iface >= 747 && iface <= 750) {
             component.graphic = ORB_FRAME_SPRITE + 1;
             component.horizontalFlip = false;
