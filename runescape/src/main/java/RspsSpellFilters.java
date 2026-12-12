@@ -196,6 +196,36 @@ public final class RspsSpellFilters {
         return a != null && s != null && s == LACKS_REQUIREMENTS && Static581.statLevels[MAGIC] >= a[3] && Boolean.TRUE.equals(runesOk.get(hash));
     }
 
+    /** OSRS 2614: if_settrans(150) on a spell that can not be cast again yet. */
+    static final int RECAST_FADE = 150;
+    static int lastRecasting;
+
+    /**
+     * Whether spell [hash] waits for one of the [running] cooldowns (RspsHudTimers.recasting): home / minigame teleport of every book, the
+     * Vengeance spells (one cooldown), Magic Imbue while it is active. A spell above the player's level never fades.
+     */
+    static boolean recasting(int hash, int running) {
+        int bit;
+        switch (hash) {
+            case (192 << 16) | 24: case (193 << 16) | 48: case (430 << 16) | 39:
+                bit = RspsHudTimers.RECAST_HOME;
+                break;
+            case (192 << 16) | 103: case (193 << 16) | 55: case (430 << 16) | 84:
+                bit = RspsHudTimers.RECAST_MINIGAME;
+                break;
+            case (430 << 16) | 37: case (430 << 16) | 42: case (430 << 16) | 74:
+                bit = RspsHudTimers.RECAST_VENGEANCE;
+                break;
+            case (430 << 16) | 36:
+                bit = RspsHudTimers.RECAST_IMBUE;
+                break;
+            default:
+                return false;
+        }
+        int[] a = args.get(hash);
+        return (running & bit) != 0 && (a == null || Static581.statLevels[MAGIC] >= a[3]);
+    }
+
     /** The padlocks of the last layout: the spells and their components in the spell area. */
     static final Set<Integer> lockedShown = new LinkedHashSet<>();
     static final List<Component> padlocks = new ArrayList<>();
@@ -369,6 +399,12 @@ public final class RspsSpellFilters {
         if (layoutRan) {
             layoutRan = false;
             decorate(currentBook());
+        }
+        int recasting = RspsHudTimers.recasting();
+        if (recasting != lastRecasting) {
+            lastRecasting = recasting;
+            RspsSpellbookEdit.fade(bookNow);
+            trace("recasting 0x" + Integer.toHexString(recasting));
         }
         hover();
     }

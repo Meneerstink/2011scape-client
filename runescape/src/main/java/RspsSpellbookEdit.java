@@ -121,11 +121,7 @@ final class RspsSpellbookEdit {
             if (spell == null) {
                 continue;
             }
-            int wanted = reordering && isHidden(hash) ? DIMMED : 0;
-            if (spell.transparency != wanted) {
-                spell.transparency = wanted;
-                InterfaceManager.redraw(spell);
-            }
+            see(spell, hash);
             if (!spell.hidden) {
                 shown.add(spell);
             }
@@ -151,6 +147,25 @@ final class RspsSpellbookEdit {
                 spell.originalY = at[1];
                 InterfaceManager.resizeAndReposition(spell);
                 InterfaceManager.redraw(spell);
+            }
+        }
+    }
+
+    /** How see-through [hash] is: hidden while reordering (RuneLite), else faded while it can not be cast again (OSRS 2614). */
+    private static void see(Component spell, int hash) {
+        int wanted = reordering && isHidden(hash) ? DIMMED : RspsSpellFilters.recasting(hash, RspsHudTimers.recasting()) ? RspsSpellFilters.RECAST_FADE : 0;
+        if (spell.transparency != wanted) {
+            spell.transparency = wanted;
+            InterfaceManager.redraw(spell);
+        }
+    }
+
+    /** A cooldown started or ran out: only the see-through changes, nothing moves. */
+    static void fade(int iface) {
+        for (Integer hash : RspsSpellFilters.layoutSpells) {
+            Component spell = (hash >>> 16) == iface ? InterfaceList.getComponent(hash, -1) : null;
+            if (spell != null) {
+                see(spell, hash);
             }
         }
     }

@@ -85,6 +85,17 @@ public final class RspsSpellFiltersRegressionTest {
         Static581.statLevels[6] = 99;
         Static498.statBaseLevels[6] = 99;
 
+        // OSRS 2614: faded while it can not be cast again, never above the player's level, every other spell untouched.
+        check(RspsSpellFilters.recasting(VENGEANCE, RspsHudTimers.RECAST_VENGEANCE) && !RspsSpellFilters.recasting(VENGEANCE, RspsHudTimers.RECAST_HOME),
+            "Vengeance fades on its own cooldown only");
+        check(!RspsSpellFilters.recasting(FIRE_SURGE, 15) && !RspsSpellFilters.recasting(ICE_BARRAGE, 15), "no other spell fades");
+        for (int home : new int[] {(192 << 16) | 24, (193 << 16) | 48, (430 << 16) | 39}) {
+            check(RspsSpellFilters.recasting(home, RspsHudTimers.RECAST_HOME) && !RspsSpellFilters.recasting(home, 0), "home teleport of book " + (home >>> 16));
+        }
+        Static581.statLevels[6] = 80;
+        check(!RspsSpellFilters.recasting(VENGEANCE, RspsHudTimers.RECAST_VENGEANCE), "below the level: not faded");
+        Static581.statLevels[6] = 99;
+
         // Probe outcomes: lit marker = castable, dark after the rune counter = runes, dark without it = requirements.
         RspsSpellFilters.probing = true;
         RspsSpellFilters.probeRuneCount = false;
