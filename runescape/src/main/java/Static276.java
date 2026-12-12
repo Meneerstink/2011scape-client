@@ -67,6 +67,7 @@ public final class Static276 {
                 }
             }
         }
+        hideFeroxUpperFloors();
         for (local30 = 0; local30 < 2; local30++) {
             Static482.anIntArray588[local30] = -1000000;
             Static9.anIntArray18[local30] = 1000000;
@@ -190,5 +191,39 @@ public final class Static276 {
         }
         JagException.sendTrace(null, "RC: " + local149 + "," + local153 + " " + local157 + "," + local161 + " " + WorldMap.areaBaseX + "," + WorldMap.areaBaseZ);
         return;
+    }
+
+    static void hideFeroxUpperFloors() {
+        // FeroxImportTool's map bounds. The plane 1 floor over the western hall has tiles
+        // beyond the reach of the roof-flag flood from (3141, 3635).
+        if (PlayerEntity.self.level != 0 || Camera.renderingLevel != 0) {
+            return;
+        }
+        int baseX = WorldMap.areaBaseX;
+        int baseZ = WorldMap.areaBaseZ;
+        int minX = 3122 - baseX;
+        int maxX = 3188 - baseX;
+        int minZ = 3602 - baseZ;
+        int maxZ = 3647 - baseZ;
+        int playerX = PlayerEntity.self.x >> 9;
+        int playerZ = PlayerEntity.self.z >> 9;
+        if (playerX < minX || playerX > maxX || playerZ < minZ || playerZ > maxZ) {
+            return;
+        }
+
+        byte hidden = (byte) Static198.anInt3276;
+        int endX = Math.min(maxX, Static720.mapWidth - 1);
+        int endZ = Math.min(maxZ, Static501.mapLength - 1);
+        for (int level = 1; level < 4; level++) {
+            byte[][] marks = Static328.aByteArrayArrayArray4[level];
+            byte[][] flags = Static280.tileFlags[level];
+            for (int x = Math.max(0, minX); x <= endX; x++) {
+                for (int z = Math.max(0, minZ); z <= endZ; z++) {
+                    if ((flags[x][z] & 0x8) == 0) {
+                        marks[x][z] = hidden;
+                    }
+                }
+            }
+        }
     }
 }

@@ -59,8 +59,8 @@ final class RspsOrbs {
      */
     static final int[][] FIXED_MOVES = {
         {176, 20, 0},       // minimap (152x152 at 35,9) - centre 131,85 (OSRS 126,84)
-        {177, 20, 0},       // compass (11,8) -> 31,8, top left on the rim as OSRS
-        {178, 20, 0},       // compass click layer
+        {177, 37, -3},      // compass (11,8) -> 48,5, in the relocated socket
+        {178, 37, -3},      // keep the Face North click layer aligned with the compass
         {190, 0, -46},      // XP button layer (0,46) -> 0,0, left of the compass
         {180, 187, 0},      // world map orb (10,124) -> 197,124, in its socket bottom right
     };
@@ -281,6 +281,13 @@ final class RspsOrbs {
                     return;
                 }
             }
+        }
+        // CS2 2460 uses 784 on hover in fixed mode, with the number box on the right.
+        // Use the stock left-box hover sprite to match the mirrored Summoning orb.
+        if (InterfaceManager.topLevelInterface == FIXED && iface == 747
+            && (component.slot & 0xFFFF) == 2 && component.graphic == 784) {
+            component.graphic = 1127;
+            component.horizontalFlip = false;
         }
         if (component.graphic == ORB_FRAME_SPRITE && iface >= 747 && iface <= 750) {
             component.graphic = ORB_FRAME_SPRITE + 1;

@@ -39,6 +39,8 @@ import org.openrs2.deob.annotation.Pc;
 @OriginalClass("client!baa")
 public final class WorldMap {
 
+    static final int INTERFACE_ID = 755;
+
     @OriginalMember(owner = "client!baa", name = "D", descriptor = "Lclient!sia;")
     public static final Deque elements = new Deque();
 
