@@ -3633,6 +3633,17 @@ public final class ScriptRunner {
                 return;
             }
 
+            // SPELER-20261211-2: the sort buttons of the OSRS friends and ignore list.
+            if (op == RspsFriendSort.OP_STATE) {
+                intStack[intStackPointer] = RspsFriendSort.state(intStack[--intStackPointer]);
+                intStackPointer++;
+                return;
+            }
+            if (op == RspsFriendSort.OP_CLICK) {
+                RspsFriendSort.click(intStack[--intStackPointer]);
+                return;
+            }
+
             if (op == FRIEND_IS_REFERRED) {
                 @Pc(15) int index = intStack[--intStackPointer];
                 if (FriendsList.status == 2 && index < FriendsList.count) {
