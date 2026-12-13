@@ -1065,6 +1065,10 @@ public final class LocType {
                     com.jagex.core.util.ModelTrace.built("loc " + this.id + " '" + this.name + "' shape " + shape + " models " + java.util.Arrays.toString(models), mesh, toolkit.textureSource, this.retex_s, this.retex_d);
                 }
                 model = toolkit.createModel(mesh, innerFunctionMask, this.typeList.featureMask, ambient, contrast);
+                // Vespula pool surfaces cover the lower faces of adjacent pools.
+                if (models.length == 1 && (models[0] == 66510 || models[0] == 66515 || models[0] >= 66517 && models[0] <= 66526)) {
+                    model.rspsKeep667AlphaOrder = true;
+                }
 
                 @Pc(372) ReferenceCache local372 = this.typeList.models;
                 synchronized (this.typeList.models) {
