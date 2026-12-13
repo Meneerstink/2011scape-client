@@ -422,7 +422,7 @@ final class RspsQuestHelper {
             JButton travel = new JButton("Travel");
             travel.setName("questTravel");
             travel.setEnabled(o.travel);
-            travel.setToolTipText(o.travel ? "The Quest Tutor sends you to the next step" : "Travel from the Grand Exchange, where the Quest Tutor stands");
+            travel.setToolTipText(o.travel ? "Travel to the next step of this quest" : "You can only travel to a quest from the Grand Exchange");
             travel.addActionListener(e -> RspsHud.command("questpanel travel " + o.slot));
             buttons.add(travel);
             panel.add(buttons);
