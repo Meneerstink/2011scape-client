@@ -963,6 +963,7 @@ final class RspsHudConfig {
         bool(ic, "showExplorerRingCharges", "Explorer's ring alch charges", "Show explorer's ring alchemy charges.", true, charges);
         bool(ic, "showRingOfForgingCount", "Ring of forging charges", "Show ring of forging item charges.", true, charges);
         bool(ic, "showBraceletOfClayCharges", "Bracelet of clay charges", "Show bracelet of clay item charges.", true, charges);
+        bool(ic, "showBloodEssenceCharges", "Blood essence charges", "Show blood essence charges.", true, charges);
         // RUNELITE-PLUGINS-12/45: ItemChargeConfig "Notification settings" - the items whose break message this server sends.
         String notes = "Notification settings";
         bool(ic, "recoilNotification", "Ring of recoil notification", "Send a notification when a ring of recoil breaks.", false, notes);
@@ -1059,6 +1060,8 @@ final class RspsHudConfig {
         bool(ag, "lapsPerHour", "Show laps per hour", "Shows how many laps you can expect to complete per hour.", true, null);
         colour(ag, "overlayColor", "Overlay color", "Color of agility overlay.", "ff00ff00", null);
         bool(ag, "highlightShortcuts", "Highlight agility shortcuts", "Enable/disable the highlighting of agility shortcuts.", true, null);
+        bool(ag, "highlightStick", "Highlight stick", "Highlight the retrievable stick in the Werewolf Agility Course.", true, null);
+        colour(ag, "stickHighlightColor", "Stick highlight color", "Color of highlighted stick.", "ffff0000", null);
 
         // RUNELITE-PLUGINS-12/27 + SPELER-20261212-5: LootBeamsDeluxeConfig at e381141a (names, descriptions, order, defaults).
         String lb = RspsLootBeams.PLUGIN;
@@ -1100,7 +1103,7 @@ final class RspsHudConfig {
         order("menuentryswapper", "leftClickCustomization", "shiftClickCustomization", "swapArdougneCloak", "swapBones", "swapHerbs", "swapDesertAmulet", "swapKaramjaGloves", "swapMorytaniaLegs", "swapRadasBlessing", "swapTeleToPoh", "swapTeleportItem", "npcLeftClickCustomization", "npcShiftClickWalkHere", "swapAssignment", "swapBanker", "swapChase", "swapDepositItems", "swapEssenceMineTeleport", "swapExchange", "swapHelp", "swapPay", "removeDeadNpcMenus", "swapAbyssTeleport", "swapTrade", "swapTravel", "objectLeftClickCustomization", "objectShiftClickWalkHere", "swapAdmire", "swapBait", "swapBirdhouseEmpty", "swapFairyRing", "swapHarpoon", "swapHomePortal", "swapJewelleryBox", "swapPick", "swapPrivate", "swapQuick", "swapBoxTrap", "swapStairsLeftClick", "swapStairsShiftClick", "bankDepositShiftClick", "bankWithdrawShiftClick", "swapGEAbort", "swapGEItemCollect", "shopBuy", "shopSell", "swapTan", "groundItemShiftClickWalkHere");
         order("groundmarkers", "borderWidth", "drawOnMinimap", "fillOpacity", "showImportExport", "markerColor");
         order("statusbars", "barWidth", "hideAfterCombatDelay", "leftBarMode", "rightBarMode", "enableCounter", "enableSkillIcon", "enableRestorationBars");
-        order("itemcharges", "veryLowWarningColor", "lowWarningColor", "veryLowWarning", "lowWarning", "showInfoboxes", "showTeleportCharges", "showImpCharges", "showFungicideCharges", "showWateringCanCharges", "showWaterskinCharges", "showBellowCharges", "showBasketCharges", "showSackCharges", "showAbyssalBraceletCharges", "showBindingNecklaceCharges", "showExplorerRingCharges", "showRingOfForgingCount", "showPotionDoseCount", "showGuthixRestDoses", "showBraceletOfClayCharges", "recoilNotification", "bindingNotification", "ringOfForgingNotification", "braceletOfClayNotification");
+        order("itemcharges", "veryLowWarningColor", "lowWarningColor", "veryLowWarning", "lowWarning", "showInfoboxes", "showTeleportCharges", "showImpCharges", "showFungicideCharges", "showWateringCanCharges", "showWaterskinCharges", "showBellowCharges", "showBasketCharges", "showSackCharges", "showAbyssalBraceletCharges", "showBindingNecklaceCharges", "showExplorerRingCharges", "showRingOfForgingCount", "showPotionDoseCount", "showGuthixRestDoses", "showBraceletOfClayCharges", "showBloodEssenceCharges", "recoilNotification", "bindingNotification", "ringOfForgingNotification", "braceletOfClayNotification");
         order("npcindicators", "highlightHull", "highlightTile", "highlightTrueTile", "highlightSouthWestTile", "highlightSouthWestTrueTile", "highlightOutline", "npcColor", "fillColor", "borderWidth", "outlineFeather", "npcToHighlight", "drawNames", "drawMinimapNames", "highlightMenuStyle", "ignoreDeadNpcs", "deadNpcMenuColor", "showRespawnTimer", "ignorePets");
         order("slayer", "infobox", "itemoverlay", "statTimeout", "highlightHull", "highlightTile", "highlightOutline", "targetColor", "weaknessPrompt", "taskCommand");
         resetToDefaults();

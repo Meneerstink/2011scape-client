@@ -13,7 +13,7 @@ import java.util.Set;
  * xp), "Laps per hour" (average of the last 30 lap times); it hides "Hide lap count" minutes after the last lap. A lap is the
  * server's {@code agilap|<lap xp>|<xp to next level>}.</li>
  * </ul>
- * Not here (no such content on this server): marks of grace, traps, Prifddinas portals, Agility Arena, Werewolf stick, Sepulchre.
+ * Not here (no such content on this server): marks of grace, traps, Prifddinas portals, Agility Arena, Sepulchre.
  */
 final class RspsAgility {
 
@@ -29,6 +29,9 @@ final class RspsAgility {
     static int lapsPerHour;
     static long lastLap;
     private static int lapXp;
+
+    /** RuneLite ItemID.WAA_STICK: the stick the werewolf trainer throws (werewolf_agility.plugin.kts STICK). */
+    static final int STICK = 4179;
 
     private RspsAgility() {
     }
@@ -120,6 +123,36 @@ final class RspsAgility {
         }
         int colour = RspsHudConfig.colour(PLUGIN + ".overlayColor");
         return new RspsModelOutline.Request(colour, 1, 0, (colour & 0xFFFFFF) | (50 << 24));
+    }
+
+    /** AgilityOverlay "Highlight stick": the tile of the stick on the ground, OverlayUtil.renderPolygon (2 px outline, black fill at 50). */
+    static void render(int screenX, int screenY) {
+        if (PlayerEntity.self == null || !RspsHudConfig.enabled(PLUGIN) || !RspsHudConfig.bool(PLUGIN + ".highlightStick")) {
+            return;
+        }
+        long key = stickTile();
+        if (key < 0) {
+            return;
+        }
+        int level = (int) ((key >> 28) & 0x3L);
+        int x = (int) (key & 0x3FFFL) - WorldMap.areaBaseX;
+        int z = (int) ((key >> 14) & 0x3FFFL) - WorldMap.areaBaseZ;
+        if (level != PlayerEntity.self.level || x < 0 || z < 0 || x >= Static720.mapWidth || z >= Static501.mapLength) {
+            return;
+        }
+        RspsSceneDraw.renderPolygon(RspsSceneDraw.tilePoly(level, x, z, 1, screenX, screenY), RspsHudConfig.colour(PLUGIN + ".stickHighlightColor"), 50 << 24, 2.0);
+    }
+
+    /** The ground-item key (x | z << 14 | level << 28) of the tile the stick lies on, or -1. */
+    static long stickTile() {
+        for (ObjStack stack = (ObjStack) Static497.objStacks.first(); stack != null; stack = (ObjStack) Static497.objStacks.next()) {
+            for (ObjStackEntry entry = (ObjStackEntry) stack.objs.first(); entry != null; entry = (ObjStackEntry) stack.objs.next()) {
+                if (entry.id == STICK) {
+                    return stack.key;
+                }
+            }
+        }
+        return -1;
     }
 
     private static boolean shown() {

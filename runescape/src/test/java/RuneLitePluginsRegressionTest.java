@@ -66,7 +66,12 @@ public final class RuneLitePluginsRegressionTest {
             && RspsItemCharges.serverType("Ring of wealth") < 0, "server-counted items found by name");
         RspsItemCharges.resetServer();
         require(RspsItemCharges.server[0] == -1, "unknown before the server sends");
+        RspsItemCharges.handleServer("140|16|7|30|973");
+        require(RspsItemCharges.serverType("Blood essence (active)") == RspsItemCharges.BLOOD_ESSENCE && RspsItemCharges.serverType("Blood essence") < 0
+            && RspsItemCharges.server[4] == 973 && RspsHudConfig.bool("itemcharges.showBloodEssenceCharges"), "active blood essence shows the server's charges");
         RspsItemCharges.handleServer("140|16|7|30");
+        require(RspsItemCharges.server[4] == -1, "an older server line has no blood essence");
+        require(RspsHudConfig.bool("agility.highlightStick") && RspsHudConfig.colour("agility.stickHighlightColor") == 0xFFFF0000, "stick highlight: on and red as RuneLite");
         require(RspsItemCharges.server[0] == 140 && RspsItemCharges.server[1] == 16 && RspsItemCharges.server[2] == 7 && RspsItemCharges.server[3] == 30, "chg parsed");
         require(RspsHudConfig.bool("itemcharges.showRingOfForgingCount") && RspsHudConfig.bool("itemcharges.showExplorerRingCharges"), "new settings default on");
         RspsItemCharges.resetServer();

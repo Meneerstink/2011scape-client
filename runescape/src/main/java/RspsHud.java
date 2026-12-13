@@ -284,6 +284,7 @@ final class RspsHud {
             RspsHudGroundItems.render(x, y);
         }
         RspsGroundMarkers.render(x, y); // RUNELITE-PLUGINS-12/02: RuneLite Ground Markers
+        RspsAgility.render(x, y); // RUNELITE-GELIJK-1212/17: RuneLite Agility "Highlight stick"
         RspsTileIndicators.render(x, y); // RUNELITE-PLUGINS-12/01: RuneLite Tile Indicators
         RspsWildyLines.render(x, y); // RUNELITE-PLUGINS-12/09: Wilderness Lines (server multi chunks)
         RspsNpcIndicators.render(x, y); // RUNELITE-PLUGINS-12/28: NPC Indicators tiles + names

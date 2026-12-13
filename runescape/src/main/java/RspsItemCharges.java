@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
  * Difference with the donor: RuneLite finds the item in ItemWithCharge by OSRS item id. Our cache mixes 667 and imported OSRS ids, so
  * the same table is matched on the item NAME instead: every ItemWithCharge entry is "Name(n)" / "Name (n)" in both caches; the base
  * name decides the ItemChargeType (and so which setting shows it). Items whose charges RuneLite reads from chat messages
- * (ItemWithConfig: ring of forging, dodgy/binding necklace, bracelet of slaughter, ...) are not here yet.
+ * (ItemWithConfig) come from the server ({@link #handleServer}). Not on this server, so no setting: dodgy necklace, amulet of
+ * chemistry/bounty, bracelet of slaughter, expeditious bracelet.
  */
 public final class RspsItemCharges {
 
@@ -31,16 +32,17 @@ public final class RspsItemCharges {
         "showTeleportCharges", "showImpCharges", "showFungicideCharges", "showWateringCanCharges", "showWaterskinCharges",
         "showBellowCharges", "showBasketCharges", "showSackCharges", "showAbyssalBraceletCharges", "showPotionDoseCount",
         "showGuthixRestDoses",
-        // RUNELITE-PLUGINS-12/24: ItemWithConfig - the counters the server owns and sends ("chg|forging|binding|clay|explorer").
+        // RUNELITE-PLUGINS-12/24: ItemWithConfig - the counters the server owns and sends ("chg|forging|binding|clay|explorer|blood essence").
         "showRingOfForgingCount", "showBindingNecklaceCharges", "showBraceletOfClayCharges", "showExplorerRingCharges",
+        "showBloodEssenceCharges",
     };
     static final int TELEPORT = 0, IMPBOX = 1, FUNGICIDE = 2, WATERCAN = 3, WATERSKIN = 4, BELLOWS = 5, BASKET = 6, SACK = 7,
-        ABYSSAL_BRACELET = 8, POTION = 9, GUTHIX_REST = 10, FORGING = 11, BINDING = 12, CLAY = 13, EXPLORER = 14;
+        ABYSSAL_BRACELET = 8, POTION = 9, GUTHIX_REST = 10, FORGING = 11, BINDING = 12, CLAY = 13, EXPLORER = 14, BLOOD_ESSENCE = 15;
 
     /** The last server counters, index type - FORGING; -1 = not known yet (nothing is drawn). */
-    static final int[] server = {-1, -1, -1, -1};
+    static final int[] server = {-1, -1, -1, -1, -1};
 
-    /** RspsHud "chg": forging|binding|clay|explorer (ItemChargeHud). */
+    /** RspsHud "chg": forging|binding|clay|explorer|blood essence (ItemChargeHud). */
     static synchronized void handleServer(String rest) {
         String[] parts = rest.split("\\|");
         for (int i = 0; i < server.length; i++) {
@@ -128,6 +130,9 @@ public final class RspsItemCharges {
         }
         if (n.startsWith("explorer's ring") || n.startsWith("explorers ring")) {
             return EXPLORER;
+        }
+        if (n.equals("blood essence (active)")) { // one active essence per player (BloodEssence.activate)
+            return BLOOD_ESSENCE;
         }
         return -1;
     }
