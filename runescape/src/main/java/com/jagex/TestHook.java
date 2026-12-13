@@ -465,6 +465,8 @@ public final class TestHook {
                 mouse(MouseEvent.MOUSE_CLICKED, x, y, button, 1);
                 return "ok";
             }
+            case "zie":
+                return (String) Class.forName("RspsTestWidgets").getMethod("see", String.class).invoke(null, rest);
             case "menufind": {
                 // 05-12: where the open menu line with <text> is drawn, in GAME coordinates (765x503 fixed surface) - NOT canvas
                 // coordinates: the fixed game sits offset in a bigger canvas, so lib/tl.py converts (game_xy) and clicks itself.

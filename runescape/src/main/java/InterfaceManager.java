@@ -744,6 +744,9 @@ public final class InterfaceManager {
             }
 
             if (childX2 > childX1 && childY2 > childY1) {
+                if (RspsTestBridge.ENABLED) {
+                    RspsTestWidgets.drawn(child, offsetX, offsetY, childX1, childY1, childX2, childY2);
+                }
                 if (child.clientcode != 0) {
                     if (child.clientcode == ComponentClientCode.SCENE || child.clientcode == ComponentClientCode.LOGIN_SCENE) {
                         setOptions(offsetY, offsetX, child);
@@ -1604,6 +1607,9 @@ public final class InterfaceManager {
             Static294.method4339(0, MainLogicManager.step == 3 || MainLogicManager.step == 7, OrthoMode.method7779(), OrthoMode.method1260(), 0);
         }
 
+        if (RspsTestBridge.ENABLED) {
+            RspsTestWidgets.begin(x1, y1);
+        }
         draw(topLevelInterface, x1, y1, GameShell.canvasWid + x1, GameShell.canvasHei + y1, x1, y1, -1);
 
         RspsPkHud.drawInterfaceOverlay(); // 78Legacy v5 PK HUD: outline of the protect prayer against your target's weapon
@@ -1613,6 +1619,9 @@ public final class InterfaceManager {
         if (dragChildren != null) {
             draw(dragChildren, ROOT, dragOffsetX, dragOffsetY, x1, y1, x1 + GameShell.canvasWid, y1 + GameShell.canvasHei, dragLayer.rectangle, true);
             dragChildren = null;
+        }
+        if (RspsTestBridge.ENABLED) {
+            RspsTestWidgets.end();
         }
     }
 
