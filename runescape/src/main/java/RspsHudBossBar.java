@@ -23,6 +23,8 @@ import com.jagex.graphics.Toolkit;
  *  - fade: transparency 255 -> 0 in steps of 3 per client cycle on open, 0 -> 255 on close.
  * The cyan (Kephri's shield, Het's Seal) and yellow (a P2 Warden's damage bar) colours are not in the cache (the OSRS server sets
  * them); they are the colours measured in the Kaoz video, corrected by the video's loss on the known green/red (0x00CC00 -> #00c602).
+ * HERCONTROLE-COX/25: marks from `hpmarks|lower|upper|hp1|hp2` (-1 = none), only the Vanguards have them: 303:16/17 = 2 px lines 0x191411
+ * at the other two's hitpoints, 303:18/19 = the 3 px brackets (sprites 2516 / 2517, one colour 0x977F67) at the limits; hp_hud_update.
  * The top offset (26 px) is the box's position in that video. RuneLite's Opponent Information hides its own panel for the npc this
  * HUD shows (OpponentInfoOverlay.hasHpHud) - see {@link #shows}.
  */
@@ -46,6 +48,8 @@ final class RspsHudBossBar {
     private static int max = 1;
     private static String name = "";
     private static boolean open;
+    private static final int BRACKET = 0x977F67;
+    private static final int[] MARKS = {-1, -1, -1, -1};
 
     private static int remaining = -1;
     private static int sliding = -1;
@@ -84,6 +88,39 @@ final class RspsHudBossBar {
         open = true;
     }
 
+    static void marks(String rest) {
+        String[] p = rest.split("\\|");
+        for (int i = 0; i < MARKS.length; i++) {
+            MARKS[i] = p.length == MARKS.length ? Integer.parseInt(p[i]) : -1;
+        }
+    }
+
+    /** Left pixel of mark {@code i} inside the bar (hp_hud_update: scale(value, basehp, width)), or -1 when it is not shown. */
+    private static int markOffset(int i, int width) {
+        return MARKS[i] < 0 || MARKS[i] > max ? -1 : (int) ((long) MARKS[i] * width / max);
+    }
+
+    private static void drawMarks(Toolkit toolkit, int barX, int y, int width, int alpha, int mode) {
+        for (int i = 2; i < 4; i++) {
+            int at = markOffset(i, width);
+            if (at >= 0) {
+                toolkit.aa(barX + at, y, 2, 17, alpha | BORDER, mode);
+            }
+        }
+        int lower = markOffset(0, width);
+        if (lower >= 0) {
+            toolkit.aa(barX + lower, y, 2, 17, alpha | BRACKET, mode);
+            toolkit.aa(barX + lower + 2, y, 1, 2, alpha | BRACKET, mode);
+            toolkit.aa(barX + lower + 2, y + 15, 1, 2, alpha | BRACKET, mode);
+        }
+        int upper = markOffset(1, width);
+        if (upper >= 0) {
+            toolkit.aa(barX + upper + 2, y, 2, 17, alpha | BRACKET, mode);
+            toolkit.aa(barX + upper + 1, y, 1, 2, alpha | BRACKET, mode);
+            toolkit.aa(barX + upper + 1, y + 15, 1, 2, alpha | BRACKET, mode);
+        }
+    }
+
     /** N610 ToA Extended: Varbits.BOSS_HEALTH_CURRENT / BOSS_HEALTH_MAXIMUM while the HUD is open. */
     static boolean isOpen() {
         return open;
@@ -103,6 +140,7 @@ final class RspsHudBossBar {
         transparency = 255;
         remaining = -1;
         sliding = -1;
+        marks("none");
     }
 
     /** RuneLite OpponentInfoOverlay.hasHpHud: our Opponent Information hides for the npc this HUD shows. */
@@ -197,6 +235,7 @@ final class RspsHudBossBar {
         if (remaining > 0) {
             toolkit.aa(innerX, innerY, remaining, 17, a | colours[2], mode);
         }
+        drawMarks(toolkit, barX, innerY, inner, a, mode);
         if (font != null) {
             String text = hp + " / " + max;
             font.renderLines(text, barX, barY + 1, 0, 0, width - 6, 21, 1, 1, 0, 0, a | TEXT, a, null, null, null);

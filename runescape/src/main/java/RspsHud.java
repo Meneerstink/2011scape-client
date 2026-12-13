@@ -87,6 +87,8 @@ final class RspsHud {
                 RspsHudOpponent.update(rest);
             } else if (kind.equals("hpbar")) {
                 RspsHudBossBar.update(rest); // N606: OSRS boss HP HUD (interface 303)
+            } else if (kind.equals("hpmarks")) {
+                RspsHudBossBar.marks(rest); // HERCONTROLE-COX/25: the Vanguards' marks in that bar (303:16-19)
             } else if (kind.equals("pkh") || kind.equals("pkfight")) {
                 RspsPkHud.handle(kind, rest); // v5 Bruine Bonen PK HUD (server PkHudSync)
             } else if (kind.equals("botsstaff") || kind.equals("bots")) {
