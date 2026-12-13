@@ -342,7 +342,8 @@ public final class RspsPrayerFilters {
 
     /** ScriptRunner: a script starts. The grid builders mark the layout for redoing; a prayer tooltip is checked after it ran. */
     static void enter(int scriptId, int[] vars) {
-        if (scriptId == 1237 || scriptId == 1293 || scriptId == 1388 || scriptId == 1717) {
+        // 5264 centres the star and the points at the cache place (after a stat update): ours go back beside the Filters button.
+        if (scriptId == 1237 || scriptId == 1293 || scriptId == 1388 || scriptId == 1717 || scriptId == 5264) {
             dirty = true;
         }
         if (scriptId == 1237) {
