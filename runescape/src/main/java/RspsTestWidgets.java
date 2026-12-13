@@ -37,6 +37,13 @@ public final class RspsTestWidgets {
         return request(new Request(group, command, ""));
     }
 
+    /** Test clients only: the camera zoom back to the default (or to the given value), without saving it as the player's choice. */
+    public static String zoom(final String value) {
+        final String wanted = value == null ? "" : value.trim();
+        CameraZoomController.restoreZoom(wanted.isEmpty() ? CameraZoomController.DEFAULT_ZOOM : Integer.parseInt(wanted));
+        return "ok zoom " + CameraZoomController.getZoom();
+    }
+
     public static String targets(String selector) throws Exception {
         return request(new Request(-1, "targets", selector));
     }

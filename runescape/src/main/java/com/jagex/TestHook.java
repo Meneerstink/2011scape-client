@@ -471,6 +471,8 @@ public final class TestHook {
                 return (String) Class.forName("RspsTestWidgets").getMethod("inspect", String.class).invoke(null, rest);
             case "targets":
                 return (String) Class.forName("RspsTestWidgets").getMethod("targets", String.class).invoke(null, rest);
+            case "zoom":
+                return (String) Class.forName("RspsTestWidgets").getMethod("zoom", String.class).invoke(null, rest);
             case "testmenu":
                 return (String) Class.forName("RspsTestWidgets").getMethod("menu", String.class).invoke(null, rest);
             case "canvaspoint": {
