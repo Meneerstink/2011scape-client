@@ -1603,13 +1603,13 @@ public final class InterfaceManager {
         // interface tree instead of after it; the scene pass needs the canvas origin of this frame.
         DeadmanSkullHud.frameOriginX = x1;
         DeadmanSkullHud.frameOriginY = y1;
+        if (RspsTestBridge.ENABLED) {
+            RspsTestWidgets.begin(x1, y1);
+        }
         if (OrthoMode.toolkitActive && getWindowMode() != 1) {
             Static294.method4339(0, MainLogicManager.step == 3 || MainLogicManager.step == 7, OrthoMode.method7779(), OrthoMode.method1260(), 0);
         }
 
-        if (RspsTestBridge.ENABLED) {
-            RspsTestWidgets.begin(x1, y1);
-        }
         draw(topLevelInterface, x1, y1, GameShell.canvasWid + x1, GameShell.canvasHei + y1, x1, y1, -1);
 
         RspsPkHud.drawInterfaceOverlay(); // 78Legacy v5 PK HUD: outline of the protect prayer against your target's weapon

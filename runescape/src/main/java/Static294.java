@@ -173,6 +173,9 @@ public final class Static294 {
         }
         Static557.method7331();
         if (MainLogicManager.step == 11) {
+            if (RspsTestBridge.ENABLED) {
+                RspsTestWidgets.scene(local153, local159, local155, local161);
+            }
             Static205.method3091(local155, local161, local159, local153);
             OverlayManager.render(local159, local155, local153, local161);
             Static233.method3407(local155, local159, local153, local161);

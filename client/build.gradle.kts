@@ -105,6 +105,7 @@ tasks.named<Jar>("jar") {
         // the client reaches it only through RspsTestBridge, which stays off when these classes are missing.
         exclude("com/jagex/TestHook.class", "com/jagex/TestHook$*.class", "RspsTestDetail.class", "RspsTestDetail$*.class")
         exclude("RspsTestWidgets.class", "RspsTestWidgets$*.class")
+        exclude("RspsTestTargets.class", "RspsTestTargets$*.class", "RspsMenuHook.class")
         // Owner 2026-10-11: the 27 MB player client could not be sent over Discord. Left out of the player jar:
         // - META-INF/versions: Java 9+ copies of library classes, never read (this manifest is not Multi-Release);
         // - BouncyCastle beyond what com.jagex.crypto reaches (jdeps closure 2026-10-11: 264 classes in asn1, asn1.pkcs/x509/x9,

@@ -19,14 +19,25 @@ public final class RspsTestWidgets {
         if (!filter.isEmpty() && (group < 0 || group > 65535)) {
             return "err zie [if]";
         }
-        Request request = new Request(group);
+        return request(new Request(group, "zie", ""));
+    }
+
+    public static String targets(String selector) throws Exception {
+        return request(new Request(-1, "targets", selector));
+    }
+
+    public static String menu(String selector) throws Exception {
+        return request(new Request(-1, "testmenu", selector));
+    }
+
+    private static String request(Request request) throws Exception {
         if (!pending.compareAndSet(null, request)) {
-            return "err zie: er loopt al een aanvraag";
+            return "err " + request.command + ": er loopt al een aanvraag";
         }
         try {
             return request.result.get(5, TimeUnit.SECONDS);
         } catch (TimeoutException e) {
-            return "err zie: geen getekend interfaceframe binnen 5 seconden";
+            return "err " + request.command + ": geen getekend interfaceframe binnen 5 seconden";
         } finally {
             pending.compareAndSet(request, null);
             request.result.cancel(false);
@@ -44,16 +55,34 @@ public final class RspsTestWidgets {
     static void end() {
         Request completed = frame;
         frame = null;
-        if (completed != null) {
-            completed.result.complete("ok zie " + completed.widgets);
+        if (completed != null && !completed.result.isDone()) {
+            if (completed.command.equals("testmenu")) {
+                completed.result.complete(RspsTestTargets.menu(completed.selector));
+            } else if (completed.command.equals("targets") && MiniMenu.open) {
+                completed.result.complete("err doel kan bedekt zijn: sluit eerst het open menu");
+            } else {
+                completed.result.complete("ok " + completed.command + " " + completed.widgets);
+            }
+        }
+    }
+
+    static void scene(int x, int y, int width, int height) {
+        Request request = frame;
+        if (request != null && request.command.equals("targets") && !request.result.isDone()
+                && !request.selector.isEmpty()) {
+            RspsTestTargets.scene(request.widgets, request.selector, x, y, width, height,
+                    request.originX, request.originY);
         }
     }
 
     static void drawn(Component child, int x, int y, int left, int top, int right, int bottom) {
         Request request = frame;
-        if (request == null || request.result.isDone() || child.slot == -1
-                || child.width <= 0 || child.height <= 0
-                || left > x || top > y || right < x + child.width || bottom < y + child.height) {
+        if (request == null || request.result.isDone() || request.command.equals("testmenu")
+                || child.slot == -1 || child.width <= 0 || child.height <= 0) {
+            return;
+        }
+        boolean clipped = left > x || top > y || right < x + child.width || bottom < y + child.height;
+        if (clipped && request.command.equals("zie")) {
             return;
         }
         int group = child.slot >>> 16;
@@ -86,11 +115,23 @@ public final class RspsTestWidgets {
                 }
             }
         }
-        row.append(options).append("]}");
+        row.append(options).append(']');
+        if (request.command.equals("targets")) {
+            row.append(",\"clip\":[").append(left - request.originX)
+                    .append(',').append(top - request.originY)
+                    .append(',').append(right - request.originX)
+                    .append(',').append(bottom - request.originY).append(']')
+                    .append(",\"clipped\":").append(clipped)
+                    .append(",\"click\":").append(child.onClick != null || options.length() != 0
+                            || child.invObject >= 0 || InterfaceManager.serverActiveProperties(child).isPauseButton())
+                    .append(",\"block\":").append(child.noClickThrough
+                            || child.type == Component.TYPE_RECTANGLE && child.filled && child.transparency == 0);
+        }
+        row.append('}');
         request.widgets.add(row);
     }
 
-    private static StringBuilder quote(StringBuilder out, String value) {
+    static StringBuilder quote(StringBuilder out, String value) {
         out.append('"');
         if (value != null) {
             for (int index = 0; index < value.length(); index++) {
@@ -111,13 +152,17 @@ public final class RspsTestWidgets {
 
     private static final class Request {
         final int group;
+        final String command;
+        final String selector;
         final CompletableFuture<String> result = new CompletableFuture<>();
         final StringJoiner widgets = new StringJoiner(",", "[", "]");
         int originX;
         int originY;
 
-        Request(int group) {
+        Request(int group, String command, String selector) {
             this.group = group;
+            this.command = command;
+            this.selector = selector;
         }
     }
 }

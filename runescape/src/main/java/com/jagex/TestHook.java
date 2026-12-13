@@ -467,6 +467,24 @@ public final class TestHook {
             }
             case "zie":
                 return (String) Class.forName("RspsTestWidgets").getMethod("see", String.class).invoke(null, rest);
+            case "targets":
+                return (String) Class.forName("RspsTestWidgets").getMethod("targets", String.class).invoke(null, rest);
+            case "testmenu":
+                return (String) Class.forName("RspsTestWidgets").getMethod("menu", String.class).invoke(null, rest);
+            case "canvaspoint": {
+                Point origin = canvasOffset(GameShell.canvas);
+                int x = i(p, 0), y = i(p, 1);
+                if (StretchedMode.active() || StretchedMode.windowCanvas()) {
+                    int width = StretchedMode.windowCanvas() ? StretchedMode.stretchedWidth() : StretchedMode.drawnWidth();
+                    int height = StretchedMode.windowCanvas() ? StretchedMode.stretchedHeight() : StretchedMode.drawnHeight();
+                    x = StretchedMode.drawX() + (int) ((x + 0.5) * width / StretchedMode.realWidth());
+                    y = StretchedMode.drawY() + (int) ((y + 0.5) * height / StretchedMode.realHeight());
+                }
+                if (x < 0 || y < 0 || x >= GameShell.canvas.getWidth() || y >= GameShell.canvas.getHeight()) {
+                    return "err doel buiten canvas";
+                }
+                return "ok canvaspoint " + (origin.x + x) + " " + (origin.y + y);
+            }
             case "menufind": {
                 // 05-12: where the open menu line with <text> is drawn, in GAME coordinates (765x503 fixed surface) - NOT canvas
                 // coordinates: the fixed game sits offset in a bigger canvas, so lib/tl.py converts (game_xy) and clicks itself.
