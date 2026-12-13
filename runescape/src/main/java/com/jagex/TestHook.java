@@ -467,6 +467,8 @@ public final class TestHook {
             }
             case "zie":
                 return (String) Class.forName("RspsTestWidgets").getMethod("see", String.class).invoke(null, rest);
+            case "inspect":
+                return (String) Class.forName("RspsTestWidgets").getMethod("inspect", String.class).invoke(null, rest);
             case "targets":
                 return (String) Class.forName("RspsTestWidgets").getMethod("targets", String.class).invoke(null, rest);
             case "testmenu":

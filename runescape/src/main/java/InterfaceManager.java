@@ -743,10 +743,10 @@ public final class InterfaceManager {
                 childY2 = local323 < py2 ? local323 : py2;
             }
 
+            if (RspsTestBridge.ENABLED) {
+                RspsTestWidgets.drawn(child, offsetX, offsetY, childX1, childY1, childX2, childY2, x1, y1, x2, y2);
+            }
             if (childX2 > childX1 && childY2 > childY1) {
-                if (RspsTestBridge.ENABLED) {
-                    RspsTestWidgets.drawn(child, offsetX, offsetY, childX1, childY1, childX2, childY2);
-                }
                 if (child.clientcode != 0) {
                     if (child.clientcode == ComponentClientCode.SCENE || child.clientcode == ComponentClientCode.LOGIN_SCENE) {
                         setOptions(offsetY, offsetX, child);
@@ -1037,6 +1037,9 @@ public final class InterfaceManager {
                             // Combat tab weapon name stays on one line (CombatTabNameFit, owner 2026-10-03).
                             font = CombatTabNameFit.fit(child, font, text, Toolkit.active, Sprites.nameIcons);
 
+                            if (RspsTestBridge.ENABLED) {
+                                RspsTestWidgets.text(child, offsetX, offsetY, font.metrics, Sprites.nameIcons, text);
+                            }
                             font.renderLines(text, offsetX, offsetY, 0, 0, child.width, child.height, child.textAlignX, child.textAlignY, child.maxLines, child.textHeight, colour | ((255 - (transparency & 0xFF)) << 24), child.textShadow ? 255 - (transparency & 0xFF) << 24 : -1, null, Sprites.nameIcons, null);
 
                             if (clipComponents) {

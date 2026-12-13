@@ -1,4 +1,6 @@
 import com.jagex.game.runetek6.config.objtype.ObjTypeList;
+import com.jagex.graphics.FontMetrics;
+import com.jagex.graphics.Sprite;
 
 import java.util.StringJoiner;
 import java.util.concurrent.CompletableFuture;
@@ -15,11 +17,19 @@ public final class RspsTestWidgets {
     }
 
     public static String see(String filter) throws Exception {
+        return byGroup(filter, "zie");
+    }
+
+    public static String inspect(String filter) throws Exception {
+        return byGroup(filter, "inspect");
+    }
+
+    private static String byGroup(String filter, String command) throws Exception {
         int group = filter.isEmpty() ? -1 : Integer.parseInt(filter);
         if (!filter.isEmpty() && (group < 0 || group > 65535)) {
-            return "err zie [if]";
+            return "err " + command + " [if]";
         }
-        return request(new Request(group, "zie", ""));
+        return request(new Request(group, command, ""));
     }
 
     public static String targets(String selector) throws Exception {
@@ -75,14 +85,16 @@ public final class RspsTestWidgets {
         }
     }
 
-    static void drawn(Component child, int x, int y, int left, int top, int right, int bottom) {
+    static void drawn(Component child, int x, int y, int left, int top, int right, int bottom,
+                      int parentLeft, int parentTop, int parentRight, int parentBottom) {
         Request request = frame;
         if (request == null || request.result.isDone() || request.command.equals("testmenu")
                 || child.slot == -1 || child.width <= 0 || child.height <= 0) {
             return;
         }
         boolean clipped = left > x || top > y || right < x + child.width || bottom < y + child.height;
-        if (clipped && request.command.equals("zie")) {
+        boolean inspect = request.command.equals("inspect");
+        if (!inspect && (right <= left || bottom <= top || clipped && request.command.equals("zie"))) {
             return;
         }
         int group = child.slot >>> 16;
@@ -116,18 +128,78 @@ public final class RspsTestWidgets {
             }
         }
         row.append(options).append(']');
-        if (request.command.equals("targets")) {
-            row.append(",\"clip\":[").append(left - request.originX)
-                    .append(',').append(top - request.originY)
-                    .append(',').append(right - request.originX)
-                    .append(',').append(bottom - request.originY).append(']')
+        if (request.command.equals("targets") || inspect) {
+            row.append(",\"clip\":");
+            box(row, request, left, top, right, bottom)
                     .append(",\"clipped\":").append(clipped)
                     .append(",\"click\":").append(child.onClick != null || options.length() != 0
                             || child.invObject >= 0 || InterfaceManager.serverActiveProperties(child).isPauseButton())
                     .append(",\"block\":").append(child.noClickThrough
                             || child.type == Component.TYPE_RECTANGLE && child.filled && child.transparency == 0);
         }
+        if (inspect) {
+            row.append(",\"layer\":").append(child.layer).append(",\"host\":");
+            box(row, request, parentLeft, parentTop, parentRight, parentBottom);
+        }
         row.append('}');
+        request.widgets.add(row);
+    }
+
+    private static StringBuilder box(StringBuilder out, Request request, int left, int top, int right, int bottom) {
+        return out.append('[').append(left - request.originX).append(',').append(top - request.originY)
+                .append(',').append(right - request.originX).append(',').append(bottom - request.originY).append(']');
+    }
+
+    static void text(Component child, int x, int y, FontMetrics metrics, Sprite[] icons, String text) {
+        Request request = frame;
+        int group = child.slot >>> 16;
+        if (request == null || !request.command.equals("inspect") || request.result.isDone()
+                || (request.group != -1 && request.group != group) || text == null || text.isEmpty()) {
+            return;
+        }
+        int padding = metrics.paddingBottom + metrics.paddingTop;
+        int spacing = child.textHeight == 0 ? metrics.verticalSpacing : child.textHeight;
+        boolean wraps = child.height >= spacing + padding || child.height >= 2 * spacing;
+        int total = metrics.splitLines(request.textLines, wraps ? new int[]{child.width} : null, icons, text);
+        int max = child.maxLines == -1 ? Math.max(1, child.height / Math.max(1, spacing)) : child.maxLines;
+        int lines = max > 0 ? Math.min(max, total) : total;
+        int neededHeight = lines == 0 ? 0 : padding + spacing * (total - 1);
+        int slack = child.height - padding - spacing * (lines - 1);
+        int top = y;
+        if (child.textAlignY == 1 || child.textAlignY == 3 && lines == 1) {
+            top += slack / 2;
+        } else if (child.textAlignY == 2) {
+            top += slack;
+        } else if (child.textAlignY == 3) {
+            int gap = Math.max(0, slack / (lines + 1));
+            top += gap;
+            spacing += gap;
+        }
+        int widest = 0;
+        StringJoiner boxes = new StringJoiner(",", "[", "]");
+        for (int line = 0; line < total; line++) {
+            int width = metrics.stringWidth(icons, request.textLines[line]);
+            widest = Math.max(width, widest);
+            if (line >= lines || width == 0) {
+                continue;
+            }
+            int left = x;
+            if (child.textAlignX == 1) {
+                left += (child.width - width) / 2;
+            } else if (child.textAlignX == 2) {
+                left += child.width - width;
+            } else if (child.textAlignX == 3 && line < lines - 1) {
+                width = child.width;
+            }
+            int lineY = top + spacing * line;
+            boxes.add(box(new StringBuilder(), request, left, lineY, left + width, lineY + padding));
+        }
+        StringBuilder row = new StringBuilder("{\"kind\":\"text\",\"if\":").append(group)
+                .append(",\"comp\":").append(child.slot & 65535).append(",\"slot\":").append(child.id)
+                .append(",\"needed\":[").append(widest).append(',').append(neededHeight).append(']')
+                .append(",\"actualLines\":").append(total).append(",\"fitsLines\":").append(lines)
+                .append(",\"text\":");
+        quote(row, text).append(",\"lines\":").append(boxes).append('}');
         request.widgets.add(row);
     }
 
@@ -156,6 +228,7 @@ public final class RspsTestWidgets {
         final String selector;
         final CompletableFuture<String> result = new CompletableFuture<>();
         final StringJoiner widgets = new StringJoiner(",", "[", "]");
+        final String[] textLines = new String[100];
         int originX;
         int originY;
 
