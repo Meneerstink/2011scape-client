@@ -1,7 +1,9 @@
 import com.jagex.game.runetek6.config.objtype.ObjTypeList;
 import com.jagex.graphics.FontMetrics;
 import com.jagex.graphics.Sprite;
+import com.jagex.game.runetek6.config.vartype.TimedVarDomain;
 
+import java.util.Arrays;
 import java.util.StringJoiner;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -21,6 +23,9 @@ public final class RspsTestWidgets {
     }
 
     public static String inspect(String filter) throws Exception {
+        if (filter.equals("state")) {
+            return request(new Request(-1, "inspect", "state"));
+        }
         return byGroup(filter, "inspect");
     }
 
@@ -71,6 +76,13 @@ public final class RspsTestWidgets {
             } else if (completed.command.equals("targets") && MiniMenu.open) {
                 completed.result.complete("err doel kan bedekt zijn: sluit eerst het open menu");
             } else {
+                if (completed.selector.equals("state") && completed.command.equals("inspect")) {
+                    StringBuilder state = new StringBuilder("{\"kind\":\"state\",\"player\":");
+                    quote(state, PlayerEntity.self == null ? null : PlayerEntity.self.getNameUnfiltered());
+                    state.append(",\"vars\":");
+                    state.append(TimedVarDomain.instance == null ? 0 : Arrays.hashCode(TimedVarDomain.instance.varValues));
+                    completed.widgets.add(state.append('}'));
+                }
                 completed.result.complete("ok " + completed.command + " " + completed.widgets);
             }
         }
@@ -142,6 +154,12 @@ public final class RspsTestWidgets {
         if (inspect) {
             row.append(",\"host\":");
             box(row, request, parentLeft, parentTop, parentRight, parentBottom);
+            if (request.selector.equals("state")) {
+                row.append(",\"visual\":[").append(child.graphic).append(',').append(child.obj)
+                        .append(',').append(child.colour).append(',').append(child.transparency)
+                        .append(',').append(child.scrollX).append(',').append(child.scrollY)
+                        .append(',').append(child.invCount).append(']');
+            }
         }
         row.append('}');
         request.widgets.add(row);
