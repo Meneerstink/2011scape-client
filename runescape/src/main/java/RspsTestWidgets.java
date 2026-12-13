@@ -134,11 +134,13 @@ public final class RspsTestWidgets {
                     .append(",\"clipped\":").append(clipped)
                     .append(",\"click\":").append(child.onClick != null || options.length() != 0
                             || child.invObject >= 0 || InterfaceManager.serverActiveProperties(child).isPauseButton())
+                    .append(",\"layer\":").append(child.layer)
+                    .append(",\"intercept\":").append(child.noClickThrough)
                     .append(",\"block\":").append(child.noClickThrough
                             || child.type == Component.TYPE_RECTANGLE && child.filled && child.transparency == 0);
         }
         if (inspect) {
-            row.append(",\"layer\":").append(child.layer).append(",\"host\":");
+            row.append(",\"host\":");
             box(row, request, parentLeft, parentTop, parentRight, parentBottom);
         }
         row.append('}');
