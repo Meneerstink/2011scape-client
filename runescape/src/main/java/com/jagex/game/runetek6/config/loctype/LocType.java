@@ -1050,6 +1050,11 @@ public final class LocType {
                             mesh.upscale();
                         }
 
+                        // Osmumten's floor glow shares the vault floor's plane in the imported mesh.
+                        // Lift the overlay by two model units to separate their depths.
+                        if (models[i] == 26806) {
+                            mesh.translate(0, -8, 0);
+                        }
                         if (modelCount > 1) {
                             A_MESH_ARRAY_1[i] = mesh;
                         }
