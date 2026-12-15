@@ -666,9 +666,14 @@ public final class StretchedMode {
         void glDeleteRenderbuffersEXT(int n, int[] ids, int offset);
         void glClearColor(float red, float green, float blue, float alpha);
         void glClear(int mask);
+        default boolean attachHybridTexture(int width, int height) { return false; }
+        default boolean presentHybrid(int sourceWidth, int sourceHeight, int x, int y, int width, int height) { return false; }
+        default void releaseHybridTexture() {}
+        default void resetHybridContext() {}
     }
 
     private static final class NativeGl implements Gl {
+        private final GlHybridScaling hybrid = new GlHybridScaling();
         public void glBindFramebufferEXT(int target, int framebuffer) { OpenGL.glBindFramebufferEXT(target, framebuffer); }
         public void glBlitFramebufferEXT(int a, int b, int c, int d, int e, int f, int g, int h, int mask, int filter) { OpenGL.glBlitFramebufferEXT(a, b, c, d, e, f, g, h, mask, filter); }
         public void glDisable(int cap) { OpenGL.glDisable(cap); }
@@ -684,6 +689,14 @@ public final class StretchedMode {
         public void glDeleteRenderbuffersEXT(int n, int[] ids, int offset) { OpenGL.glDeleteRenderbuffersEXT(n, ids, offset); }
         public void glClearColor(float red, float green, float blue, float alpha) { OpenGL.glClearColor(red, green, blue, alpha); }
         public void glClear(int mask) { OpenGL.glClear(mask); }
+        public boolean attachHybridTexture(int width, int height) {
+            return hybrid.attach(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, width, height);
+        }
+        public boolean presentHybrid(int sourceWidth, int sourceHeight, int x, int y, int width, int height) {
+            return hybrid.present(sourceWidth, sourceHeight, x, y, width, height);
+        }
+        public void releaseHybridTexture() { hybrid.releaseTexture(); }
+        public void resetHybridContext() { hybrid.contextLost(); }
     }
 
     /** The real driver; tests put a recording one in ({@link #useGlForTest}). */
@@ -857,7 +870,14 @@ public final class StretchedMode {
                 gl.glClear(GL_COLOR_BUFFER_BIT);
             }
         }
-        gl.glBlitFramebufferEXT(0, 0, bufferWidth, bufferHeight, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, fast ? GL_NEAREST : GL_LINEAR);
+        int width = x1 - x0;
+        int height = y1 - y0;
+        boolean hybrid = active() && prerenderWidth <= 0 && !fast && !TestHook.linearStretchForTest()
+            && (width != bufferWidth || height != bufferHeight)
+            && gl.presentHybrid(bufferWidth, bufferHeight, x0, y0, width, height);
+        if (!hybrid) {
+            gl.glBlitFramebufferEXT(0, 0, bufferWidth, bufferHeight, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, fast ? GL_NEAREST : GL_LINEAR);
+        }
         gl.glBindFramebufferEXT(GL_FRAMEBUFFER, framebuffer);
         if (scissor) {
             gl.glEnable(GL_SCISSOR_TEST);
@@ -975,6 +995,15 @@ public final class StretchedMode {
         } else if (samples <= 1) {
             deleteResolve();
         }
+        if (status == GL_FRAMEBUFFER_COMPLETE) {
+            // The texture holds the real frame (or its existing AA resolve). Drawing the quad needs no extra frame copy.
+            int colour = samples > 1 ? resolveColourBuffer : colourBuffer;
+            if (!gl.attachHybridTexture(width, height)
+                || gl.glCheckFramebufferStatusEXT(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                gl.glFramebufferRenderbufferEXT(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colour);
+                gl.releaseHybridTexture();
+            }
+        }
         gl.glBindFramebufferEXT(GL_FRAMEBUFFER, 0);
         bufferWidth = width;
         bufferHeight = height;
@@ -1016,6 +1045,7 @@ public final class StretchedMode {
             gl.glDeleteRenderbuffersEXT(1, ids, 0);
         }
         deleteResolve();
+        gl.releaseHybridTexture();
         framebuffer = colourBuffer = depthBuffer = 0;
         bufferWidth = bufferHeight = bufferSamples = 0;
         bound = false;
@@ -1023,6 +1053,7 @@ public final class StretchedMode {
 
     /** The GL context went away (toolkit change): its framebuffer ids are gone with it. */
     public static void glContextLost() {
+        gl.resetHybridContext();
         framebuffer = colourBuffer = depthBuffer = 0;
         resolveFramebuffer = resolveColourBuffer = 0;
         bufferWidth = bufferHeight = bufferSamples = 0;
