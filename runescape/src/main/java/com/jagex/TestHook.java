@@ -63,6 +63,8 @@ public final class TestHook {
     }
 
     private static volatile CompletableFuture<int[]> frameRequest;
+    private static volatile boolean linearStretchForTest;
+    private static boolean presentedFrame;
 
     /** "detail min|mid" waiting for the game thread ({@link #processPending}). */
     private static final java.util.concurrent.atomic.AtomicReference<CompletableFuture<String>> detailRequest =
@@ -450,6 +452,12 @@ public final class TestHook {
                     + " drawn=" + StretchedMode.stretchedWidth() + "x" + StretchedMode.stretchedHeight()
                     + " offset=" + StretchedMode.drawX() + "," + StretchedMode.drawY()
                     + " renderer=" + (Toolkit.active == null ? "none" : Toolkit.active.getClass().getSimpleName());
+            case "stretchfilter":
+                if (!rest.equals("linear") && !rest.equals("hybrid")) {
+                    return "err stretchfilter linear|hybrid";
+                }
+                linearStretchForTest = rest.equals("linear");
+                return "ok stretchfilter " + rest;
             case "move":
                 mouse(MouseEvent.MOUSE_MOVED, i(p, 0), i(p, 1), 0, 0);
                 return "ok";
@@ -968,7 +976,7 @@ public final class TestHook {
      */
     public static void beforeFlip() {
         final CompletableFuture<int[]> request = frameRequest;
-        if (request == null || request.isDone()) {
+        if (request == null || request.isDone() || (StretchedMode.active() && StretchedMode.glOwnsFrame())) {
             return;
         }
         try {
@@ -977,9 +985,45 @@ public final class TestHook {
             final int h = StretchedMode.active() ? StretchedMode.realHeight() : GameShell.canvasHei;
             frameWidth = w;
             frameHeight = h;
+            presentedFrame = false;
             request.complete(toolkit.na(0, 0, w, h));
         } catch (Throwable t) {
             request.completeExceptionally(t);
+        }
+    }
+
+    static boolean linearStretchForTest() {
+        return linearStretchForTest;
+    }
+
+    /** Read the scaled drawable before swapping, including the letterbox and the GPU's actual filter. */
+    public static void afterGlPresent(int width, int height) {
+        final CompletableFuture<int[]> request = frameRequest;
+        if (request == null || request.isDone() || !StretchedMode.active() || !StretchedMode.glOwnsFrame()
+            || width <= 0 || height <= 0) {
+            return;
+        }
+        final int readFramebuffer = 0x8CA8;
+        try {
+            jaggl.OpenGL.glBindFramebufferEXT(readFramebuffer, 0);
+            int[] pixels = new int[width * height];
+            jaggl.OpenGL.glReadPixelsi(0, 0, width, height, jaggl.OpenGL.GL_BGRA,
+                0x8367, pixels, 0); // GL_UNSIGNED_INT_8_8_8_8_REV
+            int[] row = new int[width];
+            for (int y = 0; y < height / 2; y++) {
+                int bottom = (height - 1 - y) * width;
+                System.arraycopy(pixels, y * width, row, 0, width);
+                System.arraycopy(pixels, bottom, pixels, y * width, width);
+                System.arraycopy(row, 0, pixels, bottom, width);
+            }
+            frameWidth = width;
+            frameHeight = height;
+            presentedFrame = true;
+            request.complete(pixels);
+        } catch (RuntimeException | LinkageError error) {
+            request.completeExceptionally(error);
+        } finally {
+            jaggl.OpenGL.glBindFramebufferEXT(readFramebuffer, StretchedMode.glWindow());
         }
     }
 
@@ -1016,7 +1060,9 @@ public final class TestHook {
         final Point o = canvasOffset(canvas);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, StretchedMode.fast()
             ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        if (StretchedMode.windowCanvas()) {
+        if (presentedFrame) {
+            g.drawImage(frame, o.x, o.y, null);
+        } else if (StretchedMode.windowCanvas()) {
             // A2 round 8: the canvas fills the window; the game frame sits in its drawn rectangle, the rest is black.
             g.setColor(java.awt.Color.BLACK);
             g.fillRect(o.x, o.y, canvas.getWidth(), canvas.getHeight());

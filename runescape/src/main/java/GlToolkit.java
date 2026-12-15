@@ -3377,7 +3377,12 @@ public final class GlToolkit extends Toolkit {
             // RuneLite Stretched Mode (GpuPlugin): blit the real-size frame over the stretched window. The scissor test is on
             // whenever the clip is not the whole surface (la() switches it off).
             boolean scissor = this.anInt8000 != 0 || this.anInt8032 != 0 || this.anInt8028 != this.anInt7869 || this.anInt8012 != this.anInt7956;
-            com.jagex.StretchedMode.glPresent(scissor, this.aCanvas11 == null ? 0 : this.aCanvas11.getWidth(), this.aCanvas11 == null ? 0 : this.aCanvas11.getHeight());
+            int canvasWidth = this.aCanvas11 == null ? 0 : this.aCanvas11.getWidth();
+            int canvasHeight = this.aCanvas11 == null ? 0 : this.aCanvas11.getHeight();
+            com.jagex.StretchedMode.glPresent(scissor, canvasWidth, canvasHeight);
+            if (this.aCanvas11 == com.jagex.game.runetek6.client.GameShell.canvas) {
+                com.jagex.TestHook.afterGlPresent(canvasWidth, canvasHeight);
+            }
             this.anOpenGL1.swapBuffers();
             // The next frame is drawn into the offscreen framebuffer while stretching (made, resized or dropped here).
             if (this.anInterface14_2 == null) {
