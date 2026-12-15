@@ -49,6 +49,10 @@ final class GlHybridScaling {
         try {
             OpenGL.glGetError(); // Discard an error left by the renderer before checking this pass.
             if (program == 0) {
+                if (!supportsShaders()) {
+                    failed = true;
+                    return false;
+                }
                 createProgram();
             }
             OpenGL.glPushAttrib(TEXTURE_BIT);
@@ -78,6 +82,18 @@ final class GlHybridScaling {
             releaseTexture();
             return false;
         }
+    }
+
+    private static boolean supportsShaders() {
+        String version = OpenGL.glGetString(0x1F02); // GL_VERSION
+        if (version == null || Character.digit(version.charAt(0), 10) < 2) {
+            return false;
+        }
+        // jaggl exposes the ARB entry points. Check them before asking the native library to call them.
+        String extensions = " " + OpenGL.glGetString(0x1F03) + " "; // GL_EXTENSIONS
+        return extensions.contains(" GL_ARB_shader_objects ")
+            && extensions.contains(" GL_ARB_vertex_shader ")
+            && extensions.contains(" GL_ARB_fragment_shader ");
     }
 
     boolean present(int sourceWidth, int sourceHeight, int x, int y, int width, int height) {
