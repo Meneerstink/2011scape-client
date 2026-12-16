@@ -81,6 +81,7 @@ final class RspsChatNotifications {
             return message; // your own line
         }
 
+        String originalMessage = message;
         if (!own.isEmpty() && bool("highlightOwnName")) {
             if (!own.equals(matcherName)) {
                 matcherName = own;
@@ -99,7 +100,7 @@ final class RspsChatNotifications {
                 } while (matcher.find());
                 message = matcher.appendTail(out).toString();
                 if (playerChat) {
-                    notify("notifyOnOwnName", channel, name + ": " + original);
+                    notify("notifyOnOwnName", channel, name + ": " + originalMessage);
                 }
             }
         }
@@ -120,7 +121,7 @@ final class RspsChatNotifications {
             message = matcher.appendTail(out).toString();
         }
         if (matches) {
-            notify("notifyOnHighlight", channel, (name == null || name.isEmpty() ? "" : name + ": ") + message);
+            notify("notifyOnHighlight", channel, (name == null || name.isEmpty() ? "" : name + ": ") + originalMessage);
         }
         return message;
     }
