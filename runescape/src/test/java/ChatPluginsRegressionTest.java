@@ -117,6 +117,9 @@ public final class ChatPluginsRegressionTest {
         notified("Bob: psst");
         say(PUBLIC, "Bob", "a dragon!");
         notified("Bob: a dragon!");
+        say(PUBLIC, "Bob", "own name saw a dragon!");
+        notified("Bob: own name saw a dragon!");
+        require(ChatHistory.getLine(0).message.contains("<u>Own Name</u>"), "the chat still highlights the display name");
         RspsHudConfig.resetToDefaults();
         RspsHudConfig.clearTextsForTest();
     }
