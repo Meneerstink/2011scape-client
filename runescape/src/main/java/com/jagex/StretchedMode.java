@@ -318,6 +318,10 @@ public final class StretchedMode {
         return plan;
     }
 
+    static boolean d3dOwnsFrame() {
+        return d3dToolkit && windowCanvas();
+    }
+
     /** Left / top of the drawn game inside the canvas (0 when the canvas is the drawn size). */
     public static int drawX() {
         return windowCanvas() ? drawX : 0;

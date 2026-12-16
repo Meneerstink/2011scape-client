@@ -5,6 +5,7 @@ plugins {
 dependencies {
     implementation(files("lib/stub.jar"))
     implementation(libs.openrs2.deob.annotations)
+    implementation("net.java.dev.jna:jna:5.17.0")
     // 78 Plugins sidebar: RuneLite's look and feel (FlatLaf, RuneLite build) - rsps.runelite.RuneLiteLAF.
     implementation("net.runelite:flatlaf:3.2.5-rl4")
 }

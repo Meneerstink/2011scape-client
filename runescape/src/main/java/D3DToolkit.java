@@ -425,7 +425,8 @@ public final class D3DToolkit extends NativeToolkit {
             // (rspsPlaceFrame); the real-size back buffer is only the old path (a window smaller than the game).
             boolean stretched = com.jagex.StretchedMode.active() && !com.jagex.StretchedMode.windowCanvas()
                 && this.aCanvas13 == com.jagex.game.runetek6.client.GameShell.canvas;
-            this.rspsPresent.release(this.rspsDevice); // a D3DPOOL_DEFAULT render target must be released before Reset
+            this.rspsPresent.release(this.rspsDevice); // D3DPOOL_DEFAULT render targets must be released before Reset
+            this.rspsHybrid.release();
             this.aD3DPRESENT_PARAMETERS1.BackBufferWidth = stretched ? com.jagex.StretchedMode.realWidth() : 0;
             this.aD3DPRESENT_PARAMETERS1.BackBufferHeight = stretched ? com.jagex.StretchedMode.realHeight() : 0;
             // A2 round 9 review: the player's anti-aliasing, but no samples while Stretched Mode scales the frame (D3DPresent).
@@ -483,6 +484,7 @@ public final class D3DToolkit extends NativeToolkit {
     @Override
     protected void stop() {
         this.rspsPresent.release(this.rspsDevice);
+        this.rspsHybrid.release();
         this.aTi1.b(-23417);
         super.stop();
     }
@@ -730,8 +732,11 @@ public final class D3DToolkit extends NativeToolkit {
             boolean reset = com.jagex.StretchedMode.d3dWindowSamples(this.anInt9158) != this.rspsRequestedSamples;
             if (this.aCanvas12 == com.jagex.game.runetek6.client.GameShell.canvas) {
                 Dimension canvas = this.aCanvas12.getSize();
-                if (this.rspsPresent.place(com.jagex.StretchedMode.d3dPresentPlan(), canvas.width, canvas.height, this.rspsDevice) == com.jagex.D3DPresent.RESET) {
+                int placed = this.rspsPresent.place(com.jagex.StretchedMode.d3dPresentPlan(), canvas.width, canvas.height, this.rspsDevice);
+                if (placed == com.jagex.D3DPresent.RESET) {
                     reset = true;
+                } else if (placed == com.jagex.D3DPresent.OK && this.rspsOriginX == 0 && this.rspsOriginY == 0) {
+                    com.jagex.TestHook.afterD3dPresent(this, canvas.width, canvas.height);
                 }
             }
             if (lh.a(this.aClass349_1.method8179(), true) || reset) {
@@ -754,6 +759,7 @@ public final class D3DToolkit extends NativeToolkit {
 
     /** A2 round 9 review: how flip shows the frame (D3DPresent) and where the toolkit draws a 1:1 frame (viewport origin). */
     private final com.jagex.D3DPresent rspsPresent = new com.jagex.D3DPresent();
+    private final jagdx.D3DHybridScaling rspsHybrid = new jagdx.D3DHybridScaling();
     private int rspsOriginX;
     private int rspsOriginY;
     /** The samples the back buffer was last created / reset with (StretchedMode.d3dWindowSamples of the player's AA). */
@@ -799,6 +805,12 @@ public final class D3DToolkit extends NativeToolkit {
         @Override
         public int clearBlack() {
             return D3DToolkit.this.anIDirect3DDevice1.Clear(1, 0xFF000000, 1.0F, 0);
+        }
+
+        @Override
+        public boolean presentHybrid(Object source, int sourceWidth, int sourceHeight, int x, int y, int width, int height) {
+            return rspsHybrid.present(anIDirect3DDevice1, aD3DPRESENT_PARAMETERS1.BackBufferFormat,
+                (IDirect3DSurface) source, sourceWidth, sourceHeight, x, y, width, height);
         }
 
         @Override

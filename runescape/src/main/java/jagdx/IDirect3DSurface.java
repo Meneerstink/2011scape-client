@@ -14,6 +14,10 @@ public final class IDirect3DSurface extends IUnknown {
         super(arg0);
     }
 
+    void takeReference(long address) {
+        this.reference.setPeer(address);
+    }
+
     @OriginalMember(owner = "client!jagdx/IDirect3DSurface", name = "LockRect", descriptor = "(IIIIILclient!jagdx/PixelBuffer;)I")
     public native int LockRect(@OriginalArg(0) int arg0, @OriginalArg(1) int arg1, @OriginalArg(2) int arg2, @OriginalArg(3) int arg3, @OriginalArg(4) int arg4, @OriginalArg(5) PixelBuffer arg5);
 

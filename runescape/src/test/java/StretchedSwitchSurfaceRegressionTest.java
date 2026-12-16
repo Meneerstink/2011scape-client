@@ -377,6 +377,7 @@ public final class StretchedSwitchSurfaceRegressionTest {
         // 2b (end): D3DToolkit releases its render target before Reset / at stop, and a failing StretchRect falls back (last:
         // d3dFailed holds for the rest of the run).
         d3dResetReleases();
+        cases += d3dHybrid();
         d3dFallback();
 
         System.setOut(OUT);
@@ -696,6 +697,8 @@ public final class StretchedSwitchSurfaceRegressionTest {
         boolean scissor = true;
         boolean stateDirty;
         boolean failStretch;
+        boolean hybridAvailable;
+        int hybridAttempts;
 
         FakeD3D(int width, int height, boolean multisampled) {
             this.width = width;
@@ -784,6 +787,13 @@ public final class StretchedSwitchSurfaceRegressionTest {
             }
             backOps.add(new int[] {1, viewport[0], viewport[1], viewport[2], viewport[3]});
             return 0;
+        }
+
+        @Override
+        public boolean presentHybrid(Object source, int sw, int sh, int x, int y, int w, int h) {
+            hybridAttempts++;
+            return hybridAvailable && source == copy && sw == 765 && sh == 503
+                && x == 0 && y == 0 && w == 1530 && h == 1006;
         }
 
         @Override
@@ -932,6 +942,19 @@ public final class StretchedSwitchSurfaceRegressionTest {
     }
 
     /** A StretchRect that fails sends this run back to the old canvas sizes (one PROBLEM line), never a frame left unplaced. */
+    private static int d3dHybrid() {
+        int[] plan = {765, 503, 0, 0, 1530, 1006, 2};
+        for (boolean supported : new boolean[] {true, false}) {
+            FakeD3D device = new FakeD3D(1530, 1006, false);
+            device.hybridAvailable = supported;
+            int result = new D3DPresent().place(plan, 1530, 1006, device);
+            boolean linear = device.calls.stream().anyMatch(call -> call.endsWith("f2"));
+            check(result == D3DPresent.OK && device.hybridAttempts == 1 && linear == !supported && !device.stateDirty,
+                "Direct3D Hybrid did not present or fall back cleanly", device.calls.toString());
+        }
+        return 2;
+    }
+
     private static void d3dFallback() throws Exception {
         d3dToolkit(true);
         Layout l = layoutFast(new int[] {944, 581}, true, true, false, false, 200, false);

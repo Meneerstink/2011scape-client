@@ -15,6 +15,11 @@ public class IUnknown extends Peer {
     @OriginalMember(owner = "client!jaclib/peer/IUnknown", name = "AddRef", descriptor = "()J")
     public native long AddRef();
 
+    /** Borrow the COM address while this Java wrapper owns its reference. */
+    public final long nativeAddress() {
+        return this.reference.peer;
+    }
+
     @OriginalMember(owner = "client!jaclib/peer/IUnknown", name = "a", descriptor = "(I)J")
     public final long a(@OriginalArg(0) int arg0) {
         return super.a();

@@ -44,6 +44,8 @@ public final class D3DPresent {
         /** Clear the render target (D3DCLEAR_TARGET) inside the current viewport. */
         int clearBlack();
 
+        boolean presentHybrid(Object source, int sourceWidth, int sourceHeight, int x, int y, int width, int height);
+
         /** Back to the toolkit's own viewport and scissor test. */
         void restoreState();
     }
@@ -125,8 +127,14 @@ public final class D3DPresent {
         device.setViewport(0, 0, canvasWidth, canvasHeight);
         device.scissorTest(false);
         device.clearBlack();
-        int placed = device.stretchRect(this.copy, 0, 0, realWidth, realHeight, back, x, y, width, height, filter);
-        device.restoreState();
+        int placed;
+        try {
+            boolean hybrid = filter == 2 && !TestHook.linearStretchForTest()
+                && device.presentHybrid(this.copy, realWidth, realHeight, x, y, width, height);
+            placed = hybrid ? 0 : device.stretchRect(this.copy, 0, 0, realWidth, realHeight, back, x, y, width, height, filter);
+        } finally {
+            device.restoreState();
+        }
         if (!ok(placed)) {
             StretchedMode.d3dFailed("StretchRect place " + placed);
             return FAILED;

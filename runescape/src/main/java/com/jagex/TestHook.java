@@ -976,7 +976,8 @@ public final class TestHook {
      */
     public static void beforeFlip() {
         final CompletableFuture<int[]> request = frameRequest;
-        if (request == null || request.isDone() || (StretchedMode.active() && StretchedMode.glOwnsFrame())) {
+        if (request == null || request.isDone() || (StretchedMode.active()
+            && (StretchedMode.glOwnsFrame() || StretchedMode.d3dOwnsFrame()))) {
             return;
         }
         try {
@@ -994,6 +995,26 @@ public final class TestHook {
 
     static boolean linearStretchForTest() {
         return linearStretchForTest;
+    }
+
+    /** Read the actual stretched Direct3D back buffer after placement, just before the swap. */
+    public static void afterD3dPresent(Toolkit toolkit, int width, int height) {
+        final CompletableFuture<int[]> request = frameRequest;
+        if (request == null || request.isDone() || !StretchedMode.active()) {
+            return;
+        }
+        try {
+            int[] pixels = toolkit.na(0, 0, width, height);
+            if (pixels == null) {
+                throw new IllegalStateException("Direct3D back buffer readback failed");
+            }
+            frameWidth = width;
+            frameHeight = height;
+            presentedFrame = true;
+            request.complete(pixels);
+        } catch (RuntimeException | LinkageError error) {
+            request.completeExceptionally(error);
+        }
     }
 
     /** Read the scaled drawable before swapping, including the letterbox and the GPU's actual filter. */
