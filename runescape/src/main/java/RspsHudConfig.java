@@ -329,6 +329,7 @@ final class RspsHudConfig {
             new String[]{"HITPOINTS", "PERCENTAGE", "BOTH"}, new String[]{"Hitpoints", "Percentage", "Both"}, null);
         bool(o, "showOpponentsInMenu", "Show opponents in menu", "Marks opponents names in the menu which you are attacking or are attacking you (NPC only).", false, null);
         bool(o, "showOpponentHealthOverlay", "Show opponent health overlay", "Shows a health bar overlay when a boss health overlay is not present.", true, null);
+        bool(o, "showMaxHitHitsplats", "Max hit hitsplats", "Highlight maximum damage with a trimmed hitsplat.", true, null);
 
         String g = "grounditems";
         String lists = "Item lists";
