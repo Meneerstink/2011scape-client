@@ -369,7 +369,7 @@ public final class OverlayManager {
                         duration = damageType.duration;
                         // OSRS multi hitsplats (lit / tint / max by setting): the parent's duration, the resolved definition's art.
                         if (damageType.transforms != null) {
-                            damageType = damageType.transform();
+                            damageType = damageType.transform(RspsHudConfig.bool("opponent.showMaxHitHitsplats"));
                             if (damageType == null) {
                                 entity.hitmarkEndTimes[j] = -1;
                                 continue;
@@ -384,7 +384,7 @@ public final class OverlayManager {
                     if (soakTypeId >= 0) {
                         soakType = HitmarkTypeList.instance.list(soakTypeId);
                         if (soakType.transforms != null) {
-                            soakType = soakType.transform();
+                            soakType = soakType.transform(RspsHudConfig.bool("opponent.showMaxHitHitsplats"));
                         }
                     }
 

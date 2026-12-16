@@ -68,13 +68,12 @@ public final class HitmarkType {
 
     /**
      * The definition this multi resolves to (OSRS HitSplatDefinition.transform), or null when it resolves to none. The only
-     * settings OSRS hitsplat multis read are varbits 10236 (HITSPLAT_TINT_DISABLED) and 14196 (HITSPLAT_MAXHIT_DISABLED); this
-     * client has neither setting, so both read their OSRS default 0 (tints and max hit splats on).
+     * settings OSRS hitsplat multis read are varbits 10236 (HITSPLAT_TINT_DISABLED) and 14196 (HITSPLAT_MAXHIT_DISABLED).
      */
-    public HitmarkType transform() {
+    public HitmarkType transform(boolean showMaxHitHitsplats) {
         int value = -1;
         if (this.transformVarbit != -1 || this.transformVarp != -1) {
-            value = 0;
+            value = this.transformVarbit == 14196 && !showMaxHitHitsplats ? 1 : 0;
         }
         int id;
         if (value >= 0 && value < this.transforms.length - 1) {
