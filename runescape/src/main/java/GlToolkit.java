@@ -3381,7 +3381,7 @@ public final class GlToolkit extends Toolkit {
             int canvasHeight = this.aCanvas11 == null ? 0 : this.aCanvas11.getHeight();
             com.jagex.StretchedMode.glPresent(scissor, canvasWidth, canvasHeight);
             if (this.aCanvas11 == com.jagex.game.runetek6.client.GameShell.canvas) {
-                com.jagex.TestHook.afterGlPresent(canvasWidth, canvasHeight);
+                com.jagex.TestHookAccess.afterGlPresent(canvasWidth, canvasHeight);
             }
             this.anOpenGL1.swapBuffers();
             // The next frame is drawn into the offscreen framebuffer while stretching (made, resized or dropped here).

@@ -876,7 +876,7 @@ public final class StretchedMode {
         }
         int width = x1 - x0;
         int height = y1 - y0;
-        boolean hybrid = active() && prerenderWidth <= 0 && !fast && !TestHook.linearStretchForTest()
+        boolean hybrid = active() && prerenderWidth <= 0 && !fast && !TestHookAccess.linearStretchForTest()
             && (width != bufferWidth || height != bufferHeight)
             && gl.presentHybrid(bufferWidth, bufferHeight, x0, y0, width, height);
         if (!hybrid) {

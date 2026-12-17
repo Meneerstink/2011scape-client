@@ -736,7 +736,7 @@ public final class D3DToolkit extends NativeToolkit {
                 if (placed == com.jagex.D3DPresent.RESET) {
                     reset = true;
                 } else if (placed == com.jagex.D3DPresent.OK && this.rspsOriginX == 0 && this.rspsOriginY == 0) {
-                    com.jagex.TestHook.afterD3dPresent(this, canvas.width, canvas.height);
+                    com.jagex.TestHookAccess.afterD3dPresent(this, canvas.width, canvas.height);
                 }
             }
             if (lh.a(this.aClass349_1.method8179(), true) || reset) {

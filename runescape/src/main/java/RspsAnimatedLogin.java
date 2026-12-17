@@ -1,4 +1,4 @@
-import com.jagex.TestHook;
+import com.jagex.TestHookAccess;
 
 import static com.jagex.core.constants.ClientScriptOpCode.*;
 
@@ -71,7 +71,7 @@ public final class RspsAnimatedLogin {
         if (varcs == null || varcs.length <= VARC_SHOWS_PAINTING || options == null) {
             return;
         }
-        if (TestHook.START_LOW) {
+        if (TestHookAccess.startLow()) {
             varcs[VARC_SHOWS_PAINTING] = 1;
             return;
         }

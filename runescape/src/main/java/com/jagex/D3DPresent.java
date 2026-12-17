@@ -129,7 +129,7 @@ public final class D3DPresent {
         device.clearBlack();
         int placed;
         try {
-            boolean hybrid = filter == 2 && !TestHook.linearStretchForTest()
+            boolean hybrid = filter == 2 && !TestHookAccess.linearStretchForTest()
                 && device.presentHybrid(this.copy, realWidth, realHeight, x, y, width, height);
             placed = hybrid ? 0 : device.stretchRect(this.copy, 0, 0, realWidth, realHeight, back, x, y, width, height, filter);
         } finally {

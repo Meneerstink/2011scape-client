@@ -1,4 +1,4 @@
-import com.jagex.TestHook;
+import com.jagex.TestHookAccess;
 import com.jagex.game.camera.CameraMode;
 import com.jagex.graphics.ClippingMask;
 import com.jagex.graphics.Font;
@@ -322,11 +322,7 @@ public final class RspsGroundMarkers {
     }
 
     private static String takeAnswer() {
-        String answer = TestHook.dialogAnswer;
-        if (answer != null) {
-            TestHook.dialogAnswer = null;
-        }
-        return answer;
+        return TestHookAccess.takeDialogAnswer();
     }
 
     /** A text question; '-' from the test hook = cancel. */
