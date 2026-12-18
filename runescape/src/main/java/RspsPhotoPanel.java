@@ -40,6 +40,13 @@ final class RspsPhotoPanel {
     private static final String[] SKULL_LABELS = {"Skull: own", "Skull: bronze", "Skull: white", "Skull: green", "Skull: blue", "Skull: red"};
     private static final String[] KEY_LABELS = {"Keys: 0", "Keys: 1", "Keys: 2", "Keys: 3", "Keys: 4", "Keys: 5"};
     private static final int SAVE_SLOTS = 5;
+    /** FOTOSTUDIO-DMM-DRUKTE: 22 bots, five gear tiers in cheap / mid / high gear (server: PhotoCrowd). */
+    private static final int MAX_BOTS = 22;
+    private static final String[] TIER_KEYS = {"mix", "pure", "20", "void", "70", "max"};
+    private static final String[] TIER_LABELS = {"Tier: mix (like DMM)", "1 def pure", "20 def", "42 def void", "70 def", "Maxed"};
+    private static final String[] BUDGET_KEYS = {"mix", "cheap", "mid", "high"};
+    private static final String[] BUDGET_LABELS = {"Gear: mix", "Cheap gear", "Mid gear", "High gear"};
+    private static final int[] COUNTS = {1, 3, 5, 10, 22};
     private static final Color ORANGE = new Color(255, 152, 31);
     private static final Color GREEN = new Color(110, 220, 110);
     private static final Color RED = new Color(255, 110, 110);
@@ -48,7 +55,8 @@ final class RspsPhotoPanel {
     private static final class Row {
         final int index, hp, max, eat, keys;
         final boolean god;
-        final String name, weapon, skull, follower;
+        final String name, weapon, skull, follower, tier;
+        final int combat;
         Row(String[] f) {
             index = Integer.parseInt(f[0]);
             name = f[1];
@@ -60,6 +68,8 @@ final class RspsPhotoPanel {
             skull = f.length > 7 ? f[7] : "off";
             keys = f.length > 8 ? parse(f[8]) : 0;
             follower = f.length > 9 ? f[9] : "";
+            tier = f.length > 10 ? f[10].trim() : "";
+            combat = f.length > 11 ? parse(f[11]) : 0;
             if (index <= 0 || index >= 2048) throw new IllegalArgumentException("bad index");
         }
     }
@@ -76,6 +86,10 @@ final class RspsPhotoPanel {
     private static volatile Map<Integer, String[]> gear = new HashMap<Integer, String[]>();
     private static volatile String[] presets = new String[0];
     private static volatile boolean despawnOnDeath = true;
+    private static volatile boolean autoFight;
+    private static volatile boolean roam;
+    private static JCheckBox autoFightBox;
+    private static JCheckBox roamBox;
     private static volatile boolean dirty;
     private static JFrame frame;   // EDT only
     private static JList<Row> bots;
@@ -95,7 +109,10 @@ final class RspsPhotoPanel {
         rows = new ArrayList<Row>();
         gear = new HashMap<Integer, String[]>();
         presets = new String[0];
-        despawnOnDeath = !"0".equals(rest.trim());
+        String[] f = rest.trim().split(":", -1);
+        despawnOnDeath = !"0".equals(f[0]);
+        autoFight = f.length > 1 && "1".equals(f[1]);
+        roam = f.length > 2 && "1".equals(f[2]);
         changed();
     }
 
@@ -103,7 +120,7 @@ final class RspsPhotoPanel {
         try {
             Row row = new Row(rest.split(":", -1));
             List<Row> next = new ArrayList<Row>(rows);
-            if (next.size() >= 7) return;
+            if (next.size() >= MAX_BOTS) return;
             next.add(row);
             rows = next;
         } catch (RuntimeException e) {
@@ -230,12 +247,41 @@ final class RspsPhotoPanel {
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         head.setAlignmentX(Component.LEFT_ALIGNMENT);
         top.add(head);
+        top.add(section("DMM crowd (busy world)"));
+        JComboBox<String> tierPick = combo(TIER_LABELS);
+        tierPick.setToolTipText("Gear tier of new bots: 1 def pure, 20 def, 42 def void, 70 def or maxed (mix = like a busy DMM world)");
+        tierPick.getAccessibleContext().setAccessibleName("Tier");
+        JComboBox<String> budgetPick = combo(BUDGET_LABELS);
+        budgetPick.setToolTipText("Cheap, mid or high gear for that tier (mix = mostly cheap, some high)");
+        budgetPick.getAccessibleContext().setAccessibleName("Gear budget");
+        String[] countLabels = new String[COUNTS.length];
+        for (int i = 0; i < COUNTS.length; i++) countLabels[i] = "Spawn " + COUNTS[i];
+        JComboBox<String> countPick = combo(countLabels);
+        countPick.setToolTipText("How many bots the Spawn button adds");
+        countPick.getAccessibleContext().setAccessibleName("Count");
+        top.add(grid(4, tierPick, budgetPick, countPick,
+            button("Spawn", "Spawn the chosen number of bots in the chosen tier and gear", () -> send("spawn "
+                + COUNTS[countPick.getSelectedIndex()] + " " + TIER_KEYS[tierPick.getSelectedIndex()] + " " + BUDGET_KEYS[budgetPick.getSelectedIndex()]))));
+        top.add(Box.createVerticalStrut(4));
+        JButton busy = button("Busy DMM world", "Fill up to 22 mixed bots around you: random tiers and skulls, auto attack and walking on", () -> send("crowd"));
+        busy.setForeground(ORANGE);
+        autoFightBox = check("Auto attack monsters");
+        autoFightBox.setToolTipText("Idle bots pick a random monster nearby and attack it by themselves");
+        autoFightBox.addActionListener(e -> send("autofight " + (autoFightBox.isSelected() ? "on" : "off")));
+        roamBox = check("Walk around");
+        roamBox.setToolTipText("Idle bots stroll around their spot");
+        roamBox.addActionListener(e -> send("roam " + (roamBox.isSelected() ? "on" : "off")));
+        top.add(grid(4, busy, autoFightBox, roamBox,
+            button("Regear all", "Give every bot new gear in the chosen tier and gear budget", () -> send("regearall "
+                + TIER_KEYS[tierPick.getSelectedIndex()] + " " + BUDGET_KEYS[budgetPick.getSelectedIndex()])),
+            button("Random skulls", "Random DMM skulls on every bot (most none, a few red)", () -> send("skullsall random")),
+            button("No skulls", "Every bot back to its own skull", () -> send("skullsall off"))));
         top.add(section("All bots"));
         top.add(grid(4,
             button("Place all", "Click a tile in the game for each bot, one after the other", () -> send("placeall")),
             button("Bring here", "Put every bot around you", () -> send("bring")),
             button("All face me", "Every bot stops and looks at you", () -> send("faceall")),
-            button("Stop all fights", "Every bot stops fighting", () -> send("stopall")),
+            button("Stop all fights", "Every bot stops fighting; auto attack and walking turn off", () -> send("stopall")),
             button("Fight to death", "No bot eats any more: fights end with a death", () -> send("eatall 0")),
             button("Eat at half HP", "Every bot eats a shark below half its Hitpoints again", () -> send("eatall -1")),
             button("All god mode", "No bot takes damage", () -> send("godall on")),
@@ -272,7 +318,7 @@ final class RspsPhotoPanel {
         root.add(top, BorderLayout.NORTH);
         root.add(workspace, BorderLayout.CENTER);
         frame.setContentPane(root);
-        frame.setSize(900, 800);
+        frame.setSize(980, 880);
         frame.setMinimumSize(new Dimension(600, 450));
         frame.setLocationByPlatform(true);
         rebuild();
@@ -319,14 +365,14 @@ final class RspsPhotoPanel {
     private static JPanel botPicker() {
         JPanel picker = new JPanel(new BorderLayout(0, 4));
         picker.setOpaque(false);
-        picker.setPreferredSize(new Dimension(190, 0));
+        picker.setPreferredSize(new Dimension(260, 0));
         botCount = section("Bots");
         JPanel header = new JPanel(new BorderLayout(0, 4));
         header.setOpaque(false);
         header.add(botCount, BorderLayout.NORTH);
         header.add(grid(2,
             button("Spawn 1", "Spawn one photo bot next to you", () -> send("spawn 1")),
-            button("Spawn all 7", "Fill the scene up to seven bots", () -> send("spawn 7"))), BorderLayout.CENTER);
+            button("Fill to 22", "Fill the scene up to 22 bots with the gear presets", () -> send("spawn " + MAX_BOTS))), BorderLayout.CENTER);
         picker.add(header, BorderLayout.NORTH);
 
         listedBots = new ArrayList<Row>();
@@ -339,7 +385,9 @@ final class RspsPhotoPanel {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
                 Row row = (Row) value;
-                JLabel cell = (JLabel) super.getListCellRendererComponent(list, row.name, index, selected, focus);
+                String text = row.name + (row.combat > 0 ? "  (" + row.combat + ")" : "") + (row.tier.isEmpty() ? "" : "  " + row.tier);
+                JLabel cell = (JLabel) super.getListCellRendererComponent(list, text, index, selected, focus);
+                cell.setToolTipText(row.name + ": HP " + row.hp + "/" + row.max + (row.tier.isEmpty() ? "" : ", " + row.tier) + ", " + row.weapon);
                 cell.putClientProperty("html.disable", Boolean.TRUE);
                 cell.setBackground(selected ? ORANGE : ColorScheme.DARKER_GRAY_COLOR);
                 cell.setForeground(selected ? Color.BLACK : Color.WHITE);
@@ -440,8 +488,10 @@ final class RspsPhotoPanel {
 
     private static void rebuild() {
         List<Row> current = rows;
-        botCount.setText("Bots  " + current.size() + "/7");
+        botCount.setText("Bots  " + current.size() + "/" + MAX_BOTS);
         deaths.setSelected(despawnOnDeath);
+        autoFightBox.setSelected(autoFight);
+        roamBox.setSelected(roam);
         boolean rosterChanged = !sameRoster(current);
         listedBots = current;
         if (rosterChanged) {
@@ -576,6 +626,13 @@ final class RspsPhotoPanel {
             button("Pet / familiar...", "Choose a pet or Summoning familiar in the game; it walks behind this bot", () -> send(bot + "follower")),
             button("No follower", "Send the follower away", () -> send(bot + "nofollower"))));
 
+        card.add(section("Tier and gear" + (r.tier.isEmpty() ? "" : ": " + r.tier + (r.combat > 0 ? " (combat " + r.combat + ")" : ""))));
+        JComboBox<String> botTier = combo(TIER_LABELS);
+        botTier.setToolTipText("Levels and gear tier for this bot");
+        JComboBox<String> botBudget = combo(BUDGET_LABELS);
+        botBudget.setToolTipText("Cheap, mid or high gear");
+        card.add(grid(3, botTier, botBudget, button("Regear", "New levels and a random kit of this tier and budget",
+            () -> send(bot + "tier " + TIER_KEYS[botTier.getSelectedIndex()] + " " + BUDGET_KEYS[botBudget.getSelectedIndex()]))));
         card.add(section("Equipment (click a slot to choose an item)"));
         String[] presetNames = presets;
         String[] presetItems = new String[presetNames.length + 1];
