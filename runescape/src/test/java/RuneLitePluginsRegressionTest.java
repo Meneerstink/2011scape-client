@@ -161,6 +161,13 @@ public final class RuneLitePluginsRegressionTest {
         }
         require(!RspsOrbs.outsideCorner(new int[]{516 + RspsOrbs.FIXED_SPEC[0], RspsOrbs.FIXED_SPEC[1], 57, 34, 516, 0, 249, 168}), "default spec spot inside the corner");
         require(im.contains("RspsOrbs.drawLast(children, parent)"), "an orb outside the minimap corner is drawn above the tab stones");
+        // HUD-ORBS-1812: hovering ANY orb (CS2 2308 -> frame 784, number box right) keeps the number box left, not only Summoning.
+        for (int iface = 747; iface <= 750; iface++) {
+            require(RspsOrbs.orbFrame(iface, RspsOrbs.HOVER_FRAME_BOX_RIGHT) == RspsOrbs.HOVER_FRAME_BOX_LEFT, "hover frame of orb window " + iface + " has its box left");
+            require(RspsOrbs.orbFrame(iface, 1206) == 1207, "frame of orb window " + iface + " has its box left");
+            require(RspsOrbs.orbFrame(iface, 1127) == 1127 && RspsOrbs.orbFrame(iface, 1207) == 1207, "left-box frames of " + iface + " stay");
+        }
+        require(RspsOrbs.orbFrame(548, 784) == 784 && RspsOrbs.orbFrame(746, 1206) == 1206, "sprites outside the orb windows untouched");
         require(RspsItemCharges.colour(1) == 0xFFFF0000 && RspsItemCharges.colour(2) == 0xFFFFFF00 && RspsItemCharges.colour(3) == 0xFFFFFFFF,
             "ItemChargePlugin.getColor: 1 red, 2 yellow, 3 white");
 

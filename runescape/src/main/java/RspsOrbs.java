@@ -282,17 +282,37 @@ final class RspsOrbs {
                 }
             }
         }
-        // CS2 2460 uses 784 on hover in fixed mode, with the number box on the right.
-        // Use the stock left-box hover sprite to match the mirrored Summoning orb.
-        if (InterfaceManager.topLevelInterface == FIXED && iface == 747
-            && (component.slot & 0xFFFF) == 2 && component.graphic == 784) {
-            component.graphic = 1127;
+        int frame = orbFrame(iface, component.graphic);
+        if (frame != component.graphic) {
+            component.graphic = frame;
             component.horizontalFlip = false;
         }
-        if (component.graphic == ORB_FRAME_SPRITE && iface >= 747 && iface <= 750) {
-            component.graphic = ORB_FRAME_SPRITE + 1;
-            component.horizontalFlip = false;
+    }
+
+    /** The 667 hover frame of an orb window in fixed mode (CS2 2308): number box RIGHT. */
+    static final int HOVER_FRAME_BOX_RIGHT = 784;
+    /** The same hover frame with the number box LEFT (CS2 2308 in resizable mode). */
+    static final int HOVER_FRAME_BOX_LEFT = 1127;
+
+    /**
+     * HUD-ORBS-1812 (eigenaar 18-12 'als je je muis erop houdt wordt die doorzichtig'): the hover scripts of all four orbs (CS2 1533,
+     * 2301, 2460, 2651 -> 2308) set frame 784 in fixed mode, whose number box is on the RIGHT. Our numbers stand LEFT of the orb (as
+     * OSRS), so on hover the number lost its box and the left half of the orb window was see-through. Only Summoning was swapped
+     * (12-12); every orb window (747 summoning, 748 hitpoints, 749 prayer, 750 run) now gets the left-box frames 1207 / 1127.
+     *
+     * @return the frame sprite to draw for {@code graphic} on a component of interface {@code iface}
+     */
+    static int orbFrame(int iface, int graphic) {
+        if (iface < 747 || iface > 750) {
+            return graphic;
         }
+        if (graphic == ORB_FRAME_SPRITE) {
+            return ORB_FRAME_SPRITE + 1;
+        }
+        if (graphic == HOVER_FRAME_BOX_RIGHT) {
+            return HOVER_FRAME_BOX_LEFT;
+        }
+        return graphic;
     }
 
     private static Rectangle bounds(Component c) {
