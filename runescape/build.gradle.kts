@@ -462,7 +462,9 @@ val runelitePluginsRegression by tasks.registering(JavaExec::class) {
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("RuneLitePluginsRegressionTest")
-    jvmArgs("-Djava.awt.headless=true")
+    // NACHT-RUNELITE-PLUGINS-REGRESSION 18-12: since ZWART-SCHERM-1712 the client only reads TestHook.dialogAnswer with
+    // -Drsps.testHook (TestHookAccess.ENABLED); the Label/Color Tile checks answer through the test hook.
+    jvmArgs("-Djava.awt.headless=true", "-Drsps.testHook=true")
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
 
