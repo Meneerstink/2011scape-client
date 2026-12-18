@@ -254,7 +254,7 @@ public final class NPCEntity extends PathingEntity {
         if (local50 != 0 || local53 != 0 || basType.rollTargetAngle != 0 || basType.pitchTargetAngle != 0) {
             arg0 |= 0x7;
         }
-        boolean contour = local50 == 0 && local53 == 0 && RspsGroundContour.isPet(this.type) && RspsGroundContour.needed(this);
+        boolean contour = local50 == 0 && local53 == 0 && RspsGroundContour.contoured(this.type) && RspsGroundContour.needed(this);
         if (contour) {
             arg0 |= RspsGroundContour.FUNCTION_MASK;
         }

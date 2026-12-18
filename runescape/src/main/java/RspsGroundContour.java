@@ -24,6 +24,15 @@ final class RspsGroundContour {
     private RspsGroundContour() {
     }
 
+    /** NIGEL-FACE-SCHOENEN-1812 (owner 18-12 'de schoenen van nigel eindigen in de grond'): Nigel (15316) stands on the slope of the
+     * Lumbridge graveyard, where every new player lands next to him. The other npcs stay as they are (NPC-VOETEN-HELLING). */
+    static final int NIGEL = 15316;
+
+    /** Npcs whose feet follow a slope: pets and Nigel. */
+    static boolean contoured(NPCType type) {
+        return isPet(type) || (type != null && type.id == NIGEL);
+    }
+
     /** A pet = an npc with a "Pick-up" option (667 has no follower flag, see RspsNpcIndicators). */
     static boolean isPet(NPCType type) {
         if (type == null || type.op == null) {

@@ -85,6 +85,16 @@ val xpDropsRegression by tasks.registering(JavaExec::class) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
 }
 
+val nigelContourRegression by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "NIGEL-FACE-SCHOENEN-1812: Nigel's feet follow the slope of the Lumbridge graveyard (RspsGroundContour.contoured)."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("NigelContourRegressionTest")
+    jvmArgs("-Djava.awt.headless=true")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
+}
+
 val loginScreenTrimRegression by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "N1: the login box 596 loads without Recover Your Password / Facebook / Create Account Now."
